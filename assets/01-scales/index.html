@@ -769,10 +769,11 @@ function endDrag(e){
 }
 canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', endDrag);
-canvas.addEventListener('wheel', e => {
+function onWheel(e){
   e.preventDefault();
   cam.dist = Math.min(12, Math.max(3.2, cam.dist*Math.exp(e.deltaY*0.0011)));
-}, {passive:false});
+}
+canvas.addEventListener('wheel', onWheel, {passive:false});
 
 // 点击拾取：沿视线步进，找到视线与曲面的交点
 function pick(cx, cy){
@@ -968,6 +969,14 @@ window.__scales = {
   renderOnce(){ resize(); const t = nowSec(); drawScene(t); post(t); gl.finish(); },
   info(){ return {W, H, HDR, frames, instances:byLevel.map(l => l.length), tris:draws.reduce((s,d)=>s+d.count*d.indexCount/3, 0)}; },
 };
+// 嵌入模式（被主页引用时）：隐藏调试面板、滚轮不抢页面滚动、离开视口自动暂停
+if (Q.get('embed') === '1') {
+  document.querySelectorAll('.hud').forEach(el => { el.style.display = 'none'; });
+  canvas.removeEventListener('wheel', onWheel);
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(es => es.forEach(e => window.__scales.pause(!e.isIntersecting)), {threshold: 0.02}).observe(canvas);
+  }
+}
 })();
 </script>
 </body>
