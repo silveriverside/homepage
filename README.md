@@ -9,6 +9,7 @@ index.html            主页（建设中）
 assets/               素材库 —— 每个素材一个文件夹，各自独立、零依赖
   01-scales/          鳞片：虹彩超表面（原生 WebGL2）
   02-dandelion/       蒲公英绒球微距（原生 WebGL2，带扰动物理）
+docs/                 主页策划案（设计的唯一依据，持续完善）
 notes/                个人资料与想法（内容素材）
 tools/                截图与验证脚本（Playwright + Chromium）
 ```
