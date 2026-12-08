@@ -24,7 +24,7 @@
 
 ## 怎么看
 
-- 文件：`experiments/01-scales/index.html`，双击即可打开（纯 WebGL2，零依赖，无网络请求）。
+- 文件：`assets/01-scales/index.html`，双击即可打开（纯 WebGL2，零依赖，无网络请求）。
 - 交互：拖拽平移 · 滚轮缩放 · 点击激起涟漪 · 光标移动带动主光源与轻微视差。
 - 调试参数（URL query）：`?levels=0|1|2` 分形层数 · `?r=` 子层缩放 · `?pitch=` / `?width=` 错位格间距 · `?len=` / `?wid=` / `?thick=` 鳞片尺寸 · `?domain=` 实例化半径 · `?fog=` 雾化半径 · `?m=14,7,5` 三层网格精度 · `?msaa=4` · `?scale=` · `?still=1` · `?t=` · `?paused=1`。
 - 截图脚本：`tools/shot.js`（Playwright + SwiftShader 软件渲染，单帧 60–150 秒，仅用于验证观感，不代表真机性能）。
