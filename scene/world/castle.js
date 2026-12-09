@@ -1,0 +1,72 @@
+import * as THREE from 'three';
+import { CASTLE_POS, heightAt } from './terrain.js';
+
+const W = 24;
+const D = 24;
+const H = 30;
+const T = 1.5;
+const WIN_W = 6;
+const WIN_Y0 = 12;
+const WIN_Y1 = 21;
+const FOOT = -8;
+
+export function buildCastle(scene) {
+  const baseY = heightAt(CASTLE_POS.x, CASTLE_POS.z);
+  const g = new THREE.Group();
+  g.position.set(CASTLE_POS.x, baseY, CASTLE_POS.z);
+
+  const stone = new THREE.MeshStandardMaterial({ color: 0x8f8a80, roughness: 0.95 });
+  const roof = new THREE.MeshStandardMaterial({ color: 0x3d6f7a, roughness: 0.4, metalness: 0.2 });
+
+  const box = (x0, x1, y0, y1, z0, z1, mat = stone) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mat);
+    m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+    g.add(m);
+    return m;
+  };
+
+  const zf = D / 2 - T / 2;
+  const zi0 = zf - T / 2;
+  const zi1 = zf + T / 2;
+
+  // 正面墙留出窗洞，镜头从这里穿进去
+  box(-W / 2, -WIN_W / 2, FOOT, H, zi0, zi1);
+  box(WIN_W / 2, W / 2, FOOT, H, zi0, zi1);
+  box(-WIN_W / 2, WIN_W / 2, FOOT, WIN_Y0, zi0, zi1);
+  box(-WIN_W / 2, WIN_W / 2, WIN_Y1, H, zi0, zi1);
+
+  box(-W / 2, W / 2, FOOT, H, -zi1, -zi0);
+  box(-W / 2, -W / 2 + T, FOOT, H, -zi0, zi0);
+  box(W / 2 - T, W / 2, FOOT, H, -zi0, zi0);
+  box(-W / 2, W / 2, FOOT, 0.5, -D / 2, D / 2);
+  box(-W / 2, W / 2, H - 1, H, -D / 2, D / 2);
+
+  const roofGeo = new THREE.ConeGeometry(W * 0.72, 12, 4, 1);
+  roofGeo.rotateY(Math.PI / 4);
+  const roofMesh = new THREE.Mesh(roofGeo, roof);
+  roofMesh.position.y = H + 6;
+  g.add(roofMesh);
+
+  for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+    const tx = sx * (W / 2 + 1);
+    const tz = sz * (D / 2 + 1);
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(4, 4.4, 40, 20), stone);
+    tower.position.set(tx, 20, tz);
+    g.add(tower);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(5.2, 11, 20), roof);
+    cap.position.set(tx, 45.5, tz);
+    g.add(cap);
+  }
+
+  scene.add(g);
+
+  const winY = baseY + (WIN_Y0 + WIN_Y1) / 2;
+  const frontZ = CASTLE_POS.z + D / 2;
+  return {
+    group: g,
+    centerWorld: new THREE.Vector3(CASTLE_POS.x, baseY + H / 2, CASTLE_POS.z),
+    windowWorld: new THREE.Vector3(CASTLE_POS.x, winY, frontZ),
+    insideWorld: new THREE.Vector3(CASTLE_POS.x, winY, frontZ - 9),
+    topY: baseY + H + 12,
+  };
+}

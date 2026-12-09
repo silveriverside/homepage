@@ -9,6 +9,11 @@
 - `docs/主页策划案.md` 是设计的**唯一依据**：每条标【已确认】（用户说过可以）或【提案】（agent 提的，等裁决）；定了立刻写进第 11 节决策记录；否掉的进「已否掉」，不再提；未定的进第 12 节开放问题，不散落在正文。
 - 仓库里的 `index.html` 是已被否掉的第一版（策划案第 11 节），新方案开工前不要在它上面继续加功能。
 
+## 身份
+
+- 共用规则就是这份 `AGENTS.md`。每个 agent 另有一份专用规则：`docs/agents/<名字>.md`，开工前先读自己那一份。自己那份里的约定只对自己生效，不要写进共用规则。
+- 怎么认自己是哪个 agent：看 worktree 目录名（`D:\Projects\mypage-worktrees\<名字>`），或用户在对话里怎么叫你；认不出来就问用户，不要猜。
+
 ## 协作
 
 - **一人一个 worktree + 一个分支**，不在主工作区 `D:\Projects\mypage` 里直接改文件。主工作区只用来合入和推送，保持 `git status` 干净。
@@ -46,7 +51,7 @@
 ## 改完怎么算改对
 
 - 素材 / 页面改动要实际在浏览器里跑一遍：正常模式与 `?embed=1` 嵌入模式都要能起来、无报错。
-- `tools/` 里的脚本（截图、交互测试）`require('playwright')`，但仓库里**没有** `package.json` / `node_modules`，Playwright + Chromium 需要本机自备；软件渲染（SwiftShader）下单帧可能 60–150 秒。
+- `tools/` 里的脚本（截图、交互测试）`require('playwright')`。Playwright + Chromium 装在仓库里但不进版本库：`D:\Projects\mypage\.tools`（`.tools/` 已在 `.gitignore`）。跑脚本前带上 `NODE_PATH=D:/Projects/mypage/.tools/node_modules` 和 `PLAYWRIGHT_BROWSERS_PATH=D:/Projects/mypage/.tools/browsers`；软件渲染（SwiftShader）下单帧可能 60–150 秒。
 - 截图输出到 `shots/`（已在 `.gitignore`）。
 - 没验证过的就写「未验证」，不要写成「已验证」。
 

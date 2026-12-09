@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>世界骨架</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0f14; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  .hud {
+    position: fixed; left: 12px; top: 10px; margin: 0;
+    font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace;
+    color: #dfe7ee; opacity: .8; pointer-events: none; white-space: pre;
+  }
+</style>
+<script type="importmap">
+{ "imports": { "three": "../vendor/three/build/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<pre class="hud" id="hud"></pre>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
