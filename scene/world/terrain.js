@@ -56,7 +56,9 @@ export function buildTerrain(scene) {
   }
   geo.computeVertexNormals();
 
-  const mat = new THREE.MeshStandardMaterial({ color: 0x467926, roughness: 1 });
+  // 物理材质的镜面反射关掉：地面是草，逆光贴地看时那层掠射高光会把远处地面洗成发白的黄绿，
+  // 和草叶（自定义着色、没有高光）接不上，草地边缘会露出一条明显的接缝。
+  const mat = new THREE.MeshPhysicalMaterial({ color: 0x467926, roughness: 1, specularIntensity: 0 });
   const mesh = new THREE.Mesh(geo, mat);
   scene.add(mesh);
   return mesh;
