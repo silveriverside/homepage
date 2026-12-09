@@ -59,7 +59,7 @@
 
 - 文档、提交信息都用中文。
 - 提交信息：`feat: / docs: / fix: / chore:` 前缀，写「为什么」而不是「改了什么」。
-- **提交账号统一是用户的 GitHub 账号，但每条提交信息末尾必须备注来自哪个 agent**（用户 2026-12-09 要求）：加一行 trailer `Co-authored-by: <agent 名> <<agent 名>@agent.local>`，例如 `Co-authored-by: 芒 <mang@agent.local>`。邮箱用 `agent.local` 这类不关联任何账号的地址——不要用 `…@users.noreply.github.com`，那会把提交挂到同名的陌生账号上（2026-12-08 出过一次）。
+- **提交账号统一是用户的 GitHub 账号，但每条提交信息末尾必须备注来自哪个 agent**（用户 2026-12-09 要求）：加一行 trailer `Co-authored-by: <agent 名> <邮箱>`，例如 `Co-authored-by: 芒 <mang@minimaxcode.agent>`。邮箱必须是**不关联任何 GitHub 账号**的地址（域名不存在，或用 `.local` / `.invalid` 这类保留域），否则提交页上的署名会变成别人的账号——不要用 `…@users.noreply.github.com`（2026-12-08 出过一次）。
 
 ## 安全
 
