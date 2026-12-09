@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { buildWorld } from './world/index.js';
 import { buildPath } from './path.js';
+import { createPipeline } from './render/pipeline.js';
+import { PRESETS, lerpRig, applyRig } from './render/rig.js';
+import { TIERS, pickTier } from './render/quality.js';
 
 const q = new URLSearchParams(location.search);
 const still = q.has('still');
@@ -11,21 +14,39 @@ const canvas = document.getElementById('c');
 const hud = document.getElementById('hud');
 if (embed || still) hud.style.display = 'none';
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+// 场景渲染进自己的 HDR 目标，默认帧缓冲不需要抗锯齿
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+const tierName = pickTier(renderer, q.get('q'));
+const tier = TIERS[tierName];
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, tier.pixelRatio));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.info.autoReset = false;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000);
 
 const world = buildWorld(scene);
 const path = buildPath(world);
+const pipeline = createPipeline(renderer, tier);
+world.sun.shadow.mapSize.set(tier.shadow, tier.shadow);
+
+const ctx = { ...world, renderer, pipeline };
+let rigName = q.get('rig') || 'garden';
+let rig = PRESETS[rigName] || PRESETS.garden;
+if (PRESETS[q.get('rig2')]) {
+  rig = lerpRig(rig, PRESETS[q.get('rig2')], parseFloat(q.get('k') ?? '0.5'));
+  rigName = `${rigName}→${q.get('rig2')}@${q.get('k') ?? '0.5'}`;
+}
+applyRig(rig, ctx);
 
 function resize() {
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
   renderer.setSize(w, h, false);
+  pipeline.setSize(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
@@ -35,23 +56,68 @@ resize();
 const DURATION = 26;
 let t = q.has('t') ? parseFloat(q.get('t')) : 0;
 
-function frame() {
-  if (!paused) t = Math.min(1, t + clock.getDelta() / DURATION);
-  path.apply(camera, t);
-  renderer.render(scene, camera);
-  api.frames++;
-  if (!embed && !still) hud.textContent = `t=${t.toFixed(3)}  ${path.stageAt(t)}`;
-  requestAnimationFrame(frame);
+// 阴影相机跟着镜头关注的地方走：微距时收紧，全景时放宽
+const fwd = new THREE.Vector3();
+function updateShadow() {
+  camera.getWorldDirection(fwd);
+  const d = Math.min(
+    camera.position.distanceTo(world.dandelionPos),
+    camera.position.distanceTo(world.castle.centerWorld),
+  );
+  const ext = THREE.MathUtils.clamp(d * 0.9, 40, 170);
+  const sc = world.sun.shadow.camera;
+  sc.left = -ext;
+  sc.right = ext;
+  sc.top = ext;
+  sc.bottom = -ext;
+  sc.near = 1;
+  sc.far = 900;
+  sc.updateProjectionMatrix();
+  world.sun.target.position.copy(camera.position).addScaledVector(fwd, d);
+  world.sun.position.copy(world.sun.target.position).addScaledVector(world.sunDir, 400);
+  world.sun.target.updateMatrixWorld();
 }
 
 const clock = new THREE.Clock();
 const api = (window.__world = {
   ready: false,
   frames: 0,
+  tier: tierName,
   setT(v) { t = v; },
   get t() { return t; },
   stage: (v) => path.stageAt(v),
+  setRig(name) {
+    rig = PRESETS[name];
+    rigName = name;
+    applyRig(rig, ctx);
+  },
+  blendRig(a, b, k) {
+    rig = lerpRig(PRESETS[a], PRESETS[b], k);
+    rigName = `${a}→${b}@${k}`;
+    applyRig(rig, ctx);
+  },
+  info: () => ({
+    tier: tierName,
+    hdr: pipeline.hdr,
+    calls: renderer.info.render.calls,
+    triangles: renderer.info.render.triangles,
+  }),
 });
+
+function frame() {
+  const dt = clock.getDelta();
+  if (!paused) t = Math.min(1, t + dt / DURATION);
+  path.apply(camera, t);
+  updateShadow();
+  world.sky.material.uniforms.uTime.value += dt;
+  renderer.info.reset();
+  pipeline.render(scene, camera, dt);
+  api.frames++;
+  if (!embed && !still) {
+    hud.textContent = `t=${t.toFixed(3)}  ${path.stageAt(t)}  ·  ${tierName}  ·  ${rigName}`;
+  }
+  requestAnimationFrame(frame);
+}
 
 frame();
 api.ready = true;

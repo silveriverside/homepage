@@ -33,6 +33,7 @@ const { chromium } = require('playwright');
   }
 
   console.log('errors:', errs.length ? errs.join(' | ') : 'none');
+  console.log('info:', JSON.stringify(await page.evaluate(() => window.__world.info())));
   await browser.close();
 })().catch((e) => {
   console.error('FATAL', e);
