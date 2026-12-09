@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildWorld } from './world/index.js';
 import { buildPath } from './path.js';
+import { buildGrass } from './world/grass.js';
 import { createPipeline } from './render/pipeline.js';
 import { PRESETS, lerpRig, applyRig } from './render/rig.js';
 import { TIERS, pickTier } from './render/quality.js';
@@ -30,10 +31,13 @@ const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000);
 
 const world = buildWorld(scene);
 const path = buildPath(world);
+const grass = buildGrass(scene, world.atm, tier);
+// 调试用：?grass=0 关掉草，方便和没有草的版本对比
+if (q.get('grass') === '0') grass.rings.forEach((r) => { r.visible = false; });
 const pipeline = createPipeline(renderer, tier);
 world.sun.shadow.mapSize.set(tier.shadow, tier.shadow);
 
-const ctx = { ...world, renderer, pipeline };
+const ctx = { ...world, renderer, pipeline, grass };
 let rigName = q.get('rig') || 'garden';
 let rig = PRESETS[rigName] || PRESETS.garden;
 if (PRESETS[q.get('rig2')]) {
@@ -55,8 +59,10 @@ resize();
 
 const DURATION = 26;
 let t = q.has('t') ? parseFloat(q.get('t')) : 0;
+// 风场时间：与镜头进度分开，停住镜头时草照样在动
+let windTime = q.has('wt') ? parseFloat(q.get('wt')) : 0;
 
-// 阴影相机跟着镜头关注的地方走：微距时收紧，全景时放宽
+// 阴影相机跟着镜头关注的地方走：微距时收紧，全景时放宽到能罩住后山的大影子
 const fwd = new THREE.Vector3();
 function updateShadow() {
   camera.getWorldDirection(fwd);
@@ -64,7 +70,7 @@ function updateShadow() {
     camera.position.distanceTo(world.dandelionPos),
     camera.position.distanceTo(world.castle.centerWorld),
   );
-  const ext = THREE.MathUtils.clamp(d * 0.9, 40, 170);
+  const ext = THREE.MathUtils.clamp(Math.max(d * 0.9, camera.position.y * 3.5), 40, 260);
   const sc = world.sun.shadow.camera;
   sc.left = -ext;
   sc.right = ext;
@@ -83,8 +89,11 @@ const api = (window.__world = {
   ready: false,
   frames: 0,
   tier: tierName,
+  grass,
   setT(v) { t = v; },
   get t() { return t; },
+  setTime(v) { windTime = v; },
+  get time() { return windTime; },
   stage: (v) => path.stageAt(v),
   setRig(name) {
     rig = PRESETS[name];
@@ -106,9 +115,13 @@ const api = (window.__world = {
 
 function frame() {
   const dt = clock.getDelta();
-  if (!paused) t = Math.min(1, t + dt / DURATION);
+  if (!paused) {
+    t = Math.min(1, t + dt / DURATION);
+    windTime += dt;
+  }
   path.apply(camera, t);
   updateShadow();
+  grass.update(camera, windTime);
   world.sky.material.uniforms.uTime.value += dt;
   renderer.info.reset();
   pipeline.render(scene, camera, dt);

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 // 后期链骨架：HDR 主目标（MSAA）→ bloom → ACES → 调色 / 暗角 / 颗粒 → sRGB。
-// 景深（微距段）留到蒲公英那一刀接深度纹理，docs/世界骨架方案.md 2.2。
+// 景深（微距段）留到蒲公英那一阶段接深度纹理，docs/世界骨架方案.md 2.2。
 
 const VS = /* glsl */ `
   varying vec2 vUv;

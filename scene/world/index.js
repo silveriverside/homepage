@@ -14,7 +14,8 @@ export function buildWorld(scene) {
 
   terrain.receiveShadow = true;
   terrain.castShadow = true;
-  applyAtmosphere(terrain.material, atm);
+  // 地面给一层噪声起伏，草叶之间露出来的地面才不是一块平色
+  applyAtmosphere(terrain.material, atm, { groundNoise: true });
   castle.group.traverse((o) => {
     if (!o.isMesh) return;
     o.castShadow = true;
@@ -33,7 +34,7 @@ export function buildWorld(scene) {
   fill.position.set(-120, 180, 260);
   scene.add(hemi, ambient, sun, sun.target, fill);
 
-  // 蒲公英占位体（下一刀换成场景版蒲公英）
+  // 蒲公英占位体（下一阶段换成场景版蒲公英）
   const dandelionPos = new THREE.Vector3(0, heightAt(0, 0) + 1.0, 0);
   const placeholder = new THREE.Mesh(
     new THREE.SphereGeometry(0.35, 24, 16),

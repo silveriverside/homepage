@@ -24,6 +24,26 @@ export function heightAt(x, z) {
   return THREE.MathUtils.lerp(CASTLE_BASE, natural(x, z), k);
 }
 
+// 同一套高度函数的 GLSL 版本：草在顶点着色器里要贴地，不能每帧回读网格
+export const TERRAIN_GLSL = /* glsl */ `
+  const vec2 CASTLE_POS = vec2(${CASTLE_POS.x.toFixed(1)}, ${CASTLE_POS.z.toFixed(1)});
+  const vec2 HILL_POS = vec2(${HILL_POS.x.toFixed(1)}, ${HILL_POS.z.toFixed(1)});
+  const float CASTLE_BASE = ${CASTLE_BASE.toFixed(4)};
+  float naturalH(vec2 p) {
+    float h = sin(p.x * 0.045) * cos(p.y * 0.038) * 1.4
+            + sin(p.x * 0.13 + 1.7) * sin(p.y * 0.11 - 0.6) * 0.35;
+    float dc = length(p - CASTLE_POS);
+    h += 9.0 * exp(-(dc * dc) / (2.0 * 55.0 * 55.0));
+    float dh = length(p - HILL_POS);
+    h += 70.0 * exp(-(dh * dh) / (2.0 * 95.0 * 95.0));
+    return h;
+  }
+  float heightAt(vec2 p) {
+    float dc = length(p - CASTLE_POS);
+    float k = smoothstep(${PLATEAU_R.toFixed(1)}, ${(PLATEAU_R + PLATEAU_BLEND).toFixed(1)}, dc);
+    return mix(CASTLE_BASE, naturalH(p), k);
+  }`;
+
 export function buildTerrain(scene) {
   const size = 1400;
   const seg = 240;
@@ -36,7 +56,7 @@ export function buildTerrain(scene) {
   }
   geo.computeVertexNormals();
 
-  const mat = new THREE.MeshStandardMaterial({ color: 0x4f7a3c, roughness: 1 });
+  const mat = new THREE.MeshStandardMaterial({ color: 0x467926, roughness: 1 });
   const mesh = new THREE.Mesh(geo, mat);
   scene.add(mesh);
   return mesh;

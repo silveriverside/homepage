@@ -5,8 +5,9 @@ import * as THREE from 'three';
 export const PRESETS = {
   // 花园清晨：太阳低角度逆光，从后山方向来
   // 太阳远亮于天光：低角度下地面受光很弱，影子全靠这个比例才读得出来
+  // 仰角 19° 左右：再低的话后山（300 米外、70 米高）会把整片草地罩进影子里
   garden: {
-    sunDir: [0.12, 0.2, -1],
+    sunDir: [0.35, 0.36, -1],
     sunColor: 0xffe6c4, sunIntensity: 7.5,
     fillColor: 0xbcd4ff, fillIntensity: 0.55,
     hemiSky: 0xcfe2ff, hemiGround: 0x5b6b45, hemiIntensity: 1.3,
@@ -19,7 +20,7 @@ export const PRESETS = {
   },
   // 城堡内：墙挡住太阳，只剩窗光和一点天光
   interior: {
-    sunDir: [0.12, 0.2, -1],
+    sunDir: [0.35, 0.36, -1],
     sunColor: 0xffe6c4, sunIntensity: 4.0,
     fillColor: 0xbcd4ff, fillIntensity: 0.5,
     hemiSky: 0x9fb2d0, hemiGround: 0x3a342c, hemiIntensity: 1.1,
@@ -80,7 +81,7 @@ export function lerpRig(a, b, k) {
   return out;
 }
 
-// ctx: { sun, fill, hemi, ambient, sunDir, sky, atm, renderer, pipeline }
+// ctx: { sun, fill, hemi, ambient, sunDir, sky, atm, renderer, pipeline, grass }
 export function applyRig(rig, ctx) {
   ctx.sunDir.set(rig.sunDir[0], rig.sunDir[1], rig.sunDir[2]).normalize();
 
@@ -114,4 +115,15 @@ export function applyRig(rig, ctx) {
 
   ctx.renderer.toneMappingExposure = rig.exposure;
   ctx.pipeline.setGrade(rig);
+
+  if (ctx.grass) {
+    // 草是自写着色器：把同一套灯光换算成它用的 irradiance（与 three 的 Lambert 口径一致）
+    const u = ctx.grass.uniforms;
+    u.uSunColor.value.copy(ctx.sun.color).multiplyScalar(ctx.sun.intensity);
+    u.uFillColor.value.copy(ctx.fill.color).multiplyScalar(ctx.fill.intensity);
+    u.uFillDir.value.copy(ctx.fill.position).normalize();
+    u.uHemiSky.value.copy(ctx.hemi.color).multiplyScalar(ctx.hemi.intensity);
+    u.uHemiGround.value.copy(ctx.hemi.groundColor).multiplyScalar(ctx.hemi.intensity);
+    u.uAmb.value.copy(ctx.ambient.color).multiplyScalar(ctx.ambient.intensity);
+  }
 }
