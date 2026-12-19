@@ -1,10 +1,170 @@
 import * as THREE from 'three';
-import { windAt, WIND_DIR } from './wind.js?v=20261219-3';
+import { windAt, WIND_DIR } from './wind.js?v=20261219-4';
 
 const UP = new THREE.Vector3(0, 1, 0);
-const WIND_SAMPLE = { x: 0, z: 0, s: 0 };
+const WIND_SAMPLE = { x: 0, z: 0 };
 const WATER_DARK = new THREE.Color(0x193f54);
 const WATER_LIGHT = new THREE.Color(0x58a69a);
+
+function hash01(index, salt = 0) {
+  const value = Math.sin(index * 12.9898 + salt * 78.233) * 43758.5453;
+  return value - Math.floor(value);
+}
+
+function makeAcheneGeometry() {
+  const radial = 10;
+  const rings = [
+    [-0.12, 0.006],
+    [-0.108, 0.020],
+    [-0.080, 0.031],
+    [-0.042, 0.028],
+    [-0.008, 0.016],
+    [0.006, 0.005],
+  ];
+  const positions = [];
+  const indices = [];
+  for (let r = 0; r < rings.length; r++) {
+    const [y, baseRadius] = rings[r];
+    for (let i = 0; i < radial; i++) {
+      const angle = i / radial * Math.PI * 2;
+      const rib = 1 + 0.10 * Math.cos(angle * 5);
+      positions.push(Math.cos(angle) * baseRadius * rib, y, Math.sin(angle) * baseRadius * rib);
+    }
+  }
+  for (let r = 0; r < rings.length - 1; r++) {
+    for (let i = 0; i < radial; i++) {
+      const a = r * radial + i;
+      const b = r * radial + (i + 1) % radial;
+      const c = (r + 1) * radial + (i + 1) % radial;
+      const d = (r + 1) * radial + i;
+      indices.push(a, b, d, b, c, d);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function makeRostrumGeometry() {
+  return new THREE.CylinderGeometry(0.004, 0.008, 0.16, 7, 2);
+}
+
+function makeBractGeometry() {
+  const positions = [
+    -0.018, 0, 0.02, 0.018, 0, 0.02,
+    -0.086, 0.17, 0.012, 0.086, 0.17, 0.012,
+    -0.055, 0.37, 0.004, 0.055, 0.37, 0.004,
+    0, 0.5, -0.012,
+  ];
+  const indices = [0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4, 4, 5, 6];
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function makePappusGeometry(index, lengthScale) {
+  const positions = [];
+  const bristleCount = 32;
+  const baseY = 0.145;
+  const spread = THREE.MathUtils.degToRad(70 + hash01(index, 4) * 12);
+  for (let i = 0; i < bristleCount; i++) {
+    const angle = i / bristleCount * Math.PI * 2 + hash01(index, 5) * 0.18;
+    const cone = spread + (hash01(index * 31 + i, 6) - 0.5) * 0.12;
+    const dir = new THREE.Vector3(
+      Math.cos(angle) * Math.sin(cone),
+      Math.cos(cone),
+      Math.sin(angle) * Math.sin(cone),
+    ).normalize();
+    const length = (0.23 + hash01(index * 17 + i, 7) * 0.12) * lengthScale;
+    const base = new THREE.Vector3(0, baseY, 0);
+    const tip = base.clone().addScaledVector(dir, length);
+    positions.push(base.x, base.y, base.z, tip.x, tip.y, tip.z);
+
+    const tangent = new THREE.Vector3().crossVectors(dir, UP);
+    if (tangent.lengthSq() < 0.001) tangent.set(1, 0, 0);
+    tangent.normalize();
+    const bitangent = new THREE.Vector3().crossVectors(dir, tangent).normalize();
+    for (let k = 1; k <= 4; k++) {
+      const along = (0.28 + k * 0.13) * length;
+      const barbBase = base.clone().addScaledVector(dir, along);
+      const barbLength = 0.046 * lengthScale * (1 - k * 0.08);
+      const barbTipA = barbBase.clone().addScaledVector(dir, barbLength * 0.72).addScaledVector(tangent, barbLength);
+      const barbTipB = barbBase.clone().addScaledVector(dir, barbLength * 0.72).addScaledVector(tangent, -barbLength);
+      positions.push(barbBase.x, barbBase.y, barbBase.z, barbTipA.x, barbTipA.y, barbTipA.z);
+      positions.push(barbBase.x, barbBase.y, barbBase.z, barbTipB.x, barbTipB.y, barbTipB.z);
+      const underside = barbBase.clone().addScaledVector(bitangent, barbLength * 0.18);
+      positions.push(barbBase.x, barbBase.y, barbBase.z, underside.x, underside.y, underside.z);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  return geometry;
+}
+
+
+function makePappusMeshGeometry(index, lengthScale) {
+  const positions = [];
+  const indices = [];
+  const addRibbon = (a, b, width, side) => {
+    const dir = b.clone().sub(a).normalize();
+    const tangent = new THREE.Vector3().crossVectors(dir, UP);
+    if (tangent.lengthSq() < 0.001) tangent.set(1, 0, 0);
+    tangent.normalize().multiplyScalar(width);
+    const base = positions.length / 3;
+    positions.push(
+      a.x + tangent.x, a.y + tangent.y, a.z + tangent.z,
+      a.x - tangent.x, a.y - tangent.y, a.z - tangent.z,
+      b.x + tangent.x * 0.28, b.y + tangent.y * 0.28, b.z + tangent.z * 0.28,
+      b.x - tangent.x * 0.28, b.y - tangent.y * 0.28, b.z - tangent.z * 0.28,
+    );
+    indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+  };
+  const bristleCount = 32;
+  const baseY = 0.145;
+  const spread = THREE.MathUtils.degToRad(70 + hash01(index, 14) * 12);
+  for (let i = 0; i < bristleCount; i++) {
+    const angle = i / bristleCount * Math.PI * 2 + hash01(index, 15) * 0.18;
+    const cone = spread + (hash01(index * 37 + i, 16) - 0.5) * 0.1;
+    const dir = new THREE.Vector3(
+      Math.cos(angle) * Math.sin(cone),
+      Math.cos(cone),
+      Math.sin(angle) * Math.sin(cone),
+    ).normalize();
+    const length = (0.23 + hash01(index * 19 + i, 17) * 0.12) * lengthScale;
+    const base = new THREE.Vector3(0, baseY, 0);
+    const tip = base.clone().addScaledVector(dir, length);
+    addRibbon(base, tip, 0.010 * lengthScale, 0);
+    const tangent = new THREE.Vector3().crossVectors(dir, UP);
+    if (tangent.lengthSq() < 0.001) tangent.set(1, 0, 0);
+    tangent.normalize();
+    for (let k = 1; k <= 4; k++) {
+      const along = (0.25 + k * 0.14) * length;
+      const barbBase = base.clone().addScaledVector(dir, along);
+      const barbLength = 0.048 * lengthScale * (1 - k * 0.08);
+      addRibbon(
+        barbBase,
+        barbBase.clone().addScaledVector(dir, barbLength * 0.75).addScaledVector(tangent, barbLength),
+        0.0052 * lengthScale,
+        0,
+      );
+      addRibbon(
+        barbBase,
+        barbBase.clone().addScaledVector(dir, barbLength * 0.75).addScaledVector(tangent, -barbLength),
+        0.0052 * lengthScale,
+        0,
+      );
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
 
 function setOpacity(root, value) {
   root.traverse((node) => {
@@ -16,39 +176,72 @@ function setOpacity(root, value) {
   });
 }
 
-function makeSeed(index, dir) {
+function makeSeed(index, dir, acheneGeometry, rostrumGeometry) {
   const group = new THREE.Group();
+  const tone = (hash01(index, 1) - 0.5) * 0.08;
   const bodyMaterial = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(0x80502f).offsetHSL(0, 0, (index % 5) * 0.012),
-    roughness: 0.92,
+    color: new THREE.Color(0x72492b).offsetHSL(0, 0, tone),
+    roughness: 0.82,
+    metalness: 0.02,
     transparent: true,
-    opacity: 0.96,
+    opacity: 0.92,
   });
-  const pappusMaterial = new THREE.LineBasicMaterial({
-    color: 0xf7ecd4,
+  const rostrumMaterial = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(0xa3a576).offsetHSL(0, 0, tone * 0.35),
+    roughness: 0.76,
     transparent: true,
-    opacity: 0.56,
+    opacity: 0.66,
   });
-  const body = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.24, 6), bodyMaterial);
-  body.position.y = -0.13;
+
+  const body = new THREE.Mesh(acheneGeometry, bodyMaterial);
+  body.castShadow = true;
   group.add(body);
 
-  const points = [];
-  const count = 9;
-  for (let i = 0; i < count; i++) {
-    const a = (i / count) * Math.PI * 2 + index * 0.37;
-    const r = 0.105 + (i % 3) * 0.01;
-    points.push(new THREE.Vector3(0, 0.02, 0));
-    points.push(new THREE.Vector3(Math.cos(a) * r, 0.095 + (i % 2) * 0.014, Math.sin(a) * r));
-  }
-  const pappus = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points), pappusMaterial);
-  group.add(pappus);
+  const rostrum = new THREE.Mesh(rostrumGeometry, rostrumMaterial);
+  rostrum.position.y = 0.10;
+  rostrum.castShadow = true;
+  group.add(rostrum);
 
-  group.quaternion.setFromUnitVectors(UP, dir);
-  group.userData.materials = [bodyMaterial, pappusMaterial];
+  const pappusScale = 0.92 + hash01(index, 8) * 0.18;
+  const pappusMaterial = new THREE.LineBasicMaterial({
+    color: new THREE.Color(0xd0ccbf).offsetHSL(0, 0, tone * 0.2),
+    transparent: true,
+    opacity: 0.13 + hash01(index, 3) * 0.06,
+    depthWrite: false,
+  });
+  const pappus = new THREE.LineSegments(makePappusGeometry(index, pappusScale), pappusMaterial);
+  pappus.frustumCulled = false;
+  group.add(pappus);
+  const featherMaterial = new THREE.MeshBasicMaterial({
+    color: 0xe9e7e1,
+    transparent: true,
+    opacity: 0.006,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const feather = new THREE.Mesh(makePappusMeshGeometry(index, pappusScale), featherMaterial);
+  feather.frustumCulled = false;
+  group.add(feather);
+  const cloud = new THREE.Mesh(
+    new THREE.SphereGeometry(0.17, 8, 5),
+    new THREE.MeshBasicMaterial({ color: 0xe9e7e1, transparent: true, opacity: 0.009, depthWrite: false }),
+  );
+  cloud.position.y = 0.16;
+  cloud.scale.set(1.35, 0.28, 1.35);
+  group.add(cloud);
+
+  const q = new THREE.Quaternion().setFromUnitVectors(UP, dir);
+  const tiltAxis = new THREE.Vector3(Math.cos(index * 2.17), 0, Math.sin(index * 2.17)).normalize();
+  q.multiply(new THREE.Quaternion().setFromAxisAngle(
+    tiltAxis,
+    (hash01(index, 10) - 0.5) * THREE.MathUtils.degToRad(10),
+  ));
+  group.quaternion.copy(q);
   group.userData.released = false;
   group.userData.life = 0;
   group.userData.velocity = new THREE.Vector3();
+  group.userData.materials = [bodyMaterial, rostrumMaterial, pappusMaterial, featherMaterial, cloud.material];
+  group.userData.unitScale = 0.92 + hash01(index, 11) * 0.16;
   return group;
 }
 
@@ -104,41 +297,80 @@ export function buildDandelion(scene, dandelionPos) {
   const root = new THREE.Group();
   root.position.copy(dandelionPos).add(new THREE.Vector3(0, -2.3, 0));
 
-  const stemMaterial = new THREE.MeshStandardMaterial({ color: 0x567e3c, roughness: 0.86 });
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.11, 2.35, 10), stemMaterial);
-  stem.position.y = 1.16;
+  const stemMaterial = new THREE.MeshStandardMaterial({ color: 0x639250, roughness: 0.8 });
+  const stemCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0.035, 0.66, 0.02),
+    new THREE.Vector3(-0.045, 1.35, 0.018),
+    new THREE.Vector3(0.08, 2.3, 0),
+  ]);
+  const stem = new THREE.Mesh(new THREE.TubeGeometry(stemCurve, 18, 0.072, 8, false), stemMaterial);
+  stem.castShadow = true;
   root.add(stem);
 
   const head = new THREE.Group();
   head.position.y = 2.3;
   root.add(head);
 
-  const core = new THREE.Mesh(
-    new THREE.SphereGeometry(0.24, 16, 10),
-    new THREE.MeshStandardMaterial({ color: 0x65442c, roughness: 0.9 }),
+  const receptacle = new THREE.Mesh(
+    new THREE.SphereGeometry(0.15, 24, 14),
+    new THREE.MeshStandardMaterial({ color: 0x4f6b3e, roughness: 0.88 }),
   );
-  head.add(core);
+  receptacle.scale.set(1.0, 0.43, 1.0);
+  receptacle.position.y = -0.015;
+  receptacle.castShadow = true;
+  head.add(receptacle);
 
+  const bractGeometry = makeBractGeometry();
+  const bractMaterial = new THREE.MeshStandardMaterial({
+    color: 0x5c7a48,
+    roughness: 0.86,
+    side: THREE.DoubleSide,
+  });
+  for (let layer = 0; layer < 2; layer++) {
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2 + layer * Math.PI / 8;
+      const bract = new THREE.Mesh(bractGeometry, bractMaterial);
+      const radius = layer === 0 ? 0.19 : 0.24;
+      bract.position.set(Math.cos(a) * radius, -0.08 - layer * 0.035, Math.sin(a) * radius);
+      bract.rotation.order = 'YXZ';
+      bract.rotation.y = -a;
+      bract.rotation.x = THREE.MathUtils.degToRad(64 + layer * 10);
+      bract.rotation.z = (hash01(i + layer * 13, 2) - 0.5) * 0.18;
+      bract.scale.setScalar(0.84 + hash01(i + layer * 13, 9) * 0.24);
+      bract.castShadow = true;
+      head.add(bract);
+    }
+  }
+
+  const acheneGeometry = makeAcheneGeometry();
+  const rostrumGeometry = makeRostrumGeometry();
   const seeds = [];
-  const total = 58;
+  const total = 130;
   for (let i = 0; i < total; i++) {
+    if (hash01(i, 99) < 0.06) continue;
     const y = 1 - 2 * (i + 0.5) / total;
     const r = Math.sqrt(Math.max(0, 1 - y * y));
     const a = i * 2.3999632297;
-    const dir = new THREE.Vector3(r * Math.cos(a), y * 0.72, r * Math.sin(a)).normalize();
-    const seed = makeSeed(i, dir);
-    seed.position.copy(dir).multiplyScalar(0.72 + (i % 5) * 0.035);
-    seed.scale.setScalar(0.62 + (i % 4) * 0.045);
+    const dir = new THREE.Vector3(
+      r * Math.cos(a),
+      y * (0.72 + hash01(i, 12) * 0.1),
+      r * Math.sin(a),
+    ).normalize();
+    const seed = makeSeed(i, dir, acheneGeometry, rostrumGeometry);
+    const radius = 0.50 + hash01(i, 13) * 0.10;
+    seed.position.copy(dir).multiplyScalar(radius);
+    seed.scale.setScalar(seed.userData.unitScale);
     head.add(seed);
     seeds.push(seed);
   }
 
   const halo = new THREE.Mesh(
-    new THREE.SphereGeometry(0.86, 32, 16),
+    new THREE.SphereGeometry(0.80, 40, 20),
     new THREE.MeshBasicMaterial({
-      color: 0xd8be83,
+      color: 0xe6d8b2,
       transparent: true,
-      opacity: 0.045,
+      opacity: 0.018,
       depthWrite: false,
     }),
   );
@@ -161,7 +393,7 @@ export function buildDandelion(scene, dandelionPos) {
       if (p.z < -1 || p.z > 1) return false;
       const x = (p.x * 0.5 + 0.5) * element.clientWidth;
       const y = (-p.y * 0.5 + 0.5) * element.clientHeight;
-      return Math.hypot(clientX - x, clientY - y) < Math.max(84, element.clientHeight * 0.12);
+      return Math.hypot(clientX - x, clientY - y) < Math.max(96, element.clientHeight * 0.14);
     },
     release(count, worldPoint) {
       const candidates = seeds.filter((seed) => !seed.userData.released);
@@ -204,7 +436,7 @@ export function buildDandelion(scene, dandelionPos) {
       root.rotation.z = sway + impact * 0.08;
       root.rotation.x = Math.sin(time * 0.8) * 0.012 + wind.z * 0.015;
       head.rotation.y = Math.sin(time * 0.7) * 0.04;
-      halo.material.opacity = 0.018 + api.energy * 0.035;
+      halo.material.opacity = 0.012 + api.energy * 0.026;
 
       for (const seed of api.released) {
         if (!seed.visible) continue;
@@ -371,3 +603,4 @@ export function buildLake(scene, lakePos) {
   };
   return state;
 }
+
