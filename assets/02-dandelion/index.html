@@ -35,6 +35,11 @@
 
 /* ───────────────────────── 基础工具 ───────────────────────── */
 const Q = new URLSearchParams(location.search);
+
+if (Q.has('embed')) {
+  document.querySelector('.hud').style.display = 'none';
+  document.querySelector('.btns').style.display = 'none';
+}
 const canvas = document.getElementById('gl');
 const ov = document.getElementById('ov');
 const gl = canvas.getContext('webgl2', {antialias:false, alpha:false, depth:false, powerPreference:'high-performance'});
