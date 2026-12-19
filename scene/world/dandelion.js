@@ -246,6 +246,7 @@ export function buildLake(scene, lakePos) {
   group.add(water);
 
   const reflection = makeReflection();
+  reflection.renderOrder = 2;
   group.add(reflection);
   const rings = [];
   for (let i = 0; i < 7; i++) {
@@ -332,7 +333,7 @@ export function buildLake(scene, lakePos) {
       reflection.position.x = Math.sin(time * 0.31) * 0.16 * state.awaken;
       reflection.position.z = Math.cos(time * 0.27) * 0.12 * state.awaken;
       reflection.children.forEach((child) => {
-        if (child.material) child.material.opacity = 0.04 + state.awaken * 0.52;
+        if (child.material) child.material.opacity = 0.10 + state.awaken * 0.56;
       });
       for (const ring of rings) {
         ring.userData.age += dt;
