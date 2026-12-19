@@ -47,7 +47,7 @@ export function buildPath(world) {
     d.clone().add(new THREE.Vector3(3, 3, 9)),
     new THREE.Vector3(18, 70, 70),
     new THREE.Vector3(8, c.windowWorld.y + 18, -60),
-    c.windowWorld.clone().add(new THREE.Vector3(0, 0.5, 12)),
+    c.windowWorld.clone().add(new THREE.Vector3(5.5, 0.5, 12)),
     c.windowWorld.clone(),
     c.insideWorld.clone(),
   ]);

@@ -67,10 +67,10 @@ export function buildCastle(scene) {
   box(-W / 2, W / 2, FOOT, 0.5, -D / 2, D / 2);
   box(-W / 2, W / 2, H - 1, H, -D / 2, D / 2);
 
-  const roofGeo = new THREE.ConeGeometry(W * 0.72, 12, 4, 1);
+  const roofGeo = new THREE.ConeGeometry(W * 0.52, 8, 4, 1);
   roofGeo.rotateY(Math.PI / 4);
   const roofMesh = new THREE.Mesh(roofGeo, roof);
-  roofMesh.position.y = H + 6;
+  roofMesh.position.y = H + 4.5;
   g.add(roofMesh);
 
   // 暖金窗光让城堡在远景里先以“有人在等”被感知。
