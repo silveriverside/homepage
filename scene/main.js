@@ -77,7 +77,7 @@ canvas.addEventListener('pointerdown', (event) => {
   event.preventDefault();
   if (activeGesture) endGesture(event);
   if (world.dandelion.hitTest(camera, canvas, event.clientX, event.clientY)) {
-    activeGesture = { kind: 'dandelion', pointerId: event.pointerId };
+    activeGesture = { kind: 'dandelion', pointerId: event.pointerId, x: event.clientX, y: event.clientY };
     canvas.setPointerCapture(event.pointerId);
     world.dandelion.touch('press');
     return;
@@ -93,7 +93,10 @@ canvas.addEventListener('pointermove', (event) => {
   if (!activeGesture || event.pointerId !== activeGesture.pointerId) return;
   event.preventDefault();
   if (activeGesture.kind === 'dandelion') {
-    if (Math.hypot(event.movementX || 0, event.movementY || 0) > 2) world.dandelion.touch('stroke');
+    const moved = Math.hypot(event.clientX - activeGesture.x, event.clientY - activeGesture.y);
+    activeGesture.x = event.clientX;
+    activeGesture.y = event.clientY;
+    if (moved > 2) world.dandelion.touch('stroke');
     return;
   }
   const point = lakePoint(event);
