@@ -62,7 +62,7 @@
     else if (t > 0.30 && t < 0.50) veilFade = 1 - (t - 0.30) / 0.20;
 
     const liveRamp = liveReady ? Math.min(1, (performance.now() - liveReadyAt) / 360) : 0;
-    still.style.opacity = (heroFade * (1 - liveRamp * 0.72)).toFixed(3);
+    still.style.opacity = (heroFade * (1 - liveRamp)).toFixed(3);
     still.style.pointerEvents = heroFade > 0.02 && !liveReady ? 'auto' : 'none';
     if (hero) {
       hero.style.opacity = (heroFade * liveRamp).toFixed(3);
