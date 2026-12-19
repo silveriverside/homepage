@@ -56,7 +56,8 @@ export function buildWorld(scene) {
 
   const castleBaseY = castle.group.position.y;
   castle.group.userData.baseY = castleBaseY;
-  castle.group.userData.hiddenY = castleBaseY - 18;
+  // 城堡只下沉一小段。这样未互动时仍有“尚未醒来”的距离，镜头靠近窗口时也不会穿进屋顶。
+  castle.group.userData.hiddenY = castleBaseY - 8;
   castle.group.position.y = castle.group.userData.hiddenY;
 
   const story = { awaken: 0 };
