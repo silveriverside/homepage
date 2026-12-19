@@ -204,7 +204,7 @@ export function buildDandelion(scene, dandelionPos) {
         velocity.y -= dt * 0.025;
         velocity.multiplyScalar(Math.pow(0.992, dt * 60));
         seed.position.addScaledVector(velocity, dt);
-        seed.rotation.z += dt * (0.6 + seed.id * 0.01);
+        seed.rotation.z += dt * (0.6 + seed.userData.index * 0.01);
         seed.rotation.y += dt * 0.4;
         seed.userData.life += dt;
         const fade = 1 - THREE.MathUtils.smoothstep(seed.userData.life, 7.0, 11.0);
@@ -212,7 +212,7 @@ export function buildDandelion(scene, dandelionPos) {
       }
     },
   };
-  seeds.forEach((seed, index) => { seed.id = index; });
+  seeds.forEach((seed, index) => { seed.userData.index = index; });
   return api;
 }
 
