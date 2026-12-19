@@ -16,6 +16,28 @@ const ease = (t) => {
   return u * u * (3 - 2 * u);
 };
 
+// 让第一幕有停顿。镜头先留在花园，再给种子上升和湖面回应时间。
+const TIMING = [
+  [0.00, 0.18, 0.00, 0.12],
+  [0.18, 0.36, 0.12, 0.31],
+  [0.36, 0.57, 0.31, 0.50],
+  [0.57, 0.70, 0.50, 0.68],
+  [0.70, 0.82, 0.68, 0.84],
+  [0.82, 0.92, 0.84, 0.94],
+  [0.92, 1.00, 0.94, 1.00],
+];
+
+const journey = (t) => {
+  const u = THREE.MathUtils.clamp(t, 0, 1);
+  for (const [start, end, from, to] of TIMING) {
+    if (u <= end) {
+      const local = THREE.MathUtils.clamp((u - start) / (end - start), 0, 1);
+      return THREE.MathUtils.lerp(from, to, ease(local));
+    }
+  }
+  return 1;
+};
+
 export function buildPath(world) {
   const d = world.dandelionPos;
   const c = world.castle;
@@ -45,14 +67,14 @@ export function buildPath(world) {
 
   return {
     apply(camera, t) {
-      const e = ease(t);
+      const e = journey(t);
       pos.getPoint(e, p);
       look.getPoint(e, l);
       camera.position.copy(p);
       camera.lookAt(l);
     },
     stageAt(t) {
-      const index = ease(t) * (STAGES.length - 1);
+      const index = journey(t) * (STAGES.length - 1);
       let name = STAGES[0][1];
       for (const [i, n] of STAGES) if (index >= i - 0.5) name = n;
       return name;
