@@ -166,6 +166,45 @@ function makePappusMeshGeometry(index, lengthScale) {
   return geometry;
 }
 
+
+function makePappusMaterial(center, strength) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    depthTest: true,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+    uniforms: {
+      uCenter: { value: center.clone() },
+      uFade: { value: 1 },
+      uStrength: { value: strength },
+    },
+    vertexShader: \`
+      varying vec3 vWorld;
+      void main() {
+        vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    \`,
+    fragmentShader: \`
+      uniform vec3 uCenter;
+      uniform float uFade;
+      uniform float uStrength;
+      varying vec3 vWorld;
+      void main() {
+        vec3 radial = normalize(vWorld - uCenter);
+        vec3 viewDir = normalize(cameraPosition - uCenter);
+        float rim = pow(1.0 - abs(dot(radial, viewDir)), 2.0);
+        float nearK = smoothstep(-0.30, 0.78, dot(radial, viewDir));
+        float shell = smoothstep(0.16, 0.82, length(vWorld - uCenter));
+        float alpha = (0.12 + 1.18 * rim) * nearK * shell * uStrength * uFade;
+        vec3 col = mix(vec3(0.54, 0.53, 0.50), vec3(1.0), rim);
+        gl_FragColor = vec4(col, alpha);
+      }
+    \`,
+  });
+}
+
 function setOpacity(root, value) {
   root.traverse((node) => {
     if (!node.material) return;
@@ -176,7 +215,7 @@ function setOpacity(root, value) {
   });
 }
 
-function makeSeed(index, dir, acheneGeometry, rostrumGeometry) {
+function makeSeed(index, dir, acheneGeometry, rostrumGeometry, center) {
   const group = new THREE.Group();
   const tone = (hash01(index, 1) - 0.5) * 0.08;
   const bodyMaterial = new THREE.MeshStandardMaterial({
@@ -203,24 +242,11 @@ function makeSeed(index, dir, acheneGeometry, rostrumGeometry) {
   group.add(rostrum);
 
   const pappusScale = 0.92 + hash01(index, 8) * 0.18;
-  const pappusMaterial = new THREE.LineBasicMaterial({
-    color: new THREE.Color(0xe9e7e1).offsetHSL(0, 0, tone * 0.2),
-    transparent: true,
-    opacity: 0.08 + hash01(index, 3) * 0.035,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
+  const pappusMaterial = makePappusMaterial(center, 0.38 + hash01(index, 3) * 0.08);
   const pappus = new THREE.LineSegments(makePappusGeometry(index, pappusScale), pappusMaterial);
   pappus.frustumCulled = false;
   group.add(pappus);
-  const featherMaterial = new THREE.MeshBasicMaterial({
-    color: 0xe9e7e1,
-    transparent: true,
-    opacity: 0.010,
-    blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
+  const featherMaterial = makePappusMaterial(center, 0.10 + hash01(index, 18) * 0.025);
   const feather = new THREE.Mesh(makePappusMeshGeometry(index, pappusScale), featherMaterial);
   feather.frustumCulled = false;
   group.add(feather);
@@ -358,7 +384,7 @@ export function buildDandelion(scene, dandelionPos) {
       y * (0.72 + hash01(i, 12) * 0.1),
       r * Math.sin(a),
     ).normalize();
-    const seed = makeSeed(i, dir, acheneGeometry, rostrumGeometry);
+    const seed = makeSeed(i, dir, acheneGeometry, rostrumGeometry, dandelionPos);
     const radius = 0.44 + hash01(i, 13) * 0.09;
     seed.position.copy(dir).multiplyScalar(radius);
     seed.scale.setScalar(seed.userData.unitScale);
@@ -452,7 +478,10 @@ export function buildDandelion(scene, dandelionPos) {
         seed.rotation.y += dt * 0.4;
         seed.userData.life += dt;
         const fade = 1 - THREE.MathUtils.smoothstep(seed.userData.life, 7.0, 11.0);
-        for (const material of seed.userData.materials) material.opacity = fade;
+        for (const material of seed.userData.materials) {
+          if (material.uniforms && material.uniforms.uFade) material.uniforms.uFade.value = fade;
+          else material.opacity = fade;
+        }
         if (fade <= 0.01) seed.visible = false;
       }
     },
