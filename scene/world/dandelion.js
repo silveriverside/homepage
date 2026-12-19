@@ -566,6 +566,9 @@ export function buildLake(scene, lakePos) {
     opacity: 0.94,
     emissive: 0x0a3440,
     emissiveIntensity: 0.34,
+    clearcoat: 0.42,
+    clearcoatRoughness: 0.18,
+    reflectivity: 0.52,
   });
   const water = new THREE.Mesh(new THREE.CircleGeometry(28, 96), waterMaterial);
   water.rotation.x = -Math.PI / 2;
@@ -598,6 +601,25 @@ export function buildLake(scene, lakePos) {
     group.add(ring);
     rings.push(ring);
   }
+  // 常驻的微弱水纹把湖面从一块平面变成有呼吸的表面，互动水圈仍由 rings 单独控制。
+  const ambientRipples = [];
+  for (let i = 0; i < 6; i++) {
+    const ripple = new THREE.Mesh(
+      new THREE.TorusGeometry(3.2 + i * 1.7, 0.025 + (i % 2) * 0.012, 4, 64),
+      new THREE.MeshBasicMaterial({
+        color: i % 2 ? 0x9bd1c6 : 0x7db9b0,
+        transparent: true,
+        opacity: 0.028,
+        depthWrite: false,
+      }),
+    );
+    ripple.rotation.x = -Math.PI / 2;
+    ripple.position.set((i - 2.5) * 2.1, 0.11 + i * 0.002, (i % 3 - 1) * 2.2);
+    ripple.scale.set(1.25 + i * 0.07, 0.42 + (i % 2) * 0.08, 1);
+    ripple.userData.phase = i * 0.8;
+    group.add(ripple);
+    ambientRipples.push(ripple);
+  }
 
   const stroke = new THREE.Line(
     new THREE.BufferGeometry(),
@@ -613,6 +635,7 @@ export function buildLake(scene, lakePos) {
     sheen,
     reflection,
     rings,
+    ambientRipples,
     stroke,
     points: [],
     gestureLength: 0,
@@ -680,6 +703,12 @@ export function buildLake(scene, lakePos) {
       reflection.position.z = Math.cos(time * 0.27) * 0.12 * state.awaken;
       reflection.children.forEach((child) => {
         if (child.material) child.material.opacity = 0.10 + state.awaken * 0.56;
+      });
+      ambientRipples.forEach((ripple, index) => {
+        const phase = time * (0.24 + index * 0.018) + ripple.userData.phase;
+        ripple.scale.x = 1.18 + index * 0.07 + Math.sin(phase) * 0.035;
+        ripple.scale.y = 0.40 + (index % 2) * 0.08 + Math.cos(phase * 0.8) * 0.018;
+        ripple.material.opacity = 0.018 + state.awaken * 0.045 + (Math.sin(phase) + 1) * 0.006;
       });
       for (const ring of rings) {
         ring.userData.age += dt;
