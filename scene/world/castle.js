@@ -79,6 +79,16 @@ export function buildCastle(scene) {
   const roofMesh = new THREE.Mesh(roofGeo, roof);
   roofMesh.position.y = H + 4.5;
   g.add(roofMesh);
+  // 细窄的水平瓦圈给远景屋顶一个可读的尺度节奏，避免尖顶只剩一块纯色锥体。
+  const tileBand = (radius, y, material = roofEdge, tube = 0.075) => {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 6, 32), material);
+    band.rotation.x = Math.PI / 2;
+    band.position.y = y;
+    g.add(band);
+    return band;
+  };
+  tileBand(W * 0.43, H + 0.95, roofEdge, 0.085);
+  tileBand(W * 0.32, H + 2.55, roofEdge, 0.065);
 
   // 暖金窗光让城堡在远景里先以“有人在等”被感知。
   const window = new THREE.Mesh(
@@ -111,6 +121,9 @@ export function buildCastle(scene) {
     const cap = new THREE.Mesh(new THREE.ConeGeometry(5.2, 11, 20), roof);
     cap.position.set(tx, 45.5, tz);
     g.add(cap);
+    tileBand(4.42, 42.1, roofEdge, 0.075);
+    tileBand(3.55, 44.2, roofEdge, 0.06);
+    tileBand(2.35, 46.8, roofEdge, 0.05);
     const band = new THREE.Mesh(
       new THREE.TorusGeometry(4.18, 0.18, 8, 20),
       roofEdge,
