@@ -19,27 +19,27 @@ function setOpacity(root, value) {
 function makeSeed(index, dir) {
   const group = new THREE.Group();
   const bodyMaterial = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(0x6f482b).offsetHSL(0, 0, (index % 5) * 0.012),
+    color: new THREE.Color(0x80502f).offsetHSL(0, 0, (index % 5) * 0.012),
     roughness: 0.92,
     transparent: true,
     opacity: 0.96,
   });
   const pappusMaterial = new THREE.LineBasicMaterial({
-    color: 0xf6f0dc,
+    color: 0xf7ecd4,
     transparent: true,
-    opacity: 0.68,
+    opacity: 0.56,
   });
-  const body = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.32, 6), bodyMaterial);
-  body.position.y = -0.17;
+  const body = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.24, 6), bodyMaterial);
+  body.position.y = -0.13;
   group.add(body);
 
   const points = [];
   const count = 9;
   for (let i = 0; i < count; i++) {
     const a = (i / count) * Math.PI * 2 + index * 0.37;
-    const r = 0.13 + (i % 3) * 0.012;
+    const r = 0.105 + (i % 3) * 0.01;
     points.push(new THREE.Vector3(0, 0.02, 0));
-    points.push(new THREE.Vector3(Math.cos(a) * r, 0.12 + (i % 2) * 0.018, Math.sin(a) * r));
+    points.push(new THREE.Vector3(Math.cos(a) * r, 0.095 + (i % 2) * 0.014, Math.sin(a) * r));
   }
   const pappus = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points), pappusMaterial);
   group.add(pappus);
@@ -114,8 +114,8 @@ export function buildDandelion(scene, dandelionPos) {
   root.add(head);
 
   const core = new THREE.Mesh(
-    new THREE.SphereGeometry(0.27, 16, 10),
-    new THREE.MeshStandardMaterial({ color: 0x4a3928, roughness: 0.94 }),
+    new THREE.SphereGeometry(0.24, 16, 10),
+    new THREE.MeshStandardMaterial({ color: 0x65442c, roughness: 0.9 }),
   );
   head.add(core);
 
@@ -128,17 +128,17 @@ export function buildDandelion(scene, dandelionPos) {
     const dir = new THREE.Vector3(r * Math.cos(a), y * 0.72, r * Math.sin(a)).normalize();
     const seed = makeSeed(i, dir);
     seed.position.copy(dir).multiplyScalar(0.72 + (i % 5) * 0.035);
-    seed.scale.setScalar(0.78 + (i % 4) * 0.06);
+    seed.scale.setScalar(0.62 + (i % 4) * 0.045);
     head.add(seed);
     seeds.push(seed);
   }
 
   const halo = new THREE.Mesh(
-    new THREE.SphereGeometry(1.02, 32, 16),
+    new THREE.SphereGeometry(0.86, 32, 16),
     new THREE.MeshBasicMaterial({
       color: 0xd8be83,
       transparent: true,
-      opacity: 0.025,
+      opacity: 0.045,
       depthWrite: false,
     }),
   );
