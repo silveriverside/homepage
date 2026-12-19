@@ -10,6 +10,8 @@ function natural(x, z) {
   h += 9 * Math.exp(-(dc * dc) / (2 * 55 * 55));
   const dh = Math.hypot(x - HILL_POS.x, z - HILL_POS.z);
   h += 70 * Math.exp(-(dh * dh) / (2 * 95 * 95));
+  const dl = Math.hypot(x, z + 95);
+  h -= 7.5 * Math.exp(-(dl * dl) / (2 * 26 * 26));
   return h;
 }
 
@@ -36,6 +38,8 @@ export const TERRAIN_GLSL = /* glsl */ `
     h += 9.0 * exp(-(dc * dc) / (2.0 * 55.0 * 55.0));
     float dh = length(p - HILL_POS);
     h += 70.0 * exp(-(dh * dh) / (2.0 * 95.0 * 95.0));
+    float dl = length(p - vec2(0.0, -95.0));
+    h -= 7.5 * exp(-(dl * dl) / (2.0 * 26.0 * 26.0));
     return h;
   }
   float heightAt(vec2 p) {
