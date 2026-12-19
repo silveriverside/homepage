@@ -160,7 +160,7 @@ export function buildDandelion(scene, dandelionPos) {
       const candidates = seeds.filter((seed) => !seed.userData.released);
       if (!candidates.length) return;
       candidates.sort((a, b) => {
-        if (!worldPoint) return a.id - b.id;
+        if (!worldPoint) return a.userData.index - b.userData.index;
         const aw = a.getWorldPosition(new THREE.Vector3()).distanceTo(worldPoint);
         const bw = b.getWorldPosition(new THREE.Vector3()).distanceTo(worldPoint);
         return aw - bw;
@@ -170,6 +170,7 @@ export function buildDandelion(scene, dandelionPos) {
         scene.attach(seed);
         seed.userData.released = true;
         seed.userData.life = 0;
+        seed.visible = true;
         const radial = seed.position.clone().sub(dandelionPos).normalize();
         seed.userData.velocity.copy(radial).multiplyScalar(0.7 + i * 0.11);
         seed.userData.velocity.y += 0.62 + i * 0.08;
@@ -199,6 +200,7 @@ export function buildDandelion(scene, dandelionPos) {
       halo.material.opacity = 0.018 + api.energy * 0.035;
 
       for (const seed of api.released) {
+        if (!seed.visible) continue;
         const velocity = seed.userData.velocity;
         const windNow = windAt(seed.position.x, seed.position.z, time, WIND_SAMPLE);
         velocity.x += windNow.x * dt * 0.28;
@@ -211,6 +213,7 @@ export function buildDandelion(scene, dandelionPos) {
         seed.userData.life += dt;
         const fade = 1 - THREE.MathUtils.smoothstep(seed.userData.life, 7.0, 11.0);
         for (const material of seed.userData.materials) material.opacity = fade;
+        if (fade <= 0.01) seed.visible = false;
       }
     },
   };
@@ -281,6 +284,7 @@ export function buildLake(scene, lakePos) {
       const local = group.worldToLocal(worldPoint.clone());
       local.y = 0.08;
       const last = state.points[state.points.length - 1];
+      if (last && last.distanceTo(local) < 0.08) return;
       if (last) {
         state.gestureLength += last.distanceTo(local);
         if (state.gestureLength - state._lastRingDistance > 0.9) {
