@@ -56,10 +56,10 @@
   function syncHero() {
     const world = window.__world;
     const t = world ? world.t : 0;
-    const heroFade = t <= 0.22 ? 1 : t >= 0.32 ? 0 : 1 - (t - 0.22) / 0.10;
+    const heroFade = t <= 0.22 ? 1 : t >= 0.30 ? 0 : 1 - (t - 0.22) / 0.08;
     let veilFade = 0;
-    if (t > 0.22 && t <= 0.32) veilFade = (t - 0.22) / 0.10;
-    else if (t > 0.32 && t < 0.48) veilFade = 1 - (t - 0.32) / 0.16;
+    if (t > 0.22 && t <= 0.30) veilFade = (t - 0.22) / 0.08;
+    else if (t > 0.30 && t < 0.50) veilFade = 1 - (t - 0.30) / 0.20;
 
     const liveRamp = liveReady ? Math.min(1, (performance.now() - liveReadyAt) / 360) : 0;
     still.style.opacity = (heroFade * (1 - liveRamp * 0.72)).toFixed(3);
@@ -69,7 +69,7 @@
       hero.style.pointerEvents = heroFade > 0.02 && liveRamp > 0.85 ? 'auto' : 'none';
     }
     veil.style.opacity = veilFade.toFixed(3);
-    if (world && world.dandelion && world.dandelion.root) world.dandelion.root.visible = t >= 0.32;
+    if (world && world.dandelion && world.dandelion.root) world.dandelion.root.visible = t >= 0.30;
     requestAnimationFrame(syncHero);
   }
   syncHero();
