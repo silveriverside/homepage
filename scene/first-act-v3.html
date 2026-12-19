@@ -6,7 +6,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   html, body { margin: 0; height: 100%; background: #0b0f14; overflow: hidden; }
-  canvas { display: block; width: 100vw; height: 100vh; }
+  canvas { display: block; width: 100vw; height: 100vh; position: relative; z-index: 1; }
+  #dandelion-hero { position: fixed; inset: 0; width: 100vw; height: 100vh; border: 0; z-index: 2; opacity: 1; background: #0b0f14; transition: opacity .12s linear; }
   .hud {
     position: fixed; left: 12px; top: 10px; margin: 0;
     font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace;
@@ -19,7 +20,23 @@
 </head>
 <body>
 <canvas id="c"></canvas>
+<iframe id="dandelion-hero" src="../assets/02-dandelion/index.html?embed=1" title="蒲公英开场"></iframe>
 <pre class="hud" id="hud"></pre>
+<script>
+(() => {
+  const hero = document.getElementById('dandelion-hero');
+  function syncHero() {
+    const world = window.__world;
+    const t = world ? world.t : 0;
+    const fade = t <= 0.14 ? 1 : t >= 0.24 ? 0 : 1 - (t - 0.14) / 0.10;
+    hero.style.opacity = fade.toFixed(3);
+    hero.style.pointerEvents = fade > 0.02 ? 'auto' : 'none';
+    if (world && world.dandelion && world.dandelion.root) world.dandelion.root.visible = fade < 0.98;
+    requestAnimationFrame(syncHero);
+  }
+  syncHero();
+})();
+</script>
 <script type="module" src="./main.js?v=first-act-20261219-v6"></script>
 </body>
 </html>
