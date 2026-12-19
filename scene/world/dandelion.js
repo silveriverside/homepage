@@ -401,6 +401,19 @@ export function buildDandelion(scene, dandelionPos) {
   receptacle.castShadow = true;
   head.add(receptacle);
 
+  const innerVeil = new THREE.Mesh(
+    new THREE.SphereGeometry(0.42, 24, 14),
+    new THREE.MeshBasicMaterial({
+      color: 0xf0eee6,
+      transparent: true,
+      opacity: 0.025,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  innerVeil.scale.set(0.92, 0.72, 0.92);
+  head.add(innerVeil);
+
   const bractGeometry = makeBractGeometry();
   const bractMaterial = new THREE.MeshStandardMaterial({
     color: 0x5c7a48,
