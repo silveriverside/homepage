@@ -147,6 +147,7 @@ export function buildDandelion(scene, dandelionPos) {
     energy: 0,
     strokeCooldown: 0,
     hitTest(camera, element, clientX, clientY) {
+      if (!seeds.some((seed) => !seed.userData.released)) return false;
       root.updateMatrixWorld(true);
       const p = root.localToWorld(new THREE.Vector3(0, 2.3, 0));
       p.project(camera);
