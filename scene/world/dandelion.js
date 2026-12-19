@@ -242,17 +242,17 @@ function makeSeed(index, dir, acheneGeometry, rostrumGeometry, center) {
   group.add(rostrum);
 
   const pappusScale = 0.92 + hash01(index, 8) * 0.18;
-  const pappusMaterial = makePappusMaterial(center, 0.12 + hash01(index, 3) * 0.03);
+  const pappusMaterial = makePappusMaterial(center, 0.18 + hash01(index, 3) * 0.04);
   const pappus = new THREE.LineSegments(makePappusGeometry(index, pappusScale), pappusMaterial);
   pappus.frustumCulled = false;
   group.add(pappus);
-  const featherMaterial = makePappusMaterial(center, 0.055 + hash01(index, 18) * 0.015);
+  const featherMaterial = makePappusMaterial(center, 0.08 + hash01(index, 18) * 0.02);
   const feather = new THREE.Mesh(makePappusMeshGeometry(index, pappusScale), featherMaterial);
   feather.frustumCulled = false;
   group.add(feather);
   const cloud = new THREE.Mesh(
     new THREE.SphereGeometry(0.17, 8, 5),
-    new THREE.MeshBasicMaterial({ color: 0xf6f4ed, transparent: true, opacity: 0.065, blending: THREE.NormalBlending, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: 0xf6f4ed, transparent: true, opacity: 0.028, blending: THREE.AdditiveBlending, depthWrite: false }),
   );
   cloud.position.y = 0.16;
   cloud.scale.set(1.35, 0.28, 1.35);
