@@ -179,14 +179,14 @@ function makePappusMaterial(center, strength) {
       uFade: { value: 1 },
       uStrength: { value: strength },
     },
-    vertexShader: \`
+    vertexShader: `
       varying vec3 vWorld;
       void main() {
         vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
-    \`,
-    fragmentShader: \`
+    `,
+    fragmentShader: `
       uniform vec3 uCenter;
       uniform float uFade;
       uniform float uStrength;
@@ -201,7 +201,7 @@ function makePappusMaterial(center, strength) {
         vec3 col = mix(vec3(0.54, 0.53, 0.50), vec3(1.0), rim);
         gl_FragColor = vec4(col, alpha);
       }
-    \`,
+    `,
   });
 }
 
