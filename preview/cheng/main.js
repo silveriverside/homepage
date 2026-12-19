@@ -89,7 +89,11 @@ function addStrokePoint(event) {
 }
 
 function updateStroke(points) {
-  const geometry = new THREE.BufferGeometry().setFromPoints(points.map((p) => new THREE.Vector3(p.x, .075, p.z)));
+  // 触摸点来自世界坐标，stroke 位于 lake 子组内，先转换到 lake 的局部坐标。
+  const localPoints = points.map((p) => rise.lake.worldToLocal(p.clone()));
+  const geometry = new THREE.BufferGeometry().setFromPoints(
+    localPoints.map((p) => new THREE.Vector3(p.x, .075, p.z)),
+  );
   rise.stroke.geometry.dispose();
   rise.stroke.geometry = geometry;
   rise.stroke.visible = true;
