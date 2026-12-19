@@ -15,8 +15,34 @@ export function buildCastle(scene) {
   const g = new THREE.Group();
   g.position.set(CASTLE_POS.x, baseY, CASTLE_POS.z);
 
-  const stone = new THREE.MeshStandardMaterial({ color: 0x8f8a80, roughness: 0.95 });
-  const roof = new THREE.MeshStandardMaterial({ color: 0x3d6f7a, roughness: 0.4, metalness: 0.2 });
+  const stone = new THREE.MeshStandardMaterial({
+    color: 0xb29a7b,
+    roughness: 0.84,
+    metalness: 0.02,
+  });
+  const stoneShade = new THREE.MeshStandardMaterial({
+    color: 0x765f50,
+    roughness: 0.95,
+  });
+  const roof = new THREE.MeshStandardMaterial({
+    color: 0x294557,
+    roughness: 0.48,
+    metalness: 0.16,
+    emissive: 0x0d1d2b,
+    emissiveIntensity: 0.22,
+  });
+  const roofEdge = new THREE.MeshStandardMaterial({
+    color: 0x5d7f89,
+    roughness: 0.38,
+    metalness: 0.2,
+  });
+  const windowGlow = new THREE.MeshBasicMaterial({
+    color: 0xffc56e,
+    transparent: true,
+    opacity: 0.68,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
 
   const box = (x0, x1, y0, y1, z0, z1, mat = stone) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mat);
@@ -47,6 +73,19 @@ export function buildCastle(scene) {
   roofMesh.position.y = H + 6;
   g.add(roofMesh);
 
+  // 暖金窗光让城堡在远景里先以“有人在等”被感知。
+  const window = new THREE.Mesh(
+    new THREE.PlaneGeometry(WIN_W - 1.1, WIN_Y1 - WIN_Y0 - 1.1),
+    windowGlow,
+  );
+  window.position.set(0, (WIN_Y0 + WIN_Y1) / 2, zi1 + 0.05);
+  g.add(window);
+  const mullion = (x0, x1, y0, y1) => box(x0, x1, y0, y1, zi1 + 0.06, zi1 + 0.22, stoneShade);
+  mullion(-0.12, 0.12, WIN_Y0 + 0.45, WIN_Y1 - 0.45);
+  mullion(-WIN_W / 2 + 0.48, WIN_W / 2 - 0.48, WIN_Y0 - 0.12, WIN_Y0 + 0.12);
+  mullion(-WIN_W / 2 + 0.48, WIN_W / 2 - 0.48, WIN_Y1 - 0.12, WIN_Y1 + 0.12);
+  box(-W / 2, W / 2, H - 1.15, H - 0.82, zi0 - 0.02, zi1 + 0.02, roofEdge);
+
   for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
     const tx = sx * (W / 2 + 1);
     const tz = sz * (D / 2 + 1);
@@ -56,6 +95,16 @@ export function buildCastle(scene) {
     const cap = new THREE.Mesh(new THREE.ConeGeometry(5.2, 11, 20), roof);
     cap.position.set(tx, 45.5, tz);
     g.add(cap);
+    const band = new THREE.Mesh(
+      new THREE.TorusGeometry(4.18, 0.18, 8, 20),
+      roofEdge,
+    );
+    band.rotation.x = Math.PI / 2;
+    band.position.set(tx, 16, tz);
+    g.add(band);
+    const finial = new THREE.Mesh(new THREE.ConeGeometry(0.58, 2.6, 8), roofEdge);
+    finial.position.set(tx, 52, tz);
+    g.add(finial);
   }
 
   scene.add(g);
