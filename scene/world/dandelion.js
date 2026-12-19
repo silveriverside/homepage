@@ -96,8 +96,6 @@ function makePappusGeometry(index, lengthScale) {
       const barbTipB = barbBase.clone().addScaledVector(dir, barbLength * 0.72).addScaledVector(tangent, -barbLength);
       positions.push(barbBase.x, barbBase.y, barbBase.z, barbTipA.x, barbTipA.y, barbTipA.z);
       positions.push(barbBase.x, barbBase.y, barbBase.z, barbTipB.x, barbTipB.y, barbTipB.z);
-      const underside = barbBase.clone().addScaledVector(bitangent, barbLength * 0.18);
-      positions.push(barbBase.x, barbBase.y, barbBase.z, underside.x, underside.y, underside.z);
     }
   }
   const geometry = new THREE.BufferGeometry();
@@ -242,11 +240,11 @@ function makeSeed(index, dir, acheneGeometry, rostrumGeometry, center) {
   group.add(rostrum);
 
   const pappusScale = 0.92 + hash01(index, 8) * 0.18;
-  const pappusMaterial = makePappusMaterial(center, 0.18 + hash01(index, 3) * 0.04);
+  const pappusMaterial = makePappusMaterial(center, 0.10 + hash01(index, 3) * 0.025);
   const pappus = new THREE.LineSegments(makePappusGeometry(index, pappusScale), pappusMaterial);
   pappus.frustumCulled = false;
   group.add(pappus);
-  const featherMaterial = makePappusMaterial(center, 0.08 + hash01(index, 18) * 0.02);
+  const featherMaterial = makePappusMaterial(center, 0.05 + hash01(index, 18) * 0.015);
   const feather = new THREE.Mesh(makePappusMeshGeometry(index, pappusScale), featherMaterial);
   feather.frustumCulled = false;
   group.add(feather);
@@ -397,7 +395,7 @@ export function buildDandelion(scene, dandelionPos) {
     new THREE.MeshBasicMaterial({
       color: 0xe6d8b2,
       transparent: true,
-      opacity: 0.018,
+      opacity: 0.005,
       depthWrite: false,
     }),
   );
