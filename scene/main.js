@@ -13,6 +13,7 @@ const embed = q.has('embed');
 
 const canvas = document.getElementById('c');
 const hud = document.getElementById('hud');
+canvas.style.touchAction = 'none';
 if (embed || still) hud.style.display = 'none';
 
 // 场景渲染进自己的 HDR 目标，默认帧缓冲不需要抗锯齿
@@ -45,6 +46,66 @@ if (PRESETS[q.get('rig2')]) {
   rigName = `${rigName}→${q.get('rig2')}@${q.get('k') ?? '0.5'}`;
 }
 applyRig(rig, ctx);
+
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let activeGesture = null;
+
+function updatePointer(event) {
+  const rect = canvas.getBoundingClientRect();
+  pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+}
+
+function lakePoint(event) {
+  updatePointer(event);
+  raycaster.setFromCamera(pointer, camera);
+  const hit = raycaster.intersectObject(world.lake.surface, false)[0];
+  return hit ? hit.point : null;
+}
+
+function endGesture(event) {
+  if (!activeGesture) return;
+  if (activeGesture.kind === 'lake') world.lake.finishStroke();
+  if (event && event.pointerId !== undefined && canvas.hasPointerCapture(event.pointerId)) {
+    canvas.releasePointerCapture(event.pointerId);
+  }
+  activeGesture = null;
+}
+
+canvas.addEventListener('pointerdown', (event) => {
+  event.preventDefault();
+  if (activeGesture) endGesture(event);
+  if (world.dandelion.hitTest(camera, canvas, event.clientX, event.clientY)) {
+    activeGesture = { kind: 'dandelion', pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+    canvas.setPointerCapture(event.pointerId);
+    world.dandelion.touch('press');
+    return;
+  }
+  const point = lakePoint(event);
+  if (!point) return;
+  activeGesture = { kind: 'lake', pointerId: event.pointerId };
+  canvas.setPointerCapture(event.pointerId);
+  world.lake.beginStroke(point);
+});
+
+canvas.addEventListener('pointermove', (event) => {
+  if (!activeGesture || event.pointerId !== activeGesture.pointerId) return;
+  event.preventDefault();
+  if (activeGesture.kind === 'dandelion') {
+    const moved = Math.hypot(event.clientX - activeGesture.x, event.clientY - activeGesture.y);
+    activeGesture.x = event.clientX;
+    activeGesture.y = event.clientY;
+    if (moved > 2) world.dandelion.touch('stroke');
+    return;
+  }
+  const point = lakePoint(event);
+  if (point) world.lake.addPoint(point);
+});
+
+canvas.addEventListener('pointerup', endGesture);
+canvas.addEventListener('pointercancel', endGesture);
+canvas.addEventListener('contextmenu', (event) => event.preventDefault());
 
 function resize() {
   const w = canvas.clientWidth;
@@ -110,6 +171,8 @@ const api = (window.__world = {
     hdr: pipeline.hdr,
     calls: renderer.info.render.calls,
     triangles: renderer.info.render.triangles,
+    awaken: world.story.awaken,
+    releasedSeeds: world.dandelion.released.length,
   }),
 });
 
@@ -120,6 +183,7 @@ function frame() {
     windTime += dt;
   }
   path.apply(camera, t);
+  world.update(windTime, dt, t);
   updateShadow();
   grass.update(camera, windTime);
   world.sky.material.uniforms.uTime.value += dt;

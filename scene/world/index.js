@@ -3,6 +3,7 @@ import { buildTerrain, heightAt } from './terrain.js';
 import { buildCastle } from './castle.js';
 import { buildSky } from './sky.js';
 import { createAtmosphere, applyAtmosphere } from '../render/atmosphere.js';
+import { buildDandelion, buildLake } from './dandelion.js';
 
 export function buildWorld(scene) {
   const sunDir = new THREE.Vector3(0.12, 0.2, -1).normalize();
@@ -34,17 +35,41 @@ export function buildWorld(scene) {
   fill.position.set(-120, 180, 260);
   scene.add(hemi, ambient, sun, sun.target, fill);
 
-  // 蒲公英占位体（下一阶段换成场景版蒲公英）
-  const dandelionPos = new THREE.Vector3(0, heightAt(0, 0) + 1.0, 0);
-  const placeholder = new THREE.Mesh(
-    new THREE.SphereGeometry(0.35, 24, 16),
-    new THREE.MeshStandardMaterial({ color: 0xf2f4f8, roughness: 0.9 }),
-  );
-  placeholder.position.copy(dandelionPos);
-  placeholder.castShadow = true;
-  placeholder.receiveShadow = true;
-  applyAtmosphere(placeholder.material, atm);
-  scene.add(placeholder);
+  // 第一幕正式植物：花葶、绒球、可释放的种子与统一风场。
+  const dandelionPos = new THREE.Vector3(0, heightAt(0, 0) + 2.3, 0);
+  const dandelion = buildDandelion(scene, dandelionPos);
+  dandelion.root.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = true;
+    o.receiveShadow = true;
+    if (o.material && o.material.isMeshStandardMaterial) applyAtmosphere(o.material, atm);
+  });
 
-  return { sunDir, sun, fill, hemi, ambient, sky, atm, terrain, castle, dandelionPos };
+  // 湖面位于城堡前的坡谷，镜头升高时先读到倒影，再读到实体城堡。
+  const lakePos = new THREE.Vector3(0, heightAt(0, -95) + 0.02, -95);
+  const lake = buildLake(scene, lakePos);
+  lake.group.traverse((o) => {
+    if (!o.isMesh) return;
+    o.receiveShadow = true;
+    if (o.material && o.material.isMeshPhysicalMaterial) applyAtmosphere(o.material, atm);
+  });
+
+  const castleBaseY = castle.group.position.y;
+  castle.group.userData.baseY = castleBaseY;
+  castle.group.userData.hiddenY = castleBaseY - 18;
+  castle.group.position.y = castle.group.userData.hiddenY;
+
+  const story = { awaken: 0 };
+  return {
+    sunDir, sun, fill, hemi, ambient, sky, atm, terrain, castle, dandelionPos, dandelion, lake, story,
+    update(time, dt, t) {
+      dandelion.update(time, dt);
+      const stageAwaken = THREE.MathUtils.smoothstep(t, 0.28, 0.7);
+      // 自动镜头只给出一束提示光，真正的苏醒由观者在湖面留下的轨迹完成。
+      lake.update(time, dt, stageAwaken);
+      story.awaken = Math.max(story.awaken, lake.awaken, stageAwaken * 0.2);
+      const lift = THREE.MathUtils.smoothstep(story.awaken, 0, 1);
+      castle.group.position.y = THREE.MathUtils.lerp(castle.group.userData.hiddenY, castle.group.userData.baseY, lift);
+    },
+  };
 }
