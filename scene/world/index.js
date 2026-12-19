@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { buildTerrain, heightAt } from './terrain.js';
-import { buildCastle } from './castle.js';
-import { buildSky } from './sky.js';
-import { createAtmosphere, applyAtmosphere } from '../render/atmosphere.js';
-import { buildDandelion, buildLake } from './dandelion.js';
+import { buildTerrain, heightAt } from './terrain.js?v=20261219-1';
+import { buildCastle } from './castle.js?v=20261219-1';
+import { buildSky } from './sky.js?v=20261219-1';
+import { createAtmosphere, applyAtmosphere } from '../render/atmosphere.js?v=20261219-1';
+import { buildDandelion, buildLake } from './dandelion.js?v=20261219-1';
 
 export function buildWorld(scene) {
   const sunDir = new THREE.Vector3(0.12, 0.2, -1).normalize();
