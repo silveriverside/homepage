@@ -150,6 +150,7 @@ export function buildDandelion(scene, dandelionPos) {
       root.updateMatrixWorld(true);
       const p = root.localToWorld(new THREE.Vector3(0, 2.3, 0));
       p.project(camera);
+      if (p.z < -1 || p.z > 1) return false;
       const x = (p.x * 0.5 + 0.5) * element.clientWidth;
       const y = (-p.y * 0.5 + 0.5) * element.clientHeight;
       return Math.hypot(clientX - x, clientY - y) < Math.max(84, element.clientHeight * 0.12);
