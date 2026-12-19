@@ -3,8 +3,8 @@ import { windAt, WIND_DIR } from './wind.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const WIND_SAMPLE = { x: 0, z: 0, s: 0 };
-const WATER_DARK = new THREE.Color(0x163a4d);
-const WATER_LIGHT = new THREE.Color(0x4e8e87);
+const WATER_DARK = new THREE.Color(0x193f54);
+const WATER_LIGHT = new THREE.Color(0x58a69a);
 
 function setOpacity(root, value) {
   root.traverse((node) => {
@@ -232,13 +232,13 @@ export function buildLake(scene, lakePos) {
   const group = new THREE.Group();
   group.position.copy(lakePos);
   const waterMaterial = new THREE.MeshPhysicalMaterial({
-    color: 0x214b5b,
-    roughness: 0.2,
-    metalness: 0.22,
+    color: 0x225768,
+    roughness: 0.12,
+    metalness: 0.14,
     transparent: true,
-    opacity: 0.88,
-    emissive: 0x092a35,
-    emissiveIntensity: 0.3,
+    opacity: 0.94,
+    emissive: 0x0a3440,
+    emissiveIntensity: 0.34,
   });
   const water = new THREE.Mesh(new THREE.CircleGeometry(28, 96), waterMaterial);
   water.rotation.x = -Math.PI / 2;
