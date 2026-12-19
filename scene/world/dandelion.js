@@ -206,7 +206,7 @@ function makeSeed(index, dir, acheneGeometry, rostrumGeometry) {
   const pappusMaterial = new THREE.LineBasicMaterial({
     color: new THREE.Color(0xd0ccbf).offsetHSL(0, 0, tone * 0.2),
     transparent: true,
-    opacity: 0.13 + hash01(index, 3) * 0.06,
+    opacity: 0.10 + hash01(index, 3) * 0.04,
     depthWrite: false,
   });
   const pappus = new THREE.LineSegments(makePappusGeometry(index, pappusScale), pappusMaterial);
@@ -215,7 +215,7 @@ function makeSeed(index, dir, acheneGeometry, rostrumGeometry) {
   const featherMaterial = new THREE.MeshBasicMaterial({
     color: 0xe9e7e1,
     transparent: true,
-    opacity: 0.006,
+    opacity: 0.003,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
@@ -224,7 +224,7 @@ function makeSeed(index, dir, acheneGeometry, rostrumGeometry) {
   group.add(feather);
   const cloud = new THREE.Mesh(
     new THREE.SphereGeometry(0.17, 8, 5),
-    new THREE.MeshBasicMaterial({ color: 0xe9e7e1, transparent: true, opacity: 0.009, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: 0xe9e7e1, transparent: true, opacity: 0.005, depthWrite: false }),
   );
   cloud.position.y = 0.16;
   cloud.scale.set(1.35, 0.28, 1.35);
@@ -313,10 +313,10 @@ export function buildDandelion(scene, dandelionPos) {
   root.add(head);
 
   const receptacle = new THREE.Mesh(
-    new THREE.SphereGeometry(0.15, 24, 14),
+    new THREE.SphereGeometry(0.095, 24, 14),
     new THREE.MeshStandardMaterial({ color: 0x4f6b3e, roughness: 0.88 }),
   );
-  receptacle.scale.set(1.0, 0.43, 1.0);
+  receptacle.scale.set(0.95, 0.30, 0.95);
   receptacle.position.y = -0.015;
   receptacle.castShadow = true;
   head.add(receptacle);
@@ -332,11 +332,10 @@ export function buildDandelion(scene, dandelionPos) {
       const a = i / 8 * Math.PI * 2 + layer * Math.PI / 8;
       const bract = new THREE.Mesh(bractGeometry, bractMaterial);
       const radius = layer === 0 ? 0.19 : 0.24;
-      bract.position.set(Math.cos(a) * radius, -0.08 - layer * 0.035, Math.sin(a) * radius);
-      bract.rotation.order = 'YXZ';
-      bract.rotation.y = -a;
-      bract.rotation.x = THREE.MathUtils.degToRad(64 + layer * 10);
-      bract.rotation.z = (hash01(i + layer * 13, 2) - 0.5) * 0.18;
+      bract.position.set(Math.cos(a) * radius, -0.07 - layer * 0.035, Math.sin(a) * radius);
+      const bractDir = new THREE.Vector3(Math.cos(a) * 0.62, -0.78, Math.sin(a) * 0.62).normalize();
+      bract.quaternion.setFromUnitVectors(UP, bractDir);
+      bract.rotateOnAxis(bractDir, (hash01(i + layer * 13, 2) - 0.5) * 0.22);
       bract.scale.setScalar(0.84 + hash01(i + layer * 13, 9) * 0.24);
       bract.castShadow = true;
       head.add(bract);
@@ -358,7 +357,7 @@ export function buildDandelion(scene, dandelionPos) {
       r * Math.sin(a),
     ).normalize();
     const seed = makeSeed(i, dir, acheneGeometry, rostrumGeometry);
-    const radius = 0.50 + hash01(i, 13) * 0.10;
+    const radius = 0.44 + hash01(i, 13) * 0.09;
     seed.position.copy(dir).multiplyScalar(radius);
     seed.scale.setScalar(seed.userData.unitScale);
     head.add(seed);
