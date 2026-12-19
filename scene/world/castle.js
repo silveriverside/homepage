@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CASTLE_POS, heightAt } from './terrain.js?v=20261219-2';
+import { CASTLE_POS, heightAt } from './terrain.js?v=20261219-3';
 
 const W = 24;
 const D = 24;
