@@ -206,7 +206,8 @@ function makeSeed(index, dir, acheneGeometry, rostrumGeometry) {
   const pappusMaterial = new THREE.LineBasicMaterial({
     color: new THREE.Color(0xe9e7e1).offsetHSL(0, 0, tone * 0.2),
     transparent: true,
-    opacity: 0.07 + hash01(index, 3) * 0.03,
+    opacity: 0.08 + hash01(index, 3) * 0.035,
+    blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
   const pappus = new THREE.LineSegments(makePappusGeometry(index, pappusScale), pappusMaterial);
@@ -215,7 +216,8 @@ function makeSeed(index, dir, acheneGeometry, rostrumGeometry) {
   const featherMaterial = new THREE.MeshBasicMaterial({
     color: 0xe9e7e1,
     transparent: true,
-    opacity: 0.006,
+    opacity: 0.010,
+    blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
@@ -224,7 +226,7 @@ function makeSeed(index, dir, acheneGeometry, rostrumGeometry) {
   group.add(feather);
   const cloud = new THREE.Mesh(
     new THREE.SphereGeometry(0.17, 8, 5),
-    new THREE.MeshBasicMaterial({ color: 0xe9e7e1, transparent: true, opacity: 0.007, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: 0xf6f4ed, transparent: true, opacity: 0.020, blending: THREE.AdditiveBlending, depthWrite: false }),
   );
   cloud.position.y = 0.16;
   cloud.scale.set(1.35, 0.28, 1.35);
@@ -314,7 +316,7 @@ export function buildDandelion(scene, dandelionPos) {
 
   const receptacle = new THREE.Mesh(
     new THREE.SphereGeometry(0.095, 24, 14),
-    new THREE.MeshStandardMaterial({ color: 0x4f6b3e, roughness: 0.88 }),
+    new THREE.MeshStandardMaterial({ color: 0x65442c, roughness: 0.88 }),
   );
   receptacle.scale.set(0.95, 0.30, 0.95);
   receptacle.position.y = -0.015;
