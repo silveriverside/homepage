@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { windAt, WIND_DIR } from './wind.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
-const TMP = new THREE.Vector3();
+const WIND_SAMPLE = { x: 0, z: 0, s: 0 };
+const WATER_DARK = new THREE.Color(0x163a4d);
+const WATER_LIGHT = new THREE.Color(0x4e8e87);
 
 function setOpacity(root, value) {
   root.traverse((node) => {
