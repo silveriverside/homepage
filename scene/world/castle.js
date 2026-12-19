@@ -43,6 +43,13 @@ export function buildCastle(scene) {
     side: THREE.DoubleSide,
     depthWrite: false,
   });
+  const towerGlow = new THREE.MeshBasicMaterial({
+    color: 0xffb86b,
+    transparent: true,
+    opacity: 0.44,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
 
   const box = (x0, x1, y0, y1, z0, z1, mat = stone) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mat);
@@ -88,6 +95,12 @@ export function buildCastle(scene) {
   mullion(-WIN_W / 2 + 0.48, WIN_W / 2 - 0.48, WIN_Y0 - 0.12, WIN_Y0 + 0.12);
   mullion(-WIN_W / 2 + 0.48, WIN_W / 2 - 0.48, WIN_Y1 - 0.12, WIN_Y1 + 0.12);
   box(-W / 2, W / 2, H - 1.15, H - 0.82, zi0 - 0.02, zi1 + 0.02, roofEdge);
+  // 低对比的石带和角柱让远景墙体有尺度感，仍保留手工模型的简洁轮廓。
+  box(-W / 2 + 0.22, W / 2 - 0.22, 9.6, 9.95, zi1 + 0.04, zi1 + 0.16, stoneShade);
+  box(-W / 2 + 0.22, W / 2 - 0.22, 21.1, 21.42, zi1 + 0.04, zi1 + 0.16, stoneShade);
+  for (const x of [-W / 2 + 0.38, W / 2 - 0.38]) {
+    box(x - 0.20, x + 0.20, FOOT + 0.4, H - 1.3, zi1 + 0.04, zi1 + 0.16, stoneShade);
+  }
 
   for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
     const tx = sx * (W / 2 + 1);
@@ -108,6 +121,11 @@ export function buildCastle(scene) {
     const finial = new THREE.Mesh(new THREE.ConeGeometry(0.58, 2.6, 8), roofEdge);
     finial.position.set(tx, 52, tz);
     g.add(finial);
+    if (sz === 1) {
+      const slit = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 3.6), towerGlow);
+      slit.position.set(tx, 25.2, tz + 4.42);
+      g.add(slit);
+    }
   }
 
   scene.add(g);
