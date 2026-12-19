@@ -206,7 +206,7 @@ function makeSeed(index, dir, acheneGeometry, rostrumGeometry) {
   const pappusMaterial = new THREE.LineBasicMaterial({
     color: new THREE.Color(0xd0ccbf).offsetHSL(0, 0, tone * 0.2),
     transparent: true,
-    opacity: 0.10 + hash01(index, 3) * 0.04,
+    opacity: 0.035 + hash01(index, 3) * 0.018,
     depthWrite: false,
   });
   const pappus = new THREE.LineSegments(makePappusGeometry(index, pappusScale), pappusMaterial);
@@ -215,7 +215,7 @@ function makeSeed(index, dir, acheneGeometry, rostrumGeometry) {
   const featherMaterial = new THREE.MeshBasicMaterial({
     color: 0xe9e7e1,
     transparent: true,
-    opacity: 0.003,
+    opacity: 0.004,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
@@ -224,7 +224,7 @@ function makeSeed(index, dir, acheneGeometry, rostrumGeometry) {
   group.add(feather);
   const cloud = new THREE.Mesh(
     new THREE.SphereGeometry(0.17, 8, 5),
-    new THREE.MeshBasicMaterial({ color: 0xe9e7e1, transparent: true, opacity: 0.005, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: 0xe9e7e1, transparent: true, opacity: 0.007, depthWrite: false }),
   );
   cloud.position.y = 0.16;
   cloud.scale.set(1.35, 0.28, 1.35);
