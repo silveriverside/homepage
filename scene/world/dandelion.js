@@ -165,6 +165,46 @@ function makePappusMeshGeometry(index, lengthScale) {
 }
 
 
+
+let PAPPUS_TEXTURE = null;
+function getPappusTexture() {
+  if (PAPPUS_TEXTURE) return PAPPUS_TEXTURE;
+  const size = 128;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const nx = (x + 0.5) / size * 2 - 1;
+      const ny = (y + 0.5) / size * 2 - 1;
+      const r = Math.hypot(nx, ny);
+      const offset = (y * size + x) * 4;
+      if (r > 1) {
+        data[offset + 3] = 0;
+        continue;
+      }
+      const theta = Math.atan2(ny, nx);
+      let spokes = 0;
+      for (let k = 0; k < 4; k++) {
+        const f = 23 + k * 7;
+        const ridge = Math.max(0, 0.5 + 0.5 * Math.cos(theta * f + k * 1.37));
+        spokes += Math.pow(ridge, 26 - k * 3);
+      }
+      const feather = Math.pow(1 - r, 0.55) * (0.12 + 0.88 * Math.min(1, spokes / 2.1));
+      const alpha = Math.min(255, Math.round(feather * 125));
+      data[offset] = 255;
+      data[offset + 1] = 253;
+      data[offset + 2] = 245;
+      data[offset + 3] = alpha;
+    }
+  }
+  PAPPUS_TEXTURE = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  PAPPUS_TEXTURE.minFilter = THREE.LinearFilter;
+  PAPPUS_TEXTURE.magFilter = THREE.LinearFilter;
+  PAPPUS_TEXTURE.wrapS = THREE.ClampToEdgeWrapping;
+  PAPPUS_TEXTURE.wrapT = THREE.ClampToEdgeWrapping;
+  PAPPUS_TEXTURE.needsUpdate = true;
+  return PAPPUS_TEXTURE;
+}
+
 function makePappusMaterial(center, strength) {
   return new THREE.ShaderMaterial({
     transparent: true,
@@ -240,17 +280,30 @@ function makeSeed(index, dir, acheneGeometry, rostrumGeometry, center) {
   group.add(rostrum);
 
   const pappusScale = 0.92 + hash01(index, 8) * 0.18;
-  const pappusMaterial = makePappusMaterial(center, 0.10 + hash01(index, 3) * 0.025);
+  const pappusMaterial = makePappusMaterial(center, 0.06 + hash01(index, 3) * 0.018);
   const pappus = new THREE.LineSegments(makePappusGeometry(index, pappusScale), pappusMaterial);
   pappus.frustumCulled = false;
   group.add(pappus);
-  const featherMaterial = makePappusMaterial(center, 0.05 + hash01(index, 18) * 0.015);
+  const featherMaterial = makePappusMaterial(center, 0.03 + hash01(index, 18) * 0.010);
   const feather = new THREE.Mesh(makePappusMeshGeometry(index, pappusScale), featherMaterial);
   feather.frustumCulled = false;
   group.add(feather);
+  const veilMaterial = new THREE.SpriteMaterial({
+    map: getPappusTexture(),
+    color: 0xf4f1e8,
+    transparent: true,
+    opacity: 0.22,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    depthTest: true,
+  });
+  const veil = new THREE.Sprite(veilMaterial);
+  veil.position.y = 0.17;
+  veil.scale.setScalar(0.34 * pappusScale);
+  group.add(veil);
   const cloud = new THREE.Mesh(
     new THREE.SphereGeometry(0.17, 8, 5),
-    new THREE.MeshBasicMaterial({ color: 0xf6f4ed, transparent: true, opacity: 0.028, blending: THREE.AdditiveBlending, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: 0xf6f4ed, transparent: true, opacity: 0.010, blending: THREE.AdditiveBlending, depthWrite: false }),
   );
   cloud.position.y = 0.16;
   cloud.scale.set(1.35, 0.28, 1.35);
@@ -266,7 +319,7 @@ function makeSeed(index, dir, acheneGeometry, rostrumGeometry, center) {
   group.userData.released = false;
   group.userData.life = 0;
   group.userData.velocity = new THREE.Vector3();
-  group.userData.materials = [bodyMaterial, rostrumMaterial, pappusMaterial, featherMaterial, cloud.material];
+  group.userData.materials = [bodyMaterial, rostrumMaterial, pappusMaterial, featherMaterial, veilMaterial, cloud.material];
   group.userData.unitScale = 0.92 + hash01(index, 11) * 0.16;
   return group;
 }
