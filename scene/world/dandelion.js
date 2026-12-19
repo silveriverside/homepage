@@ -81,8 +81,15 @@ function makeReflection() {
   const base = new THREE.Mesh(new THREE.BoxGeometry(15, 1.6, 9), material);
   base.position.y = 0.8;
   group.add(base);
-  for (let i = 0; i < 5; i++) {
-    const a = i * Math.PI * 2 / 5 + Math.PI / 2;
+  const keep = new THREE.Mesh(new THREE.BoxGeometry(11, 9, 4.6), material);
+  keep.position.y = 5.3;
+  group.add(keep);
+  const keepRoof = new THREE.Mesh(new THREE.ConeGeometry(7.5, 5.8, 4), material);
+  keepRoof.position.y = 12.7;
+  keepRoof.rotation.y = Math.PI / 4;
+  group.add(keepRoof);
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI * 2 / 4 + Math.PI / 4;
     const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.35, 9, 8), material);
     tower.position.set(Math.cos(a) * 6.5, 4.8, Math.sin(a) * 3.4);
     group.add(tower);
@@ -320,7 +327,10 @@ export function buildLake(scene, lakePos) {
       const calm = 0.5 + 0.5 * Math.sin(time * 0.45);
       waterMaterial.color.lerpColors(WATER_DARK, WATER_LIGHT, state.awaken * 0.72);
       waterMaterial.emissiveIntensity = 0.22 + state.awaken * 0.34;
-      reflection.scale.y = 0.018 + state.awaken * 0.025;
+      reflection.scale.y = 0.028 + state.awaken * 0.038;
+      reflection.scale.x = 0.98 + Math.sin(time * 0.38) * 0.018 + state.awaken * 0.025;
+      reflection.position.x = Math.sin(time * 0.31) * 0.16 * state.awaken;
+      reflection.position.z = Math.cos(time * 0.27) * 0.12 * state.awaken;
       reflection.children.forEach((child) => {
         if (child.material) child.material.opacity = 0.04 + state.awaken * 0.52;
       });
