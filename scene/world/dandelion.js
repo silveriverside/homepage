@@ -91,7 +91,7 @@ function makePappusGeometry(index, lengthScale) {
     for (let k = 1; k <= 4; k++) {
       const along = (0.28 + k * 0.13) * length;
       const barbBase = base.clone().addScaledVector(dir, along);
-      const barbLength = 0.046 * lengthScale * (1 - k * 0.08);
+      const barbLength = 0.014 * lengthScale * (1 - k * 0.08);
       const barbTipA = barbBase.clone().addScaledVector(dir, barbLength * 0.72).addScaledVector(tangent, barbLength);
       const barbTipB = barbBase.clone().addScaledVector(dir, barbLength * 0.72).addScaledVector(tangent, -barbLength);
       positions.push(barbBase.x, barbBase.y, barbBase.z, barbTipA.x, barbTipA.y, barbTipA.z);
@@ -137,24 +137,24 @@ function makePappusMeshGeometry(index, lengthScale) {
     const length = (0.23 + hash01(index * 19 + i, 17) * 0.12) * lengthScale;
     const base = new THREE.Vector3(0, baseY, 0);
     const tip = base.clone().addScaledVector(dir, length);
-    addRibbon(base, tip, 0.010 * lengthScale, 0);
+    addRibbon(base, tip, 0.0045 * lengthScale, 0);
     const tangent = new THREE.Vector3().crossVectors(dir, UP);
     if (tangent.lengthSq() < 0.001) tangent.set(1, 0, 0);
     tangent.normalize();
     for (let k = 1; k <= 4; k++) {
       const along = (0.25 + k * 0.14) * length;
       const barbBase = base.clone().addScaledVector(dir, along);
-      const barbLength = 0.048 * lengthScale * (1 - k * 0.08);
+      const barbLength = 0.014 * lengthScale * (1 - k * 0.08);
       addRibbon(
         barbBase,
         barbBase.clone().addScaledVector(dir, barbLength * 0.75).addScaledVector(tangent, barbLength),
-        0.0052 * lengthScale,
+        0.0022 * lengthScale,
         0,
       );
       addRibbon(
         barbBase,
         barbBase.clone().addScaledVector(dir, barbLength * 0.75).addScaledVector(tangent, -barbLength),
-        0.0052 * lengthScale,
+        0.0022 * lengthScale,
         0,
       );
     }
