@@ -145,6 +145,7 @@ export function buildDandelion(scene, dandelionPos) {
     energy: 0,
     strokeCooldown: 0,
     hitTest(camera, element, clientX, clientY) {
+      root.updateMatrixWorld(true);
       const p = root.localToWorld(new THREE.Vector3(0, 2.3, 0));
       p.project(camera);
       const x = (p.x * 0.5 + 0.5) * element.clientWidth;
@@ -262,6 +263,7 @@ export function buildLake(scene, lakePos) {
     _lastRingDistance: 0,
     beginStroke(worldPoint) {
       state.points = [];
+      state._lastRingDistance = 0;
       state.gestureLength = 0;
       state.gestureClosed = false;
       state.active = true;
@@ -304,7 +306,7 @@ export function buildLake(scene, lakePos) {
       const auto = THREE.MathUtils.smoothstep(externalAwaken, 0, 1);
       state.awaken = Math.max(state.awaken, auto * 0.72);
       const calm = 0.5 + 0.5 * Math.sin(time * 0.45);
-      waterMaterial.color.lerpColors(new THREE.Color(0x163a4d), new THREE.Color(0x4e8e87), state.awaken * 0.72);
+      waterMaterial.color.lerpColors(WATER_DARK, WATER_LIGHT, state.awaken * 0.72);
       waterMaterial.emissiveIntensity = 0.22 + state.awaken * 0.34;
       reflection.scale.y = 0.018 + state.awaken * 0.025;
       reflection.children.forEach((child) => {
