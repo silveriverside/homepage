@@ -342,14 +342,14 @@ function makeRing() {
 
 function makeReflection() {
   const material = new THREE.MeshBasicMaterial({
-    color: 0x83a5a0,
+    color: 0xa1c8bf,
     transparent: true,
-    opacity: 0.04,
+    opacity: 0.10,
     depthWrite: false,
   });
   const group = new THREE.Group();
-  group.scale.y = 0.028;
-  group.position.y = 0.24;
+  group.scale.y = 0.055;
+  group.position.y = 0.12;
 
   const base = new THREE.Mesh(new THREE.BoxGeometry(15, 1.6, 9), material);
   base.position.y = 0.8;
@@ -697,12 +697,12 @@ export function buildLake(scene, lakePos) {
       waterMaterial.emissiveIntensity = 0.38 + state.awaken * 0.5;
       sheen.material.opacity = 0.16 + state.awaken * 0.28;
       sheen.scale.setScalar(0.995 + Math.sin(time * 0.42) * 0.008);
-      reflection.scale.y = 0.028 + state.awaken * 0.038;
+      reflection.scale.y = 0.055 + state.awaken * 0.075;
       reflection.scale.x = 0.98 + Math.sin(time * 0.38) * 0.018 + state.awaken * 0.025;
       reflection.position.x = Math.sin(time * 0.31) * 0.16 * state.awaken;
       reflection.position.z = Math.cos(time * 0.27) * 0.12 * state.awaken;
       reflection.children.forEach((child) => {
-        if (child.material) child.material.opacity = 0.10 + state.awaken * 0.56;
+        if (child.material) child.material.opacity = 0.16 + state.awaken * 0.44;
       });
       ambientRipples.forEach((ripple, index) => {
         const phase = time * (0.24 + index * 0.018) + ripple.userData.phase;
