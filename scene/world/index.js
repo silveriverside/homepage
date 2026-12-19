@@ -65,8 +65,9 @@ export function buildWorld(scene) {
     update(time, dt, t) {
       dandelion.update(time, dt);
       const stageAwaken = THREE.MathUtils.smoothstep(t, 0.28, 0.7);
+      // 自动镜头只给出一束提示光，真正的苏醒由观者在湖面留下的轨迹完成。
       lake.update(time, dt, stageAwaken);
-      story.awaken = Math.max(story.awaken, lake.awaken, stageAwaken * 0.72);
+      story.awaken = Math.max(story.awaken, lake.awaken, stageAwaken * 0.2);
       const lift = THREE.MathUtils.smoothstep(story.awaken, 0, 1);
       castle.group.position.y = THREE.MathUtils.lerp(castle.group.userData.hiddenY, castle.group.userData.baseY, lift);
     },
