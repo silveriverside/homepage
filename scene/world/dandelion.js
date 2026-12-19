@@ -3,8 +3,8 @@ import { windAt, WIND_DIR } from './wind.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const WIND_SAMPLE = { x: 0, z: 0, s: 0 };
-const WATER_DARK = new THREE.Color(0x163a4d);
-const WATER_LIGHT = new THREE.Color(0x4e8e87);
+const WATER_DARK = new THREE.Color(0x193f54);
+const WATER_LIGHT = new THREE.Color(0x58a69a);
 
 function setOpacity(root, value) {
   root.traverse((node) => {
@@ -19,27 +19,27 @@ function setOpacity(root, value) {
 function makeSeed(index, dir) {
   const group = new THREE.Group();
   const bodyMaterial = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(0x6f482b).offsetHSL(0, 0, (index % 5) * 0.012),
+    color: new THREE.Color(0x80502f).offsetHSL(0, 0, (index % 5) * 0.012),
     roughness: 0.92,
     transparent: true,
     opacity: 0.96,
   });
   const pappusMaterial = new THREE.LineBasicMaterial({
-    color: 0xf6f0dc,
+    color: 0xf7ecd4,
     transparent: true,
-    opacity: 0.68,
+    opacity: 0.56,
   });
-  const body = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.32, 6), bodyMaterial);
-  body.position.y = -0.17;
+  const body = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.24, 6), bodyMaterial);
+  body.position.y = -0.13;
   group.add(body);
 
   const points = [];
   const count = 9;
   for (let i = 0; i < count; i++) {
     const a = (i / count) * Math.PI * 2 + index * 0.37;
-    const r = 0.13 + (i % 3) * 0.012;
+    const r = 0.105 + (i % 3) * 0.01;
     points.push(new THREE.Vector3(0, 0.02, 0));
-    points.push(new THREE.Vector3(Math.cos(a) * r, 0.12 + (i % 2) * 0.018, Math.sin(a) * r));
+    points.push(new THREE.Vector3(Math.cos(a) * r, 0.095 + (i % 2) * 0.014, Math.sin(a) * r));
   }
   const pappus = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points), pappusMaterial);
   group.add(pappus);
@@ -81,8 +81,15 @@ function makeReflection() {
   const base = new THREE.Mesh(new THREE.BoxGeometry(15, 1.6, 9), material);
   base.position.y = 0.8;
   group.add(base);
-  for (let i = 0; i < 5; i++) {
-    const a = i * Math.PI * 2 / 5 + Math.PI / 2;
+  const keep = new THREE.Mesh(new THREE.BoxGeometry(11, 9, 4.6), material);
+  keep.position.y = 5.3;
+  group.add(keep);
+  const keepRoof = new THREE.Mesh(new THREE.ConeGeometry(7.5, 5.8, 4), material);
+  keepRoof.position.y = 12.7;
+  keepRoof.rotation.y = Math.PI / 4;
+  group.add(keepRoof);
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI * 2 / 4 + Math.PI / 4;
     const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.35, 9, 8), material);
     tower.position.set(Math.cos(a) * 6.5, 4.8, Math.sin(a) * 3.4);
     group.add(tower);
@@ -107,8 +114,8 @@ export function buildDandelion(scene, dandelionPos) {
   root.add(head);
 
   const core = new THREE.Mesh(
-    new THREE.SphereGeometry(0.27, 16, 10),
-    new THREE.MeshStandardMaterial({ color: 0x4a3928, roughness: 0.94 }),
+    new THREE.SphereGeometry(0.24, 16, 10),
+    new THREE.MeshStandardMaterial({ color: 0x65442c, roughness: 0.9 }),
   );
   head.add(core);
 
@@ -121,17 +128,17 @@ export function buildDandelion(scene, dandelionPos) {
     const dir = new THREE.Vector3(r * Math.cos(a), y * 0.72, r * Math.sin(a)).normalize();
     const seed = makeSeed(i, dir);
     seed.position.copy(dir).multiplyScalar(0.72 + (i % 5) * 0.035);
-    seed.scale.setScalar(0.78 + (i % 4) * 0.06);
+    seed.scale.setScalar(0.62 + (i % 4) * 0.045);
     head.add(seed);
     seeds.push(seed);
   }
 
   const halo = new THREE.Mesh(
-    new THREE.SphereGeometry(1.02, 32, 16),
+    new THREE.SphereGeometry(0.86, 32, 16),
     new THREE.MeshBasicMaterial({
       color: 0xd8be83,
       transparent: true,
-      opacity: 0.025,
+      opacity: 0.045,
       depthWrite: false,
     }),
   );
@@ -160,7 +167,7 @@ export function buildDandelion(scene, dandelionPos) {
       const candidates = seeds.filter((seed) => !seed.userData.released);
       if (!candidates.length) return;
       candidates.sort((a, b) => {
-        if (!worldPoint) return a.id - b.id;
+        if (!worldPoint) return a.userData.index - b.userData.index;
         const aw = a.getWorldPosition(new THREE.Vector3()).distanceTo(worldPoint);
         const bw = b.getWorldPosition(new THREE.Vector3()).distanceTo(worldPoint);
         return aw - bw;
@@ -170,6 +177,7 @@ export function buildDandelion(scene, dandelionPos) {
         scene.attach(seed);
         seed.userData.released = true;
         seed.userData.life = 0;
+        seed.visible = true;
         const radial = seed.position.clone().sub(dandelionPos).normalize();
         seed.userData.velocity.copy(radial).multiplyScalar(0.7 + i * 0.11);
         seed.userData.velocity.y += 0.62 + i * 0.08;
@@ -199,6 +207,7 @@ export function buildDandelion(scene, dandelionPos) {
       halo.material.opacity = 0.018 + api.energy * 0.035;
 
       for (const seed of api.released) {
+        if (!seed.visible) continue;
         const velocity = seed.userData.velocity;
         const windNow = windAt(seed.position.x, seed.position.z, time, WIND_SAMPLE);
         velocity.x += windNow.x * dt * 0.28;
@@ -211,6 +220,7 @@ export function buildDandelion(scene, dandelionPos) {
         seed.userData.life += dt;
         const fade = 1 - THREE.MathUtils.smoothstep(seed.userData.life, 7.0, 11.0);
         for (const material of seed.userData.materials) material.opacity = fade;
+        if (fade <= 0.01) seed.visible = false;
       }
     },
   };
@@ -222,13 +232,13 @@ export function buildLake(scene, lakePos) {
   const group = new THREE.Group();
   group.position.copy(lakePos);
   const waterMaterial = new THREE.MeshPhysicalMaterial({
-    color: 0x214b5b,
-    roughness: 0.2,
-    metalness: 0.22,
+    color: 0x225768,
+    roughness: 0.12,
+    metalness: 0.14,
     transparent: true,
-    opacity: 0.88,
-    emissive: 0x092a35,
-    emissiveIntensity: 0.3,
+    opacity: 0.94,
+    emissive: 0x0a3440,
+    emissiveIntensity: 0.34,
   });
   const water = new THREE.Mesh(new THREE.CircleGeometry(28, 96), waterMaterial);
   water.rotation.x = -Math.PI / 2;
@@ -281,6 +291,7 @@ export function buildLake(scene, lakePos) {
       const local = group.worldToLocal(worldPoint.clone());
       local.y = 0.08;
       const last = state.points[state.points.length - 1];
+      if (last && last.distanceTo(local) < 0.08) return;
       if (last) {
         state.gestureLength += last.distanceTo(local);
         if (state.gestureLength - state._lastRingDistance > 0.9) {
@@ -316,7 +327,10 @@ export function buildLake(scene, lakePos) {
       const calm = 0.5 + 0.5 * Math.sin(time * 0.45);
       waterMaterial.color.lerpColors(WATER_DARK, WATER_LIGHT, state.awaken * 0.72);
       waterMaterial.emissiveIntensity = 0.22 + state.awaken * 0.34;
-      reflection.scale.y = 0.018 + state.awaken * 0.025;
+      reflection.scale.y = 0.028 + state.awaken * 0.038;
+      reflection.scale.x = 0.98 + Math.sin(time * 0.38) * 0.018 + state.awaken * 0.025;
+      reflection.position.x = Math.sin(time * 0.31) * 0.16 * state.awaken;
+      reflection.position.z = Math.cos(time * 0.27) * 0.12 * state.awaken;
       reflection.children.forEach((child) => {
         if (child.material) child.material.opacity = 0.04 + state.awaken * 0.52;
       });

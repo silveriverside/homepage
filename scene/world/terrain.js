@@ -10,6 +10,8 @@ function natural(x, z) {
   h += 9 * Math.exp(-(dc * dc) / (2 * 55 * 55));
   const dh = Math.hypot(x - HILL_POS.x, z - HILL_POS.z);
   h += 70 * Math.exp(-(dh * dh) / (2 * 95 * 95));
+  const dl = Math.hypot(x, z + 95);
+  h -= 7.5 * Math.exp(-(dl * dl) / (2 * 26 * 26));
   return h;
 }
 
@@ -36,6 +38,8 @@ export const TERRAIN_GLSL = /* glsl */ `
     h += 9.0 * exp(-(dc * dc) / (2.0 * 55.0 * 55.0));
     float dh = length(p - HILL_POS);
     h += 70.0 * exp(-(dh * dh) / (2.0 * 95.0 * 95.0));
+    float dl = length(p - vec2(0.0, -95.0));
+    h -= 7.5 * exp(-(dl * dl) / (2.0 * 26.0 * 26.0));
     return h;
   }
   float heightAt(vec2 p) {
@@ -58,7 +62,7 @@ export function buildTerrain(scene) {
 
   // 物理材质的镜面反射关掉：地面是草，逆光贴地看时那层掠射高光会把远处地面洗成发白的黄绿，
   // 和草叶（自定义着色、没有高光）接不上，草地边缘会露出一条明显的接缝。
-  const mat = new THREE.MeshPhysicalMaterial({ color: 0x467926, roughness: 1, specularIntensity: 0 });
+  const mat = new THREE.MeshPhysicalMaterial({ color: 0x527c38, roughness: 1, specularIntensity: 0 });
   const mesh = new THREE.Mesh(geo, mat);
   scene.add(mesh);
   return mesh;

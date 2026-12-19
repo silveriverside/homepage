@@ -187,8 +187,8 @@ export function buildGrass(scene, atm, tier) {
     uHemiSky: { value: new THREE.Color(1, 1, 1) },
     uHemiGround: { value: new THREE.Color(1, 1, 1) },
     uAmb: { value: new THREE.Color(1, 1, 1) },
-    uBase: { value: new THREE.Color(0x33551f) },
-    uTip: { value: new THREE.Color(0x6f9f45) },
+    uBase: { value: new THREE.Color(0x46652a) },
+    uTip: { value: new THREE.Color(0xb0b466) },
   };
   const rings = RINGS.map(([tile, radius, w, h, n0, n1], i) =>
     makeRing(tier.grass[i], tile, radius, w, h, [n0, n1], atm, 12345 + i * 55555, shared),
