@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { windAt, WIND_DIR } from './wind.js?v=20261219-1';
+import { windAt, WIND_DIR } from './wind.js?v=20261219-2';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const WIND_SAMPLE = { x: 0, z: 0, s: 0 };
