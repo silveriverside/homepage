@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { TERRAIN_GLSL } from './terrain.js?v=20261219-2';
-import { WIND_GLSL } from './wind.js?v=20261219-2';
-import { ATMOSPHERE_PARS, ATMOSPHERE_APPLY, GROUND_NOISE_PARS } from '../render/atmosphere.js?v=20261219-2';
+import { TERRAIN_GLSL } from './terrain.js?v=20261219-3';
+import { WIND_GLSL } from './wind.js?v=20261219-3';
+import { ATMOSPHERE_PARS, ATMOSPHERE_APPLY, GROUND_NOISE_PARS } from '../render/atmosphere.js?v=20261219-3';
 
 // 草：三圈实例化草叶跟着镜头走（近圈细密、远圈粗疏），再远交给地形着色。
 // 草叶是真实几何（锥形收尖），不用透明贴图；风场与地形高度都在着色器里算。

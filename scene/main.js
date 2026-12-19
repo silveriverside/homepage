@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { buildWorld } from './world/index.js?v=20261219-2';
-import { buildPath } from './path.js?v=20261219-2';
-import { buildGrass } from './world/grass.js?v=20261219-2';
-import { createPipeline } from './render/pipeline.js?v=20261219-2';
-import { PRESETS, lerpRig, applyRig } from './render/rig.js?v=20261219-2';
-import { TIERS, pickTier } from './render/quality.js?v=20261219-2';
+import { buildWorld } from './world/index.js?v=20261219-3';
+import { buildPath } from './path.js?v=20261219-3';
+import { buildGrass } from './world/grass.js?v=20261219-3';
+import { createPipeline } from './render/pipeline.js?v=20261219-3';
+import { PRESETS, lerpRig, applyRig } from './render/rig.js?v=20261219-3';
+import { TIERS, pickTier } from './render/quality.js?v=20261219-3';
 
 const q = new URLSearchParams(location.search);
 const still = q.has('still');
