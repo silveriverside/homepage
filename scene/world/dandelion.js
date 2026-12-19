@@ -184,7 +184,7 @@ export function buildDandelion(scene, dandelionPos) {
       }
     },
     update(time, dt) {
-      const wind = windAt(dandelionPos.x, dandelionPos.z, time);
+      const wind = windAt(dandelionPos.x, dandelionPos.z, time, WIND_SAMPLE);
       const impact = root.userData.impact || 0;
       root.userData.impact = Math.max(0, impact - dt * 1.8);
       api.strokeCooldown = Math.max(0, api.strokeCooldown - dt);
@@ -196,7 +196,7 @@ export function buildDandelion(scene, dandelionPos) {
 
       for (const seed of api.released) {
         const velocity = seed.userData.velocity;
-        const windNow = windAt(seed.position.x, seed.position.z, time);
+        const windNow = windAt(seed.position.x, seed.position.z, time, WIND_SAMPLE);
         velocity.x += windNow.x * dt * 0.28;
         velocity.z += windNow.z * dt * 0.28;
         velocity.y -= dt * 0.025;
@@ -303,8 +303,8 @@ export function buildLake(scene, lakePos) {
       state.awaken = Math.max(state.awaken, THREE.MathUtils.clamp(lengthScore + closeScore, 0, 1));
     },
     update(time, dt, externalAwaken) {
-      const auto = THREE.MathUtils.smoothstep(externalAwaken, 0, 1);
-      state.awaken = Math.max(state.awaken, auto * 0.72);
+      const auto = THREE.MathUtils.clamp(externalAwaken, 0, 1);
+      state.awaken = Math.max(state.awaken, auto * 0.2);
       const calm = 0.5 + 0.5 * Math.sin(time * 0.45);
       waterMaterial.color.lerpColors(WATER_DARK, WATER_LIGHT, state.awaken * 0.72);
       waterMaterial.emissiveIntensity = 0.22 + state.awaken * 0.34;
