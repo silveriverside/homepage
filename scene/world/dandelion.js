@@ -243,7 +243,23 @@ export function buildLake(scene, lakePos) {
   const water = new THREE.Mesh(new THREE.CircleGeometry(28, 96), waterMaterial);
   water.rotation.x = -Math.PI / 2;
   water.position.y = 0.02;
+  water.receiveShadow = false;
   group.add(water);
+
+  const sheen = new THREE.Mesh(
+    new THREE.CircleGeometry(27.6, 96),
+    new THREE.MeshBasicMaterial({
+      color: 0x65b6aa,
+      transparent: true,
+      opacity: 0.22,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+  );
+  sheen.rotation.x = -Math.PI / 2;
+  sheen.position.y = 0.085;
+  sheen.renderOrder = 1;
+  group.add(sheen);
 
   const reflection = makeReflection();
   reflection.renderOrder = 2;
@@ -267,6 +283,7 @@ export function buildLake(scene, lakePos) {
   const state = {
     group,
     surface: water,
+    sheen,
     reflection,
     rings,
     stroke,
@@ -327,7 +344,9 @@ export function buildLake(scene, lakePos) {
       state.awaken = Math.max(state.awaken, auto * 0.2);
       const calm = 0.5 + 0.5 * Math.sin(time * 0.45);
       waterMaterial.color.lerpColors(WATER_DARK, WATER_LIGHT, state.awaken * 0.72);
-      waterMaterial.emissiveIntensity = 0.22 + state.awaken * 0.34;
+      waterMaterial.emissiveIntensity = 0.38 + state.awaken * 0.5;
+      sheen.material.opacity = 0.16 + state.awaken * 0.28;
+      sheen.scale.setScalar(0.995 + Math.sin(time * 0.42) * 0.008);
       reflection.scale.y = 0.028 + state.awaken * 0.038;
       reflection.scale.x = 0.98 + Math.sin(time * 0.38) * 0.018 + state.awaken * 0.025;
       reflection.position.x = Math.sin(time * 0.31) * 0.16 * state.awaken;
