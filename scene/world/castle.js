@@ -80,6 +80,9 @@ export function buildCastle(scene) {
   );
   window.position.set(0, (WIN_Y0 + WIN_Y1) / 2, zi1 + 0.05);
   g.add(window);
+  const windowLight = new THREE.PointLight(0xffb45d, 2.2, 64, 1.7);
+  windowLight.position.set(0, (WIN_Y0 + WIN_Y1) / 2, zi1 + 2.4);
+  g.add(windowLight);
   const mullion = (x0, x1, y0, y1) => box(x0, x1, y0, y1, zi1 + 0.06, zi1 + 0.22, stoneShade);
   mullion(-0.12, 0.12, WIN_Y0 + 0.45, WIN_Y1 - 0.45);
   mullion(-WIN_W / 2 + 0.48, WIN_W / 2 - 0.48, WIN_Y0 - 0.12, WIN_Y0 + 0.12);
