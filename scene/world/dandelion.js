@@ -269,6 +269,10 @@ export function buildLake(scene, lakePos) {
       state.gestureLength = 0;
       state.gestureClosed = false;
       state.active = true;
+      stroke.material.opacity = 0.8;
+      stroke.visible = false;
+      stroke.geometry.dispose();
+      stroke.geometry = new THREE.BufferGeometry();
       state.addPoint(worldPoint);
     },
     addPoint(worldPoint) {
