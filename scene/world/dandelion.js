@@ -48,7 +48,7 @@ function makeAcheneGeometry() {
 }
 
 function makeRostrumGeometry() {
-  return new THREE.CylinderGeometry(0.004, 0.008, 0.16, 7, 2);
+  return new THREE.CylinderGeometry(0.002, 0.004, 0.11, 7, 2);
 }
 
 function makeBractGeometry() {
@@ -69,7 +69,7 @@ function makeBractGeometry() {
 function makePappusGeometry(index, lengthScale) {
   const positions = [];
   const bristleCount = 32;
-  const baseY = 0.145;
+  const baseY = 0.12;
   const spread = THREE.MathUtils.degToRad(70 + hash01(index, 4) * 12);
   for (let i = 0; i < bristleCount; i++) {
     const angle = i / bristleCount * Math.PI * 2 + hash01(index, 5) * 0.18;
@@ -124,7 +124,7 @@ function makePappusMeshGeometry(index, lengthScale) {
     indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
   };
   const bristleCount = 32;
-  const baseY = 0.145;
+  const baseY = 0.12;
   const spread = THREE.MathUtils.degToRad(70 + hash01(index, 14) * 12);
   for (let i = 0; i < bristleCount; i++) {
     const angle = i / bristleCount * Math.PI * 2 + hash01(index, 15) * 0.18;
@@ -190,7 +190,7 @@ function makeSeed(index, dir, acheneGeometry, rostrumGeometry) {
     color: new THREE.Color(0xa3a576).offsetHSL(0, 0, tone * 0.35),
     roughness: 0.76,
     transparent: true,
-    opacity: 0.66,
+    opacity: 0.40,
   });
 
   const body = new THREE.Mesh(acheneGeometry, bodyMaterial);
@@ -198,15 +198,15 @@ function makeSeed(index, dir, acheneGeometry, rostrumGeometry) {
   group.add(body);
 
   const rostrum = new THREE.Mesh(rostrumGeometry, rostrumMaterial);
-  rostrum.position.y = 0.10;
+  rostrum.position.y = 0.06;
   rostrum.castShadow = true;
   group.add(rostrum);
 
   const pappusScale = 0.92 + hash01(index, 8) * 0.18;
   const pappusMaterial = new THREE.LineBasicMaterial({
-    color: new THREE.Color(0xd0ccbf).offsetHSL(0, 0, tone * 0.2),
+    color: new THREE.Color(0xe9e7e1).offsetHSL(0, 0, tone * 0.2),
     transparent: true,
-    opacity: 0.035 + hash01(index, 3) * 0.018,
+    opacity: 0.07 + hash01(index, 3) * 0.03,
     depthWrite: false,
   });
   const pappus = new THREE.LineSegments(makePappusGeometry(index, pappusScale), pappusMaterial);
@@ -215,7 +215,7 @@ function makeSeed(index, dir, acheneGeometry, rostrumGeometry) {
   const featherMaterial = new THREE.MeshBasicMaterial({
     color: 0xe9e7e1,
     transparent: true,
-    opacity: 0.004,
+    opacity: 0.006,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
