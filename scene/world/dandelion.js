@@ -299,7 +299,8 @@ function makeSeed(index, dir, acheneGeometry, rostrumGeometry, center) {
   });
   const veil = new THREE.Sprite(veilMaterial);
   veil.position.y = 0.17;
-  veil.scale.setScalar(0.34 * pappusScale);
+  veil.material.rotation = hash01(index, 42) * Math.PI * 2;
+  veil.scale.setScalar(0.28 * pappusScale);
   group.add(veil);
   const cloud = new THREE.Mesh(
     new THREE.SphereGeometry(0.17, 8, 5),
@@ -392,8 +393,8 @@ export function buildDandelion(scene, dandelionPos) {
   root.add(head);
 
   const receptacle = new THREE.Mesh(
-    new THREE.SphereGeometry(0.095, 24, 14),
-    new THREE.MeshStandardMaterial({ color: 0x65442c, roughness: 0.88 }),
+    new THREE.SphereGeometry(0.13, 24, 14),
+    new THREE.MeshStandardMaterial({ color: 0x5c3c2a, roughness: 0.88 }),
   );
   receptacle.scale.set(0.95, 0.30, 0.95);
   receptacle.position.y = -0.015;
