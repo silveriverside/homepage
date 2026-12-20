@@ -1,0 +1,449 @@
+import * as T from 'three';
+import { Batch, V, random, lamp, smooth } from './geometry.js';
+
+// 用世界坐标把同一堵墙的石灰斑驳接起来。瓦面色彩只随视角和法向改变。
+// 参考 assets/01-scales/NOTES.md 的粉质、错半格、尺寸 ±4% 和统一材料。
+// 远景用角度配色近似，保留每片瓦的弯曲与搭接。
+function surface(roof = false) {
+  const m = new T.MeshStandardMaterial({
+    vertexColors:true, side:T.DoubleSide, roughness:roof ? .48 : .87, metalness:roof ? .16 : 0
+  });
+  m.customProgramCacheKey = () => roof ? 'shell' : 'plaster';
+  m.onBeforeCompile = shader => {
+    shader.vertexShader = 'varying vec3 vStone;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\n vStone=position;');
+    shader.fragmentShader = `
+      varying vec3 vStone;
+      float hash(vec2 p) {
+        vec3 h=fract(p.xyx*vec3(.1031,.1030,.0973));
+        h+=dot(h,h.yzx+33.33);
+        return fract((h.x+h.y)*h.z);
+      }
+      float fleck(vec2 p){
+        vec2 i=floor(p), f=fract(p);
+        f=f*f*(3.-2.*f);
+        return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
+      }
+    ` + shader.fragmentShader.replace('#include <color_fragment>', `
+      #include <color_fragment>
+      vec2 coord = vStone.xy + vStone.z*vec2(.61,.78);
+      float grit = fleck(coord*7.)*.16 + fleck(coord*32.)*.21 + hash(floor(coord*180.))*.14;
+      diffuseColor.rgb *= .73 + grit;
+    ` + (roof ? `
+      float a = abs(dot(normalize(vViewPosition),normalize(vNormal)));
+      vec3 glaze = mix(vec3(.06,.36,.42),vec3(.27,.23,.52),smoothstep(.15,.83,a));
+      glaze = mix(glaze,vec3(.65,.38,.5),smoothstep(.84,1.,a));
+      diffuseColor.rgb *= glaze + .58 * pow(1.-a,3.);
+    ` : `
+      float damp = 1.-smoothstep(.1,1.8,vStone.y+.28*fleck(coord*3.));
+      diffuseColor.rgb *= mix(vec3(1.), vec3(.37,.59,.55), damp);
+    `));
+  };
+  return m;
+}
+
+export function buildHouse(scene, halo) {
+  const rng = random(402);
+  const stone = surface(), tile = surface(true);
+  const glass = new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
+  const chalk = 0xf6d6a7, sand = 0xd5aa82, old = 0x956e59, mortar = 0x574852;
+  const green = 0x225057, gold = 0xf6af4d, wood = 0x713a28, dark = 0x321f27;
+  const picks = a => a[Math.floor(rng()*a.length)];
+  const stages = [];
+  let wall, pane, roof, root;
+  function stage(start, duration, height, build) {
+    root = new T.Group();
+    wall = new Batch(); pane = new Batch(); roof = new Batch();
+    build();
+    wall.mesh(root,stone);
+    pane.mesh(root,glass,false);
+    roof.mesh(root,tile);
+    scene.add(root);
+    stages.push({root,start,duration,height});
+  }
+  function line(a,b,c,r) { wall.beam(c,a,b,r); }
+  function fence(x,y,z,w,h = .38) {
+    for (const f of [.21,1]) wall.box(f===1 ? gold : green,x,y+h*f,z,w,.032,.046);
+    const n = Math.ceil(w/.24);
+    for (let i=0;i<=n;i++) {
+      wall.box(green,x+w*(i/n-.5),y+h*.5,z,i%4 ? .024 : .054,h,.04);
+    }
+  }
+  function vines(x,y,z,w,size = 1) {
+    for (let j=0;j<w*7;j++) {
+      const xx=x+(rng()-.5)*w, len=(.12+rng()**2*1.4)*size;
+      const a=V(xx,y,z+.02), b=V(xx+.05*Math.sin(j),y-len,z+.12);
+      line(a,b,green,.012);
+      for (let i=0;i<8;i++) {
+        const pos=V().lerpVectors(a,b,i/8), r=(.07+rng()*.07)*(1-i*.084);
+        wall.rock(picks([0x556731,0x98903c,0x43634b,0x83923d]),pos.x+.05*Math.sin(i*4),pos.y,pos.z,r,r*1.32,r,j);
+      }
+    }
+  }
+  // 生长方向偏向湖心，树冠留出透光的空隙。
+  function tree(x,y,z,s, lean) {
+    const base=V(x,y,z), fork=V(x+lean*.22*s,y+.88*s,z);
+    line(base,fork,wood,.09*s);
+    for(let j=0;j<9;j++) {
+      const a=j*2.4, r=(.38+rng()*.58)*s;
+      const tip=fork.clone().add(V(Math.cos(a)*r+lean*.28*s,(.32+rng()*.7)*s,Math.sin(a)*r*.83));
+      const bend=V().lerpVectors(fork,tip,.6);
+      bend.y-=.13*s;
+      line(fork,bend,dark,.045*s);
+      line(bend,tip,wood,.024*s);
+      for(let i=0;i<28;i++) {
+        const p=tip.clone().add(V(rng()-.5,(rng()-.5)*.56,rng()-.5).multiplyScalar(.78*s));
+        const size=(.05+rng()*.15)*s;
+        wall.rock(picks([0xaf3419,0xe25b1f,0xe88a1c,0xffb529,0xffc663]),p.x,p.y,p.z,size,size*.72,size*.92,i);
+        for(let j=0;j<10;j++) {
+          const l=p.clone().add(V(rng()-.5,rng()-.4,rng()-.5).multiplyScalar(.47*s));
+          const k=(.034+rng()*.089)*s;
+          const tip=l.clone().add(V(k*lean,k*(rng()-.5)*1.9,k*.31));
+          const edge=l.clone().add(V(k*.4,k*.37,k*.47));
+          wall.face(picks([0xb64011,0xe6770f,0xf98815,0xfcba14,0xffce50,0xffe576]),l,edge,tip);
+        }
+      }
+    }
+  }
+  function windowAt(x,y,z,w,h,lit, hero = false) {
+    const frame=hero ? dark : green;
+    wall.box(dark,x,y,z,w+.1,h+.12,.1);
+    const light=lit ? picks([0xffb74d,0xffdc7d,0xff963f]) : 0x233c46;
+    const panel=lit ? pane : wall;
+    panel.box(hero ? 0xffe699 : light,x,y,z+.058,w,h,.03,0,0,.52);
+    for (const s of [-1,1]) {
+      wall.box(frame,x+s*w*.5,y,z+.08,.046,h+.11,.066);
+      wall.box(hero ? wood : sand,x,y+s*(h*.5+.05),z+.075,w+.18,.078,.19);
+    }
+    wall.box(frame,x,y,z+.08,.026,h,.048);
+    wall.box(frame,x,y+.19*h,z+.08,w,.03,.048);
+    if (hero) {
+      for(const s of [-1,1]) {
+        wall.box(wood,x+s*w*.25,y,z+.084,.025,h,.04);
+        wall.box(green,x+s*w*.719,y,z+.12,w*.34,h,.05,0,-s*.23);
+        for(let i=0;i<10;i++) wall.box(0x347378,x+s*w*.719,y+h*(i/10-.46),z+.151,w*.31,.032,.04,0,-s*.23);
+      }
+      lamp(root,halo,V(x,y,z+.24),3.5,.78);
+      // 窗台上一摞书、一只矮花瓶。
+      for(let i=0;i<4;i++) wall.box([wood,green,sand,dark][i],x+.23,y-h/2+i*.042,z+.142,.32-i*.02,.04,.11);
+      wall.rock(green,x-.26,y-h/2+.08,z+.17,.084,.108,.09);
+      for (let j=0;j<5;j++) {
+        const tip=V(x-.26+(j-2)*.061,y-h/2+.22+rng()*.15,z+.17);
+        line(V(x-.26,y-h/2+.1,z+.17),tip,green,.009);
+        wall.rock(0xff5717,tip.x,tip.y,tip.z,.039,.04,.04);
+      }
+    } else if (lit && rng()>.74) lamp(root,halo,V(x,y,z+.12),w*3,.53);
+  }
+
+  // 弧形屋面，朝湖的一面缓缓垂下，檐口两端向上兜。
+  function canopy(x,y,z,w,d,h) {
+    const cols=Math.ceil(w/.22), rows=Math.ceil(d/.32);
+    const point=(u,v,s,lift=0)=>V(x+u*w*.5, y+h*(1-v)**2+.22*u**4*v+lift, z+s*d*.5*v);
+    for (const s of [-1,1]) {
+      for (let i=0;i<cols;i++) {
+        const u=i/cols*2-1, next=u+2/cols;
+        for (let j=0;j<rows;j++) {
+          const t=j/rows, b=(j+1)/rows;
+          wall.face(green,point(u,t,s),point(u,b,s),point(next,b,s),point(next,t,s));
+          const u0=u-(j%2)/cols, u1=u0+2/cols;
+          const a=Math.max(-1,u0), e=Math.min(1,u1), mid=(a+e)*.5;
+          const off=.032+rng()*.014, tip=b+(.1+rng()*.08)/rows;
+          const p=point(a,t,s,.017), q=point(e,t,s,.017);
+          const left=point(a,b,s,off), right=point(e,b,s,off);
+          const ridge=point(mid,t,s,.024), end=point(mid,tip,s,off+.023);
+          roof.face(0xffffff,p,left,end,ridge);
+          roof.face(0xffffff,ridge,end,right,q);
+        }
+        line(point(u,1,s),point(next,1,s),gold,.036);
+      }
+      for(const u of [-1,1]) {
+        for(let j=0;j<rows;j++) {
+          const a=point(u,j/rows,s), b=point(u,(j+1)/rows,s);
+          wall.face(wood,a,b,V(b.x,y-.1,b.z),V(a.x,y-.1,a.z));
+          line(a,b,gold,.042);
+        }
+      }
+    }
+    wall.box(gold,x,y+h+.024,z,w+.15,.075,.103);
+    wall.box(wood,x,y-.08,z,w-.22,.16,d-.22);
+  }
+  function hall(x,y,z,w,h,d,floors, color=chalk, top=0) {
+    wall.box(color,x,y+h*.5,z,w,h,d,0,0,.37);
+    const dz=z+d*.5, count=Math.max(1,Math.floor(w/.86));
+    for(let j=0;j<floors;j++) {
+      const base=y+h*j/floors, cy=base+h*.51/floors;
+      wall.box(old,x,base+.06,z,w+.18,.14,d+.18);
+      wall.box(chalk,x,base+.15,z,w+.25,.06,d+.25);
+      for(let i=0;i<count;i++) {
+        const a=x+w*((i+.5)/count-.5);
+        windowAt(a,cy,dz,w/count*.46,h/floors*.49,rng()>.5);
+      }
+      for (const s of [-1,1]) {
+        for(let i=0;i<Math.floor(d);i++) {
+          const b=z+d*((i+.5)/Math.floor(d)-.5);
+          wall.box(green,x+s*w*.5,cy,b,.06,h/floors*.56,.43);
+          if(rng()>.4) pane.box(0xffbc69,x+s*(w*.5+.03),cy,b,.02,h/floors*.46,.31);
+        }
+        wall.box(wood,x+s*(w*.5-.06),cy,dz,.085,h/floors,.14);
+      }
+    }
+    wall.box(wood,x,y+h,z,w+.22,.15,d+.2);
+    if(top) canopy(x,y+h+.12,z,w+.73,d+.76,top);
+    else fence(x,y+h,z+d*.5,w);
+  }
+  // 石拱两侧的砖楔和拱腹都是真几何，水面和远山能穿过拱眼。
+  function arch(x,y,z,r,spring,d, color=chalk) {
+    const edge = r*.19, top=y+spring+r+edge;
+    for (const s of [-1,1]) {
+      const dx=x+s*(r+edge*.52);
+      wall.box(color,dx,y+spring*.5,z,edge*1.1,spring,d);
+      wall.box(old,dx,y+.14,z,edge*1.7,.3,d+.12);
+      wall.box(sand,dx,y+spring,z,edge*1.53,.13,d+.17);
+    }
+    const at=(a,length,offset)=>V(x+Math.cos(a)*length,y+spring+Math.sin(a)*length,z+offset);
+    for(let i=0;i<26;i++) {
+      const a=Math.PI*i/26,b=Math.PI*(i+1)/26;
+      const stoneColor = i%2 ? color : sand;
+      const u=at(a,r,d*.5), v=at(b,r,d*.5);
+      wall.face(old,u,v,at(b,r,-d*.5),at(a,r,-d*.5));
+      for(const s of [-1,1]) {
+        const az=s*d*.5;
+        const p=at(a,r+edge,az), q=at(b,r+edge,az);
+        wall.face(color,p,q,V(q.x,top,q.z),V(p.x,top,p.z));
+        wall.face(stoneColor,at(a,r,az),at(b,r,az),q,p);
+        line(p,q,gold,.022);
+      }
+    }
+    wall.box(color,x,top,z,(r+edge)*2+.11,.13,d+.18);
+  }
+  function pier(x,y,z,w,d) {
+    wall.box(mortar,x,y*.5-.21,z,w,y+.42,d);
+    const rows=Math.ceil(y/.22), cols=Math.ceil(w/.56);
+    for(let j=0;j<rows;j++) {
+      for(let i=0;i<=cols;i++) {
+        const a=Math.max(0,i-(j%2)*.5), b=Math.min(cols,i+1-(j%2)*.5);
+        if(a===b) continue;
+        wall.box(picks([old,0x977866,0x82716a,0xb09878]),x+w*((a+b)/cols*.5-.5),y*(j+.5)/rows,z+d*.5,
+          w*(b-a)/cols-.013,y/rows-.013,.07+rng()*.064);
+      }
+    }
+    wall.box(sand,x,y,z,w+.18,.12,d+.18);
+    for(let j=0;j<w*6;j++) {
+      const a=x+(rng()-.5)*w, r=.08+rng()*.29;
+      wall.rock(picks([mortar,green,0x42554c]),a,.04,z+d*.5+rng()*.48,r*1.4,r*.93,r,j);
+    }
+  }
+  function stair(x,y,z,w,n,h,d) {
+    for(let i=0;i<n;i++) {
+      wall.box(i%4 ? sand : old,x,y+h*i,z-i*d,w,h+.024,d+.015);
+      wall.box(wood,x,y+h*i-.078,z-i*d,w-.05,.05,d*.88);
+    }
+    for(const s of [-1,1]) {
+      const a=V(x+s*w*.48,y,z), b=V(a.x,y+(n-1)*h,z-(n-1)*d);
+      line(a,b,wood,.064);
+      a.y+=.46; b.y+=.46;
+      line(a,b,gold,.024);
+      for(let i=0;i<n;i+=2) wall.box(wood,a.x,y+i*h+.23,z-i*d,.047,.5,.047);
+    }
+  }
+  function post(x,y,z,s=1) {
+    wall.box(dark,x,y+.4*s,z,.06,.85*s,.06);
+    pane.box(0xffec9a,x,y+.9*s,z,.136,.25*s,.136);
+    wall.box(gold,x,y+1.04*s,z,.21,.045,.21);
+    lamp(root,halo,V(x,y+.92*s,z+.1),1.42*s,.84);
+  }
+
+  // 最先浮上的一小块地方。窗台高度不随后面的楼层改变。
+  stage(0,1.85,3.7,()=>{
+    pier(-2.94,.68,3,4.68,2.68);
+    wall.box(0xe3bd92,-2.85,1.5,2.96,2.58,1.61,1.86);
+    for (const s of [-1,1]) {
+      wall.box(wood,-2.85+1.23*s,1.47,3.91,.134,1.64,.15);
+      wall.box(wood,-2.85,1.47+s*.73,3.91,2.58,.114,.15);
+    }
+    windowAt(-2.85,1.51,3.90,1.02,.89,true,true);
+    canopy(-2.85,2.31,2.96,3.32,2.66,.85);
+    wall.box(old,-3.86,2.72,2.75,.34,1.2,.42);
+    wall.box(sand,-3.86,3.32,2.75,.45,.11,.51);
+    stair(-1.1,.035,5.52,.83,6,.118,.25);
+    fence(-4.67,.75,4.36,1.08);
+    post(-1.62,.74,4.28);
+    vines(-4.37,.77,4.35,1.18,.51);
+    vines(-1.82,2.44,4.3,.71,.43);
+    tree(-4.93,.76,3.53,1.27,-1);
+    for(let i=0;i<12;i++) {
+      const x=-2.88+(i-5.5)*.12;
+      wall.box(i%3 ? old : wood,x,.19,5.68,.115,.11,2.54);
+    }
+    for(const z of [4.63,5.69,6.77]) for(const x of [-3.55,-2.2]) wall.box(wood,x,.146,z,.103,.56,.115);
+    stair(-2.88,.26,5.04,1.12,4,.123,.18);
+    post(-3.55,.3,6.77,.7);
+  });
+  stage(.88,2.74,6.1,()=>{
+    pier(-5.16,1.53,.34,5.75,3.79);
+    pier(-8.15,.68,.17,2.04,2.89);
+    hall(-5.83,1.58,.32,3.21,1.69,3.34,1,sand);
+    stair(-5.85,.79,4.68,1.01,7,.13,.37);
+    fence(-6.89,1.61,2.38,1.02);
+    tree(-8.31,.71,.26,1.38,-1);
+    vines(-7.36,1.65,2.28,1.61);
+    // 拱洞一路通向背面。前面留空，暗处的窗越走近越清楚。
+    for (let i=0;i<4;i++) {
+      const z=1.38-i*2.29;
+      arch(.94,-.21,z,1.72,1.48,.75,i ? old : chalk);
+      post(2.43,3.41,z,.9);
+      if(i<3) {
+        wall.box(wood,.94,3.43,z-1.14,4.13,.15,2.36);
+        for(const x of [-.95,2.84]) wall.box(old,x,.22,z-1.18,.48,.4,2.32);
+        line(V(.94,2.98,z),V(.94,2.67,z),wood,.025);
+        pane.box(0xffcf81,.94,2.67,z,.11,.23,.11);
+        wall.box(gold,.94,2.82,z,.19,.047,.19);
+        wall.box(wood,.94,2.54,z,.14,.03,.14);
+        for(const s of [-1,1]) {
+          const dx=.94+s*1.58;
+          line(V(dx,.61,z),V(dx,.61,z-2.3),gold,.016);
+          line(V(dx,.36,z),V(dx,.66,z),wood,.049);
+          vines(dx,3.12,z+.46,.47,.72);
+          if(i%2 || s===1) {
+            post(dx,.33,z-.79,.71);
+            wall.box(wood,dx,.31,z-.79,.31,.17,.37);
+          }
+        }
+        lamp(root,halo,V(.94,2.64,z+.17),1.27);
+      }
+    }
+    fence(.94,3.41,1.89,4.03);
+    vines(2.11,3.46,1.87,1.36,.69);
+    // 走到拱下，细小的窗、上锁的门和倒影一直延伸到最里侧。
+    for (let i=4;i<8;i++) {
+      const z=1.38-i*2.29;
+      arch(.94,-.21,z,1.72,1.48,.71,mortar);
+      wall.box(wood,.94,3.29,z+.87,4.15,.12,2.39);
+      for(const s of [-1,1]) {
+        const dx=.94+s*1.87;
+        wall.box(old,dx,1.59,z+1.11,.26,3.28,2.4);
+        pane.box(i%2 ? 0xffbd66 : 0x588383,dx-.14*s,1.34,z+1.04,.042,1.2,.9);
+        wall.box(wood,dx-.17*s,1.34,z+1.04,.061,1.3,.06);
+        wall.box(dark,dx-.17*s,1.61,z+1.04,.061,.047,.99);
+        wall.box(mortar,dx,.06,z+1.04,.67,.38,2.33);
+      }
+      line(V(.94,2.92,z),V(.94,2.56,z),wood,.02);
+      pane.rock(0xffcf74,.94,2.51,z,.093,.15,.093);
+      lamp(root,halo,V(.94,2.51,z+.15),1.89);
+    }
+    hall(.94,.11,-16.62,4.28,3.32,1.14,2,mortar,.26);
+    wall.box(wood,.94,1.21,-15.91,1.34,2.42,.195);
+    wall.box(dark,.94,1.21,-15.79,1.21,2.34,.06);
+    pane.box(0xffdc91,.94,1.15,-15.745,.033,2.31,.02);
+    lamp(root,halo,V(.94,1,-15.7),3.31);
+    hall(-2.73,.12,-1.22,3.34,3.56,4.64,2,chalk);
+    pier(5.51,1.24,-.88,5.1,5.42);
+    pier(8.49,.63,-1.53,1.79,4.28);
+    hall(4.77,1.31,.19,3.43,2.04,2.92,1,old,.75);
+    stair(6.87,.11,4.12,1.17,9,.14,.28);
+    tree(7.65,1.32,.1,1.34,1);
+    vines(4.22,1.35,1.91,1.64);
+    post(3.12,1.29,1.92);
+    post(7.65,1.31,1.87);
+    arch(9.95,-.32,-1.32,1.04,.54,.57,sand);
+    fence(9.95,1.53,-1,2.6,.27);
+    pier(11.38,1.48,-1.32,.91,1.43);
+    post(11.39,1.53,-.99,.7);
+  });
+  stage(1.45,3.09,10.6,()=>{
+    hall(-4.27,3.42,-.88,3.51,4.88,3.02,3,chalk,1.13);
+    hall(-6.45,3.27,-.52,1.94,3.28,2.61,2,old,.66);
+    hall(-3.23,3.6,1.01,2.95,1.72,1.75,1,sand);
+    hall(-5.13,3.26,1.23,1.49,2.52,1.62,2,chalk,.67);
+    for(const [x,y,z,w] of [[-4.24,6.69,1.01,4.02],[-3.19,5.38,2.04,3.71],[-6.52,4.91,1.09,2.33]]) {
+      wall.box(wood,x,y,z-.29,w,.16,.95);
+      wall.box(sand,x,y+.08,z-.29,w+.13,.07,.99);
+      fence(x,y+.12,z+.19,w);
+      vines(x-w*.29,y+.17,z+.2,1.08,.86);
+    }
+    tree(-2.64,5.48,1.44,1.09,1);
+    stair(-1.61,3.45,1.93,.78,14,.147,.22);
+    wall.box(old,-1.58,5.47,-1.42,1.76,.18,1.34);
+    wall.box(old,-1.57,4.31,-1.66,.74,2.21,.82);
+    post(-1.05,5.57,-1.16);
+    hall(5.65,3.4,-2.21,3.34,1.72,2.25,1,chalk);
+    hall(7.25,1.27,-2.47,1.64,4.29,2.73,3,sand,.75);
+    hall(5.96,5.13,-2.28,1.97,1.32,1.84,1,old,.58);
+    vines(4.63,5.18,-1.06,1.26);
+    tree(4.3,5.18,-1.8,.81,-1);
+    // 从两边房间通往中间的细桥，让高处仍看得见最早的屋子。
+    const span = u=>V(-1.4+5.49*u,5.49-.33*u-.65*Math.sin(u*Math.PI),-1.76);
+    for(let i=0;i<32;i++) {
+      const a=span(i/32), b=span((i+1)/32);
+      wall.beam(wood,a,b,.15,.82);
+      a.z+=.38; b.z+=.38;
+      line(a,a.clone().add(V(0,.43,0)),green,.02);
+      line(a.add(V(0,.45,0)),b.add(V(0,.45,0)),gold,.025);
+    }
+    for(let i=0;i<3;i++) {
+      const a=span(.38+i*.1);
+      line(a,a.clone().add(V(0,-.44,0)),green,.012);
+      a.y-=.49;
+      pane.rock(0xffd074,a.x,a.y,a.z,.07,.12,.07);
+      lamp(root,halo,a,1.2);
+    }
+  });
+  stage(2.19,3.58,14,()=>{
+    // 高廊绕过一片空天。内弧、彩瓦、分段窗棂和外侧的细轨共用一条空间曲线。
+    const arc=(u,r,d=0)=>{
+      const a=(.977-1.018*u)*Math.PI;
+      return V(.32+r*Math.cos(a),4.45+r*Math.sin(a),-2.71+1.29*Math.sin(3.9*u)+d);
+    };
+    const n=108;
+    for(let j=0;j<n;j++) {
+      const a=(r,d)=>arc(j/n,r,d), b=(r,d)=>arc((j+1)/n,r,d);
+      for(const d of [-.55,.55]) {
+        wall.face(j%7===0 ? old : chalk,a(6.65,d),b(6.65,d),b(6.91,d),a(6.91,d));
+        const panel = rng()<.30 ? pane : wall;
+        panel.face(panel===pane ? picks([0xf78839,0xffbf6d]) : green,
+          a(6.91,d),b(6.91,d),b(7.51,d),a(7.51,d));
+        wall.beam(j%5 ? sand : chalk,a(6.8,d),a(7.64,d),j%5 ? .049 : .117,.115);
+        line(a(6.91,d),b(6.91,d),gold,.035);
+        line(a(7.39,d),b(7.39,d),gold,.017);
+        wall.face(wood,a(7.51,d),b(7.51,d),b(7.61,d),a(7.61,d));
+        roof.face(0xffffff,a(7.63,d*1.35),b(7.63,d*1.35),b(7.95,0),a(7.95,0));
+        line(a(7.63,d*1.36),b(7.63,d*1.36),gold,.04);
+      }
+      wall.face(old,a(6.65,-.55),b(6.65,-.55),b(6.65,.55),a(6.65,.55));
+      line(a(7.99,0),b(7.99,0),gold,.053);
+      line(a(6.22,.35),b(6.22,.35),gold,.021);
+      line(a(8.46,-.3),b(8.46,-.3),gold,.018);
+      if(j%5===0) {
+        line(a(6.22,.35),a(6.68,.35),old,.041);
+        line(a(7.92,0),a(8.46,-.3),gold,.028);
+        line(a(6.68,-.59),a(6.68,.59),sand,.11);
+      }
+      if([27,29,32,38,71,72,76,85].includes(j)) {
+        const p=a(6.57,.26);
+        const below=p.clone().add(V(0,-.72-rng()*2.11,0));
+        line(p,below,gold,.011);
+        pane.rock(0xffd78c,below.x,below.y,below.z,.071,.14,.071);
+        lamp(root,halo,below,1.32,.88);
+      }
+      if([23,36,64,79,82].includes(j)) {
+        const p=a(6.82,.63);
+        vines(p.x,p.y,p.z,1,.98);
+      }
+    }
+    // 高处的望台偏向一边，收尾留低。
+    hall(-4.69,8.84,-1.9,1.69,2.29,1.54,1,sand,.61);
+    wall.box(gold,-4.68,11.89,-1.88,.043,2.1,.05);
+    wall.rock(gold,-4.68,12.99,-1.88,.08,.11,.08);
+    for(let i=0;i<31;i++) {
+      const pos=(u,lower)=>V(-4.68-u*2.6,12.81-.38*u+.14*Math.sin(7*u)-lower*(1-u**3)*.44,-1.88+.21*Math.sin(10*u));
+      wall.face(0xc73e21,pos(i/31,0),pos(i/31,1),pos((i+1)/31,1),pos((i+1)/31,0));
+    }
+  });
+  return progress => {
+    for(const {root,start,duration,height} of stages) {
+      const a=smooth(start,start+duration,progress);
+      root.visible=a>0;
+      root.position.y=(a-1)*height;
+    }
+  };
+}
