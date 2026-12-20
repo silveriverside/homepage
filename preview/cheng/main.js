@@ -5,10 +5,13 @@ import { lake } from './lake.js';
 import { lastAct } from './corridor.js';
 import { echo } from './echo.js';
 import { sound } from './sound.js';
+import { rooms, duration } from './rooms.js';
 import { flower } from './flower.js';
 
 const query = new URLSearchParams(location.search);
-let death=query.get('line')==='death';
+let death=query.get('line')==='death',inside=query.get('line')==='rooms';
+let tour=query.get('line')==='tour';
+const tourButton=document.querySelector('#tour');
 let world=['alpha','beta','sg'].includes(query.get('world')) ? query.get('world') : 'alpha';
 const at = Number(query.get('at'));
 const frozen = query.has('at') && Number.isFinite(at);
@@ -24,35 +27,76 @@ const replay=ui.querySelector('#play');
 const audio=sound(ui.querySelector('#sound'));
 const stroke=echo(), worlds=[...ui.querySelectorAll('[data-world]')];
 const change=ui.querySelector('#change'),pause=ui.querySelector('#pause');
+const insideButton=ui.querySelector('#inside'),next=ui.querySelector('#next');
+const note=document.querySelector('#note'),message=note.querySelector('input'),number=note.querySelector('output');
+let writing=false,stamp=0,side=0;
 const homepageLabel=canvas.getAttribute('aria-label');
 let elapsed=frozen ? Math.max(at,0) : 0;
 let active=!frozen,previous,idle,held=false,manual=false,returning=false,released=false;
-let home,seed,end;
+let home,seed,end,interior;
 const rise=firstAct();
 function controls(){
-  for(const b of buttons) b.hidden=death;
+  for(const b of buttons) b.hidden=death || inside;
+  tourButton.hidden=death || inside;
+  tourButton.setAttribute('aria-pressed',tour);
+  insideButton.hidden=death;
+  insideButton.textContent=inside ? '湖上' : '入屋';
+  next.hidden=!inside;
   for(const b of worlds) {
     b.hidden=!death;
     b.setAttribute('aria-pressed',b.dataset.world===world);
   }
-  pause.hidden=!death;
+  pause.hidden=!death && !inside;
   pause.textContent=manual && !held ? '继续' : '暂停';
   change.textContent=death ? '回花园' : '长廊';
-  canvas.setAttribute('aria-label',death ? '按住穿过长廊，松手停下。穿过门后，种子落在后山。' : homepageLabel);
+  canvas.setAttribute('aria-label',death ? '按住穿过长廊，松手停下。穿过门后，种子落在后山。' : inside ? '旧屋里，轻触推门、翻书、拉开抽屉或让硬币落定。' : homepageLabel);
 }
-function switchTo(next) {
-  if(death && !next) returning=true;
+function switchTo(next,enter=false) {
+  if(death && !next && !enter) returning=true;
+  if(enter || next) tour=false;
   death=next;
+  inside=enter;
+  writing=false;
+  stamp=0;
+  note.hidden=true;
+  message.value='';
+  message.placeholder='写给过去的自己';
+  if(inside) {interior?.reset();side=0;}
   elapsed=0;
   manual=held=false;
   previous=null;
   document.querySelector('#flash').style.opacity=0;
-  if(!death) {rise.reset();stroke.begin();}
+  if(!death && !inside) {rise.reset();stroke.begin();side=0;}
   resize();
   controls();
   resume();
 }
+tourButton.onclick=()=>{tour=true;returning=released=false;world='alpha';switchTo(false);};
 change.onclick=()=>switchTo(!death);
+insideButton.onclick=()=>{const exit=inside;switchTo(false,!inside);if(exit) rise.select('home',true);};
+function forward(){
+  if(!interior) return;
+  const t=interior.next(elapsed);
+  if(t>=duration) switchTo(true);
+  else {elapsed=t;writing=manual=false;controls();resume();}
+}
+next.onclick=forward;
+message.onfocus=()=>{writing=true;};
+message.onblur=()=>{writing=false;};
+note.onsubmit=e=>{
+  e.preventDefault();
+  // 此处只判断是否原样写回，不发送、不落盘，也不把文字带入地址栏。
+  const text=message.value.trim();
+  if(!text) {message.blur();return;}
+  world=text==='别那么阴沉。' || text==='别那么阴沉' ? 'sg' : 'beta';
+  message.value='';
+  message.blur();
+  stamp=elapsed;
+  elapsed=Math.min(22.17,elapsed);
+  writing=manual=false;
+  controls();
+  resume();
+};
 pause.onclick=()=>{ manual=!manual;held=false;previous=null;controls();resume(); };
 for(const b of worlds) b.onclick=()=>{world=b.dataset.world;switchTo(true);};
 controls();
@@ -69,21 +113,41 @@ function resize() {
   renderer.setSize(innerWidth,innerHeight);
 }
 function draw(now) {
-  if(active && previous!=null && !document.hidden && !(death && manual && !held)) {
+  if(active && previous!=null && !document.hidden && !writing && !(manual && !held)) {
     elapsed+=Math.min(.25,(now-previous)*.001);
   }
   previous=now;
-  renderer.shadowMap.enabled=!death;
-  if(death) {
+  renderer.shadowMap.enabled=!death && !inside;
+  if(inside) {
+    interior??=rooms(camera,canvas);
+    const place=interior.update(elapsed);
+    side=interior.side();
+    const film=canvas.dataset.view==='film';
+    note.hidden=ui.hidden || !film || elapsed<17.54 || elapsed>23.83;
+    number.textContent={alpha:'0.571024',beta:'1.143688',sg:'1.048596'}[world];
+    if(film && stamp) message.placeholder='仅此页生效';
+    next.textContent=elapsed>=24 ? '进长廊' : '下一间';
+    renderer.render(place,camera);
+    if(active && elapsed>=duration) switchTo(true);
+  } else if(death) {
     end??=lastAct(camera,renderer,home,seed,stroke);
-    const room=end(elapsed,world);
+    const room=end(elapsed,world,side);
     renderer.render(room,camera);
     if(elapsed>22.48 && active) switchTo(false);
   } else {
     rise(elapsed);
     renderer.render(scene,camera);
+    if(tour && elapsed>19.61) {
+      const k=smooth(19.61,20.43,elapsed);
+      const flash=document.querySelector('#flash');
+      flash.style.background='#120e1d';
+      flash.style.opacity=k;
+    }
+    if(tour && elapsed>=17.3 && elapsed<19.56 && !rise.selected()) rise.select('window');
+    if(tour && elapsed>=20.43) switchTo(false,true);
   }
-  audio.step(elapsed,death,world);
+  if(!inside) audio.step(elapsed,death,world);
+  else audio.room(canvas.dataset.view,elapsed);
   canvas.dataset.time=elapsed.toFixed(3);
   canvas.dataset.stroke=stroke.count();
   canvas.dataset.returning=returning;
@@ -97,7 +161,7 @@ function resume() {
     requestAnimationFrame(draw);
   }
 }
-replay.onclick=()=>{ if(!death){returning=released=false;} switchTo(death); };
+replay.onclick=()=>{ if(!death){returning=released=false;} switchTo(death,inside); };
 window.addEventListener('resize',()=>{ resize(); if(!active) draw(performance.now()); });
 window.addEventListener('pointermove',wake);
 window.addEventListener('pointerdown',wake);
@@ -140,15 +204,20 @@ function firstAct() {
     pointer=last=null;
     water.clear();
   }
-  function select(next) {
+  function select(next,immediate=false) {
+    document.querySelector('#flash').style.opacity=0;
     if(next===view && next!=='home') next='home';
-    move={eye:camera.position.clone(),focus:focus.clone(),time:elapsed,glimpse,progress};
+    move=immediate ? null : {eye:camera.position.clone(),focus:focus.clone(),time:elapsed,glimpse,progress};
     view=next;
     angle=elevation=0;
     zoom=1;
     resume();
   }
-  for(const b of buttons) b.onclick=()=>select(b.dataset.view);
+  for(const b of buttons) b.onclick=()=>{
+    tour=false;
+    controls();
+    select(b.dataset.view);
+  };
   function hit(e){
     ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera);
     return ray.ray.intersectPlane(plane,V());
@@ -167,6 +236,18 @@ function firstAct() {
   }
   canvas.onpointerdown=e=>{
     canvas.setPointerCapture(e.pointerId);
+    if(inside) {
+      if(!interior) return;
+      const act=canvas.dataset.view;
+      if(act==='coin') interior.touch(elapsed);
+      else {
+        const action={dark:1.32,study:7.33,cabinet:12.1}[act];
+        if(action && elapsed<action) elapsed=action;
+        else forward();
+      }
+      resume();
+      return;
+    }
     if(death) {
       if(elapsed<8.18) {manual=held=true;controls();resume();}
       return;
@@ -179,18 +260,22 @@ function firstAct() {
     resume();
   };
   canvas.onpointermove=e=>{
-    if(death || !pointer) return;
+    if(death || inside || !pointer) return;
     if(view==='home' || (!view && progress>=5.8)) {
+      if(tour){tour=false;controls();}
       angle=T.MathUtils.clamp(pointer.angle+(pointer.x-e.clientX)*2.3/innerWidth,-.87,.87);
       elevation=T.MathUtils.clamp(pointer.elevation+(e.clientY-pointer.y)*16/innerHeight,-3,9);
     } else mark(e);
   };
   canvas.onpointerup=e=>{
+    if(inside) return;
     if(death) {held=false; if(elapsed>=8.18) manual=false; controls(); return;}
     if(!pointer) return;
     const click=Math.hypot(pointer.x-e.clientX,pointer.y-e.clientY)<7;
     pointer=null;
     if(!click) return;
+    if(progress>=5.8) { tour=false; controls(); }
+    if(view==='window' && Math.abs(e.clientX/innerWidth-.5)<.21) return switchTo(false,true);
     if(view==='arch' && Math.abs(e.clientX/innerWidth-.5)<.16) return switchTo(true);
     if(view && view!=='home') return select('home');
     if(progress<5.8) return;
@@ -204,10 +289,17 @@ function firstAct() {
   };
   canvas.onpointercancel=()=>{ pointer=null; held=false; controls(); };
   window.addEventListener('keydown',e=>{
-    if(e.key==='Escape') death ? switchTo(false) : select('home');
+    if(e.key==='Escape') {
+      if(document.activeElement===message){message.blur();return;}
+      const exit=inside || death;
+      if(exit) switchTo(false);
+      tour=false;
+      controls();
+      select('home',exit);
+    }
   });
   canvas.onwheel=e=>{
-    if(death) return;
+    if(death || inside) return;
     if(view==='home' || (!view && progress>=5.8)) {
       e.preventDefault();
       zoom=T.MathUtils.clamp(zoom*Math.exp(e.deltaY*.001),.5,1.46);
@@ -256,5 +348,7 @@ function firstAct() {
     canvas.dataset.glimpse=Math.max(brief,glimpse).toFixed(3);
   }
   update.reset=reset;
+  update.select=select;
+  update.selected=()=>view;
   return update;
 }

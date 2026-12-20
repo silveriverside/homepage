@@ -9,7 +9,7 @@ export function lastAct(camera,renderer,home,flower,echo) {
   const hall=chapel(hallScene,camera,renderer,echo);
   const hill=hillside(hillScene,camera,home,flower);
   const flash=document.querySelector('#flash');
-  return (t,world)=>{
+  return (t,world,side)=>{
     const sg=world==='sg';
     const white=smooth(sg ? 7.18 : 8.44,8.97,t)*(1-smooth(9.66,10.84,t));
     const red=sg ? 0 : smooth(8.1,8.61,t)*(1-smooth(8.59,8.97,t));
@@ -18,7 +18,7 @@ export function lastAct(camera,renderer,home,flower,echo) {
     const data=renderer.domElement.dataset;
     data.world=world;
     if(t<9.32) {
-      data.echo=hall(t,sg);
+      data.echo=hall(t,sg,side);
       data.view=t<6.56 ? 'corridor' : sg ? 'light' : 'wolf';
       return hallScene;
     }

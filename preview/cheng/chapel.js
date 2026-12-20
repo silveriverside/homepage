@@ -78,7 +78,7 @@ function glass(i) {
   return tex;
 }
 
-function wolf(root,map) {
+export function wolf(root,map) {
   // 门后的剪影，耳廓、颊毛和鼻梁向前错开，开门时先看见两只眼睛。
   const shadow=new Batch(),head=new T.Group(),eyes=[];
   for(const s of [-1,1]) {
@@ -248,13 +248,13 @@ export function chapel(scene,camera,renderer,echo) {
   scene.add(floor);
   const trace=echo.inHall(scene);
 
-  return (t,sg)=>{
+  return (t,sg,side=0)=>{
     const darken=sg ? 0 : smooth(3.13,7.1,t);
     const open=smooth(6.55,7.61,t);
     const mood=1-.978*darken;
     const z=4.21-32.56*(1-(1-Math.min(1,t/8.31))**1.26);
     camera.position.set(.31*Math.sin(t*1.49)*(1-open),1.68+.04*Math.cos(7*t),z);
-    camera.lookAt(.51*Math.sin(t*1.3)*(1-open),1.83-.67*Math.sin(t*.77)*(1-open),z-5);
+    camera.lookAt((.51*Math.sin(t*1.3)+side*1.8*(1-smooth(2.4,5.5,t)))*(1-open),1.83-.67*Math.sin(t*.77)*(1-open),z-5);
     camera.fov=59-12*open;
     camera.updateProjectionMatrix();
     doorLight.color.set(sg ? 0xfff6bf : 0x15091b);

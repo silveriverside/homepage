@@ -20,20 +20,35 @@
     :is(button,a):hover, [aria-pressed=true], [aria-current] { color: #ffdb8e; }
     .divide { border-left: 1px solid #fff5df38; line-height: 1.1; margin-left: 4px; padding-left: 16px; }
     .idle nav:not(:hover):not(:focus-within) { opacity: .19; }
+    #note { position:fixed; left:50%; top:66%; transform:translate(-50%,-50%); padding:13px 18px;
+      background:#181219eb; border-radius:9px; border:1px solid #936140; box-shadow:0 8px 40px #10081490;
+      color:#efc28b; font:15px/1.8 "Songti SC",SimSun,serif; text-align:center; white-space:nowrap; }
+    input { width:min(36vw,177px); border:none; padding:6px; background:#3f2c29; color:#fff4d9; }
+    #note button { padding:0 5px; }
+    #number { color:#ffa55d; letter-spacing:.14em; font:16px/1.3 monospace; }
     [hidden] { display: none; }
-    @media (max-width:500px) { a,button { padding: 0 7px; font-size: 12px; } }
+    @media (max-width:500px) { button { padding: 0 5px; font-size: 12px; } nav {padding: 2px 5px;} .divide {padding-left:6px;} }
+    @media (max-width:370px) { button {padding: 0 3px; letter-spacing:.02em;} }
   </style>
 </head>
 <body>
   <canvas aria-label="从蒲公英到湖上建筑。全景中拖动绕看，滚轮靠近，轻点亮窗或石拱。"></canvas>
   <div id="veil"></div>
   <div id="flash"></div>
+  <form id="note" hidden autocomplete="off">
+    <div>别那么阴沉。　<output id="number">0.571024</output></div>
+    <input aria-label="给过去的自己写一句话，仅在此页生效" maxlength="80" placeholder="写给过去的自己">
+    <button type="submit">寄回过去</button>
+  </form>
   <nav aria-label="预览镜头">
     <button id="play">重放</button>
+    <button id="tour" title="从花园一路看到后山">连播</button>
     <button data-view="home">湖上</button>
     <button data-view="window">旧窗</button>
     <button data-view="arch">拱下</button>
     <button data-view="below">湖底</button>
+    <button class="divide" id="inside">入屋</button>
+    <button hidden id="next">下一间</button>
     <button class="divide" id="change">长廊</button>
     <button hidden data-world="alpha" aria-label="阿尔法世界线">α</button>
     <button hidden data-world="beta" aria-label="贝塔世界线">β</button>

@@ -64,5 +64,16 @@ export function sound(button) {
     note(484+Math.random()*96,.51,.054);
     last=context.currentTime;
   }
-  return {step,drop};
+  let roomTime=-1;
+  function room(view,t) {
+    if(!on || !context) return;
+    const cues=[[1.44,82.41],[4.72,110],[5.5,220],[7.37,329.63],[8.95,493.88],
+      [12.15,246.94],[14.78,369.99],[17.23,329.63],[18.01,440],[19.41,659.25],
+      [20.37,493.88],[21.3,440],[22.56,329.63],[24.9,879.4],[25.19,1174.66],[25.42,987.77]];
+    for(const [at,f] of cues) if(t>=at && roomTime<at && t-at<.41) {
+      note(f,view==='coin' ? .62 : 2.23,view==='coin' ? .053 : .109);
+    }
+    roomTime=t;
+  }
+  return {step,drop,room};
 }

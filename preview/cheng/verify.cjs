@@ -34,7 +34,7 @@ async function verify() {
     const click=selector=>page.locator(selector).click({timeout:30000});
     console.log('Chromium',browser.version());
     for (const target of [base,http].filter(Boolean)) {
-      for(const line of ['rise','death']) for(const embed of [0,1]) {
+      for(const line of ['rise','rooms','death']) for(const embed of [0,1]) {
         await goto(target,'line='+line+'&embed='+embed);
         assert.equal(await page.locator('nav').isVisible(),!embed);
         const start=+(await data()).time;
@@ -42,6 +42,28 @@ async function verify() {
         console.log(target===base?'离线':'HTTP',line,'embed='+embed,'真实时钟通过');
       }
     }
+    await goto(base,'line=rooms&at=19.4');
+    await page.fill('input','山坡');
+    await click('#note button');
+    await page.waitForFunction(()=>document.querySelector('#number').textContent==='1.143688');
+    await page.fill('input','别那么阴沉。');
+    await click('#note button');
+    await page.waitForFunction(()=>document.querySelector('#number').textContent==='1.048596');
+    assert.equal(await page.locator('input').inputValue(),'');
+    await click('#next');
+    await until('view','coin');
+    await until('time',26.5);
+    await page.mouse.click(380,210);
+    await until('time',28.37);
+    assert.equal(Math.abs(+(await data()).side),1);
+    await shot('硬币落定');
+    await click('#next');
+    await until('world','sg');
+    await until('view','light');
+    await goto(base,'line=rooms&world=sg&at=3.6');
+    await until('view','dark');
+    await shot('童年');
+    console.log('过去的来信、硬币、童年与长廊分支通过');
     await goto(base,'at=8.3');
     const fixed=(await data()).time;
     await page.waitForTimeout(520);
@@ -115,6 +137,13 @@ async function verify() {
     await shot('竖屏检查');
     assert.ok(await page.locator('nav').evaluate(n=>n.getBoundingClientRect().left>=0));
     console.log('镜头切换、往返、横竖屏通过');
+    await page.setViewportSize({width:640,height:360});
+    await goto(base,'line=tour&embed=1');
+    for(const view of ['home','window','dark','study','cabinet','film','coin','corridor','wolf','sun','hill','sprout','rise']) {
+      await until('view',view);
+      console.log('连播通过',view);
+    }
+    assert.equal((await data()).returning,'true');
     assert.deepEqual(errors,[]);
   } finally {
     if(errors.length) console.error(errors);
