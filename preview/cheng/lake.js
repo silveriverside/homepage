@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { V, random, Batch } from './geometry.js';
+import { V, random, Batch, haloTexture } from './geometry.js';
 import { depths } from './depths.js';
 
 const noise = `
@@ -153,17 +153,61 @@ void main(){
     below+=vec3(.012,.082,.094)*pow(uv.y,4.);
     vec2 q=(uv-.5)*vec2(1.,1.07);
     float hole=1.-smoothstep(-.28,.05,length(q)+.38*(fbm(3.*p*.14)-.5)-glimpse*.93);
-    col=mix(col,below,glimpse*hole*.995);
+    col=mix(col,below,glimpse*hole*.995*(1.-smoothstep(31.,62.,length(cameraPosition-world))));
   }
   col+=vec3(.96,.75,.38)*(shine*.78+impact*.41*max(0.,a+b*1.4));
   gl_FragColor=vec4(col,1.);
   #include <colorspace_fragment>
 }`;
 
-export function lake(scene, renderer, camera, house) {
+// 水线破开的一刻，每粒水珠只向上一次。喷出的水随后回落到原来的水面。
+function droplets(scene,emergence) {
+  const rng=random(612);
+  const spray=new T.BufferGeometry();
+  const p=[],timing=[];
+  for(const [x,z,r,at,span] of [[-2.9,3.7,2.29,.23,1.09],[.75,.6,7.5,1.69,1.94],
+    [-4,.21,2.59,2.7,1.18],[6,-.14,2.1,2.92,1.33],[.21,-1.84,6.67,3.26,1.31]]){
+    for(let j=0;j<640;j++) {
+      const a=rng()*Math.PI*2;
+      p.push(x+Math.cos(a)*r,.025,z+Math.sin(a)*(r*.42+1.23));
+      timing.push(at+span*rng(),1.13+3.92*rng()**2,a);
+    }
+  }
+  spray.setAttribute('position',new T.Float32BufferAttribute(p,3));
+  spray.setAttribute('timing',new T.Float32BufferAttribute(timing,3));
+  const material=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    uniforms:{emergence,highlight:{value:haloTexture()}},
+    vertexShader:`
+      attribute vec3 timing;
+      uniform float emergence;
+      varying float foam;
+      void main(){
+        float t=max(0.,emergence-timing.x);
+        vec3 pos=position+vec3(cos(timing.z)*.97,timing.y-4.91*t,sin(timing.z)*1.32)*t;
+        foam=smoothstep(.02,.17,pos.y)*smoothstep(.0,.09,t);
+        vec4 mv=modelViewMatrix*vec4(pos,1.);
+        gl_PointSize=clamp(176./(-mv.z),1.,12.);
+        gl_Position=projectionMatrix*mv;
+      }
+    `,fragmentShader:`
+      uniform sampler2D highlight;
+      varying float foam;
+      void main(){
+        gl_FragColor=vec4(1.,.89,.61,texture2D(highlight,gl_PointCoord).a*foam);
+      }
+    `
+  });
+  const points=new T.Points(spray,material);
+  points.frustumCulled=false;
+  scene.add(points);
+  return points;
+}
+
+export function lake(scene, renderer, camera, house, model) {
   const mirror = new T.WebGLRenderTarget(1,1, {type:T.HalfFloatType});
   const abyss = new T.WebGLRenderTarget(1,1);
-  const below=depths();
+  const below=depths(model);
   const twin=camera.clone(), size=new T.Vector2();
   const rings = Array.from({length:12},()=>V(0,0,-99));
   let index=0;
@@ -181,6 +225,7 @@ export function lake(scene, renderer, camera, house) {
   air.renderOrder=-1;
   scene.add(air,surface);
   wilderness(scene);
+  const spray=droplets(scene,uniforms.emergence);
 
   let shadowReady=false, lastProgress=0;
   function render(time,progress,glimpse) {
@@ -190,6 +235,7 @@ export function lake(scene, renderer, camera, house) {
     renderer.getDrawingBufferSize(size);
     mirror.setSize(Math.ceil(size.x*.7),Math.ceil(size.y*.7));
     surface.visible=false;
+    spray.visible=false;
     twin.copy(camera);
     twin.position.y*=-1;
     const forward=camera.getWorldDirection(V());
@@ -213,6 +259,7 @@ export function lake(scene, renderer, camera, house) {
     lastProgress=progress;
     renderer.setRenderTarget(null);
     surface.visible=true;
+    spray.visible=progress>0 && progress<5.8;
   }
   function ripple(p,time) {
     rings[index++%rings.length].set(p.x,p.z,time);

@@ -29,6 +29,7 @@
     [hidden] { display: none; }
     @media (max-width:500px) { button { padding: 0 5px; font-size: 12px; } nav {padding: 2px 5px;} .divide {padding-left:6px;} }
     @media (max-width:370px) { button {padding: 0 3px; letter-spacing:.02em;} }
+    @media (max-width:340px) { nav {flex-wrap:wrap;width:90%;border-radius:12px;} }
   </style>
 </head>
 <body>
@@ -53,6 +54,7 @@
     <button hidden data-world="alpha" aria-label="阿尔法世界线">α</button>
     <button hidden data-world="beta" aria-label="贝塔世界线">β</button>
     <button hidden data-world="sg" aria-label="SG 世界线">SG</button>
+    <button hidden id="lantern" aria-pressed="false">提灯</button>
     <button hidden id="pause">暂停</button>
     <button id="sound" aria-pressed="false">听</button>
   </nav>

@@ -1,8 +1,8 @@
 import * as T from 'three';
-import { V, Batch, TAU, random } from './geometry.js';
+import { V, Batch, TAU, random, lamp, haloTexture } from './geometry.js';
 
 // 湖底和湖面共用一台相机。没有沿岸天际线，每户都悬在不同深度。
-export function depths() {
+export function depths(house) {
   const s=new T.Scene(), rng=random(938), shell=new Batch(), lights=new Batch();
   s.background=new T.Color(0x062438);
   s.fog=new T.FogExp2(0x062438,.032);
@@ -123,7 +123,31 @@ export function depths() {
   }
   ruin(-6.91,-8.13,6.22,1.5,0);
   ruin(6.72,-7.6,6.44,1.47,1);
-  ruin(.34,-10.62,2.72,1.21,4);
+  // 在水底也能认出第一扇窗和弧廊。与水上的家共用几何，只留最早那间屋的灯。
+  const memory=house.clone();
+  memory.position.set(.49,-10.95,2.25);
+  memory.rotation.set(-.24,.08,0);
+  memory.scale.setScalar(.283);
+  const patina=new T.MeshLambertMaterial({vertexColors:true,color:0x92cede,emissive:0x0f3137,side:T.DoubleSide});
+  const unlit=new T.MeshBasicMaterial({color:0x173e47,side:T.DoubleSide});
+  memory.traverse(o=>{
+    if(o.isSprite) o.visible=false;
+    if(!o.isMesh) return;
+    o.castShadow=o.receiveShadow=false;
+    o.material=o.material.isMeshBasicMaterial ? unlit : patina;
+  });
+  for(const g of memory.children) {g.visible=true;g.position.y=0;}
+  const window=new T.Mesh(new T.PlaneGeometry(.99,.85),new T.MeshBasicMaterial({color:0xffba58,fog:false}));
+  window.position.set(-2.85,1.51,3.98);
+  memory.add(window);
+  const glow=lamp(memory,haloTexture(),V(-2.85,1.66,4.58),6.6,.93,0xffb96e);
+  glow.material.depthTest=false;
+  s.add(memory);
+  shell.rock(slate,.34,-11.59,2.25,2.66,.9,1.51);
+  for(let j=0;j<13;j++) {
+    const x=Math.sin(j*2.4);
+    shell.rock(stone,.34+x*1.62,-11.81,2.25+Math.cos(j*2.4)*.53,.53,1.87-.93*Math.abs(x),.7,j);
+  }
   ruin(-3.35,-12.4,-3.4,1.33,2);
   ruin(7.63,-9.46,-6.32,1.42,3);
   ruin(1.9,-4.46,13.46,.69,3);

@@ -11,7 +11,16 @@ export function flower(scene,map) {
   group.position.set(-1.03,1.68,24);
   const green=new T.MeshStandardMaterial({color:0x698744,transparent:true});
   const stem=new T.Mesh(new T.TubeGeometry(new T.QuadraticBezierCurve3(
-    V(-.45,-1.8,0),V(.13,-.69,0),V(0,0,0)),20,.032,9),green);
+    V(-.45,-1.8,0),V(.13,-.69,0),V(0,0,0)),20,.032,9),green.clone());
+  stem.material.depthTest=false;
+  // 微距竖屏时把茎延伸到画外，后山的植株仍用从叶心长起的原长。
+  const lower=new T.Mesh(new T.TubeGeometry(new T.QuadraticBezierCurve3(
+    V(-.445,-1.791,0),V(-.92,-2.7,0),V(-.43,-4.22,.15)),20,.032,9),green.clone());
+  lower.material.depthTest=false;
+  lower.material.depthWrite=false;
+  lower.renderOrder=-1;
+  lower.position.copy(group.position);
+  scene.add(lower);
   const core=new T.Mesh(new T.SphereGeometry(.146,24,16),green);
   group.add(stem,core);
   function cluster(root,count) {
@@ -24,9 +33,11 @@ export function flower(scene,map) {
       const c=new T.Color(color);
       colors.push(c.r,c.g,c.b,opacity,c.r,c.g,c.b,fade);
     }
+    const axes=[];
     for(let i=0;i<count;i++) {
       const h=1-(i+.5)/count*1.9,r=Math.sqrt(1-h*h),a=i*2.399963;
       const out=count===1 ? V(0,1,0) : V(r*Math.cos(a),h,r*Math.sin(a));
+      axes.push(out);
       const q=new T.Quaternion().setFromUnitVectors(V(0,1,0),out);
       const radius=.57+rng()*.09;
       const base=out.clone().multiplyScalar(radius);
@@ -52,18 +63,49 @@ export function flower(scene,map) {
     root.add(new T.LineSegments(g,new T.LineBasicMaterial({vertexColors:true,transparent:true,depthWrite:false})));
     root.add(new T.Points(dots,new T.PointsMaterial({map,color:0xfff9df,transparent:true,opacity:.86,
       blending:T.AdditiveBlending,depthWrite:false,size:.077})));
+    return axes;
   }
-  // 一百余粒近似静止，外层的二十四粒单独响应触碰和风。
-  cluster(head,105);
+  // 绒球内部的每一粒用同一个位移驱动果实、绒丝和末梢，离开焦平面后逐渐缩小。
+  const axes=cluster(head,105);
+  const scatter={value:new T.Vector3()};
+  for(const part of head.children) {
+    const instanced=part.isInstancedMesh;
+    const stride=instanced ? 1 : part.geometry.attributes.position.count/axes.length;
+    const offsets=[];
+    for(const v of axes) for(let j=0;j<stride;j++) offsets.push(...v);
+    const Attribute=instanced ? T.InstancedBufferAttribute : T.BufferAttribute;
+    part.geometry.setAttribute('axis',new Attribute(new Float32Array(offsets),3));
+    part.frustumCulled=false;
+    part.material.onBeforeCompile=shader=>{
+      shader.uniforms.scatter=scatter;
+      shader.vertexShader='attribute vec3 axis; uniform vec3 scatter;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        float delay=.42*(1.-axis.y)+.28*abs(axis.z);
+        float age=max(0.,scatter.x-delay*(1.-scatter.y*.71));
+        float d=age*age*(.72+.69*scatter.y);
+        vec3 motion=vec3(scatter.z*(.93+.54*axis.z)+axis.x*.57,
+                         .93+.56*axis.y+.14*axis.x,-.58+.43*axis.z);
+        motion+=vec3(.11*sin(age*5.+axis.z*4.),0.,.14*cos(age*4.+axis.x*3.));
+        float shrink=1.-.98*smoothstep(.19,1.58,age);
+        vec3 shift=d*motion;
+        #ifdef USE_INSTANCING
+          transformed=transformed*shrink+inverse(mat3(instanceMatrix))*shift;
+        #else
+          vec3 base=axis*.201;
+          transformed=base+(transformed-base)*shrink+shift;
+        #endif
+      `);
+    };
+  }
   cluster(seed,1);
   lamp(seed,map,V(0,.64,0),1.1,.47,0xfff0cc);
   // 微距下焦外的草坡、光斑，随种子离开逐渐显出湖岸。
   const backdrop=new T.Mesh(new T.PlaneGeometry(52,26),new T.ShaderMaterial({
-    transparent:true,depthWrite:false,depthTest:false, uniforms:{amount:{value:1},time:{value:0}},
+    transparent:true,depthWrite:false,depthTest:false, uniforms:{amount:{value:1},time:{value:0},again:{value:0}},
     vertexShader:`varying vec2 tex;
       void main(){tex=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 tex;
-      uniform float amount,time;
+      uniform float amount,time,again;
       float hash(vec2 p){return fract(sin(dot(p,vec2(111.11,54.13)))*4219.14);}
       vec3 disk(vec2 p,float s){
         vec2 g=p*s, k=floor(g);
@@ -76,6 +118,17 @@ export function flower(scene,map) {
         vec3 c=mix(vec3(.009,.047,.035),vec3(.147,.28,.24),smoothstep(-.17,.31,p.y+.13*p.x));
         c+=vec3(.72,.53,.21)*exp(-length(p-vec2(.156,.172))*7.);
         c+=disk(p,5.)*.36+disk(p,12.)*.31+disk(p,28.)*.124;
+        // 回访时，焦外远处的窗一直亮着。草叶只随风偏过很小的角度。
+        vec2 q=p-vec2(.225,-.037);
+        float pane=(1.-smoothstep(.01,.022,abs(q.x)))*(1.-smoothstep(.014,.026,abs(q.y)));
+        c+=again*vec3(1.,.51,.11)*(pane+.71*exp(-25.*length(q)));
+        for(int i=0;i<16;i++){
+          float f=float(i), h=hash(vec2(f,16.));
+          float y=p.y+.52+.16*h;
+          float blade=p.x-.129*f+1.+y*(.83*h-.42)+y*y*.21*sin(f+time+again);
+          float m=(1.-smoothstep(.003,.039,abs(blade)))*(1.-smoothstep(.18,.28+.17*h,y));
+          c=mix(c,vec3(.045,.13,.048)*(.44+h),m*.61);
+        }
         gl_FragColor=vec4(c,amount);
         #include <colorspace_fragment>
       }`
@@ -100,11 +153,15 @@ export function flower(scene,map) {
   const path=new T.CatmullRomCurve3([start,V(-.42,2.06,24.13),V(.84,2.58,23.07),
     V(-.24,3.84,19.86),V(.55,3,15.54),V(-.7,1.32,11.94),V(0,-.17,10.3)]);
   function move(t,returning=false,release=false){
-    group.visible=t<4.4;
+    lower.visible=group.visible=t<4.4;
     head.rotation.z=.042*Math.sin(2*t)+(returning ? .084 : 0);
     backdrop.visible=t<4.43;
     backdrop.material.uniforms.amount.value=1-smooth(2.48,4.43,t);
     backdrop.material.uniforms.time.value=t;
+    backdrop.material.uniforms.again.value=returning ? 1 : 0;
+    lower.material.opacity=backdrop.material.uniforms.amount.value;
+    stem.material.opacity=lower.material.opacity;
+    scatter.value.set(t-2.21,gesture,heading);
     seed.visible=t<6.96;
     const k=smooth(2.18,6.88,t);
     seed.position.copy(path.getPoint(k));
@@ -129,6 +186,7 @@ export function flower(scene,map) {
       }
       tuft.scale.setScalar(left ? 1 : (1-.5*smooth(0,2,age))*(1-smooth(4.08,4.43,t)));
     }
+    return !release && free[0].tuft.visible;
   }
   move.wind=(strength=0,dir=1)=>{
     gesture=T.MathUtils.clamp(strength,0,1);

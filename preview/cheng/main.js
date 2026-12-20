@@ -33,9 +33,12 @@ const note=document.querySelector('#note'),message=note.querySelector('input'),n
 let writing=false,stamp=0,side=0;
 const homepageLabel=canvas.getAttribute('aria-label');
 let elapsed=frozen ? Math.max(at,0) : 0;
-let active=!frozen,previous,idle,held=false,manual=false,returning=false,released=false;
+let active=!frozen,started=active,previous,idle,held=false,manual=false,returning=false,released=false;
+let walkRate=1,torch=query.get('lantern')==='1';
 let home,seed,end,interior;
 const rise=firstAct();
+const lantern=ui.querySelector('#lantern');
+lantern.onclick=()=>{torch=!torch;controls();resume();};
 function controls(){
   for(const b of buttons) b.hidden=death || inside;
   tourButton.hidden=death || inside;
@@ -48,6 +51,8 @@ function controls(){
     b.setAttribute('aria-pressed',b.dataset.world===world);
   }
   pause.hidden=!death && !inside;
+  lantern.hidden=!death || world==='sg' || elapsed<3.12 || elapsed>=6.92;
+  lantern.setAttribute('aria-pressed',torch);
   pause.textContent=manual && !held ? '继续' : '暂停';
   change.textContent=death ? '回花园' : '长廊';
   canvas.setAttribute('aria-label',death ? '按住穿过长廊，松手停下。穿过门后，种子落在后山。' : inside ? '旧屋里，轻触推门、翻书、拉开抽屉或让硬币落定。' : homepageLabel);
@@ -65,7 +70,8 @@ function switchTo(next,enter=false) {
   message.placeholder='写给过去的自己';
   if(inside) {interior?.reset();side=0;}
   elapsed=0;
-  manual=held=false;
+  manual=held=torch=false;
+  walkRate=1;
   previous=null;
   document.querySelector('#flash').style.opacity=0;
   if(!death && !inside) {rise.reset();stroke.begin();side=0;canvas.dataset.side='0';canvas.dataset.echo='0';}
@@ -126,7 +132,7 @@ function draw(now) {
     switchTo(next==='death',next==='rooms');
   }
   if(active && previous!=null && !document.hidden && !writing && !(manual && !held)) {
-    elapsed+=Math.min(.25,(now-previous)*.001);
+    elapsed+=Math.min(.25,(now-previous)*.001)*(death && held && elapsed<7.6 ? walkRate : 1);
   }
   previous=now;
   renderer.shadowMap.enabled=!death && !inside;
@@ -143,7 +149,8 @@ function draw(now) {
     if(active && elapsed>=duration) nextChapter='death';
   } else if(death) {
     end??=lastAct(camera,renderer,home,seed,stroke);
-    const room=end(elapsed,world,side);
+    const room=end(elapsed,world,side,torch);
+    lantern.hidden=world==='sg' || elapsed<3.12 || elapsed>=6.92;
     renderer.render(room,camera);
     if(elapsed>22.48 && active) nextChapter='rise';
   } else {
@@ -155,19 +162,21 @@ function draw(now) {
       flash.style.background='#120e1d';
       flash.style.opacity=k;
     }
-    if(tour && elapsed>=17.3 && elapsed<19.56 && !rise.selected()) rise.select('window');
+    if(active && tour && elapsed>=17.3 && elapsed<19.56 && !rise.selected()) rise.select('window');
     if(active && tour && elapsed>=20.43) nextChapter='rooms';
   }
   if(!inside) audio.step(elapsed,death,world);
-  else audio.room(canvas.dataset.view,elapsed);
+  else audio.room(elapsed);
   canvas.dataset.time=elapsed.toFixed(3);
   canvas.dataset.stroke=stroke.count();
   canvas.dataset.returning=returning;
   canvas.dataset.held=held;
+  canvas.dataset.speed=held ? walkRate.toFixed(2) : '1';
   if(active && !document.hidden && !(manual && !held) && !writing) requestAnimationFrame(draw);
   else active=false;
 }
 function resume() {
+  started=true;
   if(!active) {
     active=true;
     previous=null;
@@ -180,7 +189,7 @@ window.addEventListener('pointermove',wake);
 window.addEventListener('pointerdown',wake);
 document.addEventListener('visibilitychange',()=>{
   previous=null;
-  if(!document.hidden && !frozen) resume();
+  if(!document.hidden && started) resume();
 });
 resize();
 wake();
@@ -201,7 +210,7 @@ function firstAct() {
   home=new T.Group();
   scene.add(home);
   const house=buildHouse(home,map);
-  const water=lake(scene,renderer,camera,house);
+  const water=lake(scene,renderer,camera,house,home);
   seed=flower(scene,map);
   const trace=stroke.onLake(scene);
   const views={
@@ -214,6 +223,7 @@ function firstAct() {
   const focus=V(), ray=new T.Raycaster(), plane=new T.Plane(V(0,1,0),0);
   let view=startView, move, angle=0,zoom=1, elevation=0, pointer, last, glimpse=0;
   let progress=0,drawn=0,advance=0,splash=false,glance=-100;
+  let pressY=0;
   function reset(){
     view=''; move=null; angle=elevation=glimpse=drawn=advance=0;
     zoom=1; splash=false; glance=-100;
@@ -222,6 +232,7 @@ function firstAct() {
     seed.wind();
   }
   function select(next,immediate=false) {
+    nextChapter='';
     document.querySelector('#flash').style.opacity=0;
     if(next===view && next!=='home') next='home';
     move=immediate ? null : {eye:camera.position.clone(),focus:focus.clone(),time:elapsed,glimpse,progress};
@@ -266,7 +277,13 @@ function firstAct() {
       return;
     }
     if(death) {
-      if(elapsed<8.18) {manual=held=true;controls();resume();}
+      if(elapsed<8.18) {
+        pressY=e.clientY;
+        walkRate=.83;
+        manual=held=true;
+        controls();
+        resume();
+      }
       return;
     }
     const drawing=!view && elapsed>5.14 && progress<1.9;
@@ -283,6 +300,7 @@ function firstAct() {
     resume();
   };
   canvas.onpointermove=e=>{
+    if(death && held) walkRate=T.MathUtils.clamp(.83+2.2*(pressY-e.clientY)/innerHeight,.22,1.72);
     if(death || inside || !pointer) return;
     if(pointer.flower) {
       const dx=e.clientX-pointer.x;
@@ -368,7 +386,7 @@ function firstAct() {
       if(view==='below') eye.x+=.68*Math.sin(t*.3)*k;
     }
     camera.lookAt(focus);
-    seed(view ? 20 : t,returning,released);
+    canvas.dataset.kept=seed(view ? 20 : t,returning,released);
     trace(view ? 9 : progress);
     water.render(t,progress,Math.max(glimpse,brief));
     for(const b of buttons) b.setAttribute('aria-pressed', b.dataset.view===(view || (progress>=5.8 ? 'home' : '')));

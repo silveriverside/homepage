@@ -37,7 +37,43 @@ function glass(i) {
   disk(192,290,191,sun);
   disk(192,290,132,ink,false,5);
   disk(192,290,122,gold,false);
-  if(i%3===0) {
+  if(i===3) {
+    // 记忆里的窗、花瓶和书。隔着玻璃重见那间旧屋。
+    ctx.fillStyle=ink;ctx.fillRect(41,172,302,273);
+    ctx.fillStyle=gold;ctx.fillRect(53,184,278,249);
+    for(let j=1;j<4;j++) stroke(53+69*j,184,53+69*j,433,ink,7);
+    stroke(51,260,332,260,ink,8);
+    for(let j=0;j<6;j++) {
+      stroke(111,422,70+j*17,341-24*Math.sin(j),ink,4);
+      disk(70+j*17,341-24*Math.sin(j),9,highlight);
+    }
+    disk(111,416,26,ink);
+    for(let j=0;j<4;j++) stroke(209,431-j*14,290+5*Math.cos(j),431-j*14,j%2 ? highlight : ink,12);
+    stroke(25,447,359,447,gold,6);
+  } else if(i===4) {
+    // 书桌台灯的影子。
+    stroke(251,457,299,261,ink,15);stroke(299,261,194,212,ink,11);
+    disk(190,247,41,gold);
+    ctx.fillStyle=ink;
+    ctx.beginPath();ctx.moveTo(163,140);ctx.lineTo(219,140);ctx.lineTo(286,238);
+    ctx.lineTo(95,238);ctx.fill();
+    stroke(69,460,315,460,ink,11);
+    for(let j=0;j<4;j++) {
+      stroke(75,440-14*j,167,459-14*j,gold,9);
+      stroke(167,459-14*j,260,440-14*j,gold,9);
+    }
+  } else if(i===5) {
+    for(const [x,y,r] of [[112,198,69],[255,198,69],[194,349,78]]) {
+      disk(x,y,r,ink);
+      disk(x,y,r-9,highlight,false,3);
+      disk(x,y,r*.58,gold,false,4);
+      disk(x,y,r*.2,light);
+      for(let j=0;j<14;j++) {
+        const a=TAU*j/14;
+        disk(x+r*.72*Math.cos(a),y+r*.72*Math.sin(a),3,gold);
+      }
+    }
+  } else if(i===0) {
     disk(192,278,85,highlight);
     for(let j=0;j<5;j++) {
       ctx.fillStyle=[base,light,base,ink,base][j];
@@ -142,6 +178,40 @@ export function wolf(root,map) {
   };
 }
 
+// 提灯只照亮身边这一小段，走到门口时光线会被门吞没。
+function handLight(scene,camera,map) {
+  const holder=new T.Group(),casework=new Batch();
+  for(const y of [-.227,.227]) {
+    casework.add(new T.CylinderGeometry(.159,.169,.06,12),0x935129,V(0,y,0),V(1,1,1));
+    casework.add(new T.CylinderGeometry(.167,.167,.011,12),0xffb850,V(0,y+.016,0),V(1,1,1));
+  }
+  for(const x of [-.098,.098]) for(const z of [-.098,.098]) casework.box(0xa75b26,x,0,z,.019,.45,.019);
+  casework.add(new T.TorusGeometry(.113,.012,6,24),0xe59848,V(0,.363,0),V(1,1,1));
+  casework.add(new T.CylinderGeometry(.083,.166,.075,12),0xa76526,V(0,.292,0),V(1,1,1));
+  casework.mesh(holder,new T.MeshStandardMaterial({vertexColors:true,roughness:.34,metalness:.24}),false);
+  const flame=new T.Mesh(new T.SphereGeometry(.065,16,12),new T.MeshBasicMaterial({color:0xffe580}));
+  flame.position.y=-.051;
+  const bulb=new T.PointLight(0xff963b,3,4.9);
+  bulb.position.set(0,0,-.06);
+  holder.add(flame,bulb);
+  const light=lamp(holder,map,V(0,0,.16),1.07,1,0xff9635);
+  scene.add(holder);
+  return (t,on)=>{
+    const strength=on ? smooth(3.12,3.62,t)*(1-smooth(6.55,7.1,t)) : 0;
+    holder.visible=strength>.001;
+    if(!holder.visible) return;
+    const flicker=.81+.14*Math.sin(21*t)+.05*Math.sin(37*t);
+    const aspect=Math.min(1,camera.aspect);
+    const x=.417*camera.aspect;
+    holder.position.set(x,-.32-.72*(1-strength),-1.26).applyQuaternion(camera.quaternion).add(camera.position);
+    holder.rotation.set(0,-.32,.163*Math.sin(t*4.7));
+    holder.scale.setScalar(.52*aspect);
+    light.material.opacity=flicker;
+    bulb.intensity=8.2*flicker*strength;
+    flame.scale.set(1,1.95*flicker,1);
+  };
+}
+
 export function chapel(scene,camera,renderer,echo) {
   const map=haloTexture(), rng=random(77), masonry=new Batch(), gold=new Batch();
   const stone=0x665375, bronze=0xa46b41, dark=0x141127;
@@ -212,8 +282,9 @@ export function chapel(scene,camera,renderer,echo) {
   const curves=new T.MeshBasicMaterial({vertexColors:true,transparent:true,side:T.DoubleSide});
   gold.mesh(scene,curves,false);
   const doorLight=new T.MeshBasicMaterial();
-  const beyond=new T.Mesh(new T.PlaneGeometry(8,8),doorLight);
-  beyond.position.set(0,3.6,-34);
+  const beyond=new T.Mesh(new T.PlaneGeometry(12,14),doorLight);
+  beyond.position.set(0,4,-34);
+  const sunshine=lamp(scene,map,V(0,1.91,-31.36),12,0,0xffe69c);
   scene.add(beyond);
   const threat=wolf(scene,map);
   const motes=new T.BufferGeometry(),positions=[];
@@ -247,8 +318,9 @@ export function chapel(scene,camera,renderer,echo) {
   floor.position.z=-14;
   scene.add(floor);
   const trace=echo.inHall(scene);
+  const lantern=handLight(scene,camera,map);
 
-  return (t,sg,side=0)=>{
+  return (t,sg,side=0,torch=false)=>{
     const darken=sg ? 0 : smooth(3.13,7.1,t);
     const open=smooth(6.55,7.61,t);
     const mood=1-.978*darken;
@@ -258,6 +330,7 @@ export function chapel(scene,camera,renderer,echo) {
     camera.fov=59-12*open;
     camera.updateProjectionMatrix();
     doorLight.color.set(sg ? 0xfff6bf : 0x15091b);
+    sunshine.material.opacity=sg ? open*.98 : 0;
     fog.color.set(sg ? 0x472347 : 0x100b22);
     fog.density=.038+.045*darken;
     ambient.intensity=1.32*mood+.13;
@@ -267,7 +340,12 @@ export function chapel(scene,camera,renderer,echo) {
     curves.opacity=mood;
     dust.position.y=.15*Math.sin(.8*t);
     dust.material.opacity=.78*mood;
-    for(const light of glows) light.material.opacity=.78*mood;
+    for(const light of glows) {
+      const distance=light.position.z;
+      const fade=sg ? 0 : smooth(3.27-.071*distance,4.55-.071*distance,t);
+      light.material.opacity=.78*(1-fade);
+    }
+    lantern(t,torch && !sg);
     threat(t,sg);
     const count=trace(t,z);
     floor.visible=false;

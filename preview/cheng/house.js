@@ -37,7 +37,18 @@ function surface(roof = false) {
     ` : `
       float damp = 1.-smoothstep(.1,1.8,vStone.y+.28*fleck(coord*3.));
       diffuseColor.rgb *= mix(vec3(1.), vec3(.37,.59,.55), damp);
-    `));
+    `) + `
+      // 在浮出水面的部分保留一层渐渐退去的水光，取当前这组建筑在水线下的深度。
+      float depth=vStone.y-stoneY;
+      float sheet=stoneY+.42*fleck(coord*vec2(11.,1.1))-.16;
+      float film=smoothstep(.01,.61,depth)*(1.-smoothstep(.03,.78+min(1.6,depth*.35),sheet));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.45,.49),film*.73);
+      totalEmissiveRadiance+=film*vec3(.12,.39,.38)*(.67+pow(.5+.5*sin(sheet*14.),4.));
+      totalEmissiveRadiance+=vec3(.92,.74,.38)*film*exp(-abs(sheet)*9.);
+    `);
+    shader.vertexShader='varying float stoneY;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n stoneY=position.y+(modelMatrix[1].y>.99 ? modelMatrix[3].y : 0.);');
+    shader.fragmentShader='varying float stoneY;\n'+shader.fragmentShader;
   };
   return m;
 }

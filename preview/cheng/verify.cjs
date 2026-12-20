@@ -48,6 +48,7 @@ async function verify() {
     await page.mouse.move(168,124,{steps:4});
     await page.mouse.up();
     await until('time',2.8);
+    assert.equal((await data()).kept,'false');
     await shot('轻捋');
     await goto(base,'line=rooms&at=19.4');
     await page.fill('input','山坡');
@@ -95,6 +96,8 @@ async function verify() {
     console.log('从湖面到长廊',n,shown);
     await page.mouse.move(370,228); await page.mouse.down();
     await until('held','true');
+    await page.mouse.move(370,88);
+    await until('speed',1.2);
     await page.mouse.up();
     await until('held','false');
     const stopped=(await data()).time;
@@ -102,8 +105,13 @@ async function verify() {
     assert.equal((await data()).time,stopped);
     await click('#pause');
     await until('time',+stopped+.15);
+    await until('time',3.4);
+    await click('#lantern');
+    await until('torch','true');
+    await shot('提灯');
     await click('[data-world=sg]');
     await until('world','sg');
+    await until('torch','false');
     await until('view','light');
     await click('[data-world=beta]');
     await until('world','beta');
@@ -113,10 +121,12 @@ async function verify() {
     await until('view','sprout');
     await until('returning','true');
     await until('view','rise');
+    await until('kept','true');
+    await shot('回访');
     await click('#sound');
     await click('#play');
     await until('returning','false');
-    console.log('按住与停下、SG、β、发芽与回访通过');
+    console.log('步速与停下、提灯、SG、β、发芽与回访留种通过');
     await page.setViewportSize({width:844,height:390});
     await goto(base,'at=16');
     await shot('横屏全景');
@@ -141,7 +151,11 @@ async function verify() {
     await page.keyboard.press('Escape');
     await until('view','home');
     await page.setViewportSize({width:390,height:844});
+    await until('time',+(await data()).time+2.5);
     await shot('竖屏检查');
+    assert.ok(await page.locator('nav').evaluate(n=>n.getBoundingClientRect().left>=0));
+    await goto(base,'line=death&at=5.4&lantern=1');
+    await shot('竖屏提灯');
     assert.ok(await page.locator('nav').evaluate(n=>n.getBoundingClientRect().left>=0));
     console.log('镜头切换、往返、横竖屏通过');
     await page.setViewportSize({width:640,height:360});
@@ -151,6 +165,7 @@ async function verify() {
       console.log('连播通过',view);
     }
     assert.equal((await data()).returning,'true');
+    assert.equal((await data()).kept,'true');
     await goto(base);
     assert.equal(await page.locator('#tour').getAttribute('aria-pressed'),'true');
     await click('[data-view=window]');

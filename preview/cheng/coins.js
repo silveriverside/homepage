@@ -23,7 +23,7 @@ function die(face,main) {
     ctx.rotate(TAU/60);
   }
   if(main) {
-    ctx.rotate(face==='世界' ? -Math.PI/2 : Math.PI/2);
+    ctx.rotate(-Math.PI/2);
     ctx.font='bold 95px SimSun,serif';
     ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.fillStyle='#ffe499';ctx.fillText(face,0,6);
@@ -85,7 +85,8 @@ export function coins(root) {
   function touch(t) {
     if(t<1.68 || t>6.38 || stop) return false;
     const spin=6.14*t;
-    const side=Math.cos(spin)<0 ? -1 : 1;
+    // 铜币顶面是「世界」，随镜头看向左墙，底面为「我」，看向右墙。
+    const side=Math.cos(spin)<0 ? 1 : -1;
     stop={side,time:t,spin};
     return true;
   }
@@ -98,8 +99,9 @@ export function coins(root) {
       const landing=stop ? smooth(stop.time,stop.time+.77,t) : 0;
       if(!s) {
         const tilt=Math.PI*.5+.15*Math.sin(t*11.6);
-        roll+=settle*T.MathUtils.lerp(tilt,stop?.side===-1?Math.PI:0,landing);
-        yaw=stop ? T.MathUtils.lerp(stop.spin,TAU*Math.round(stop.spin/TAU),landing) : 6.14*t;
+        roll+=settle*T.MathUtils.lerp(tilt,stop?.side===1?Math.PI:0,landing);
+        const resting=stop && stop.side===1 ? Math.PI : 0;
+        yaw=stop ? T.MathUtils.lerp(stop.spin,resting+TAU*Math.round((stop.spin-resting)/TAU),landing) : 6.14*t;
       }
       const height=radius*Math.abs(Math.sin(roll))+.028*Math.abs(Math.cos(roll));
       mesh.rotation.set(roll,yaw,0,'YXZ');

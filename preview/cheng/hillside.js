@@ -102,7 +102,7 @@ function meadow(scene) {
     const h=-2.42+.33*Math.sin(x*.61)+.36*Math.cos(x*.21)+rng()*.46;
     const r=.078+rng()*.13;
     const col=i%2 ? 0x284842 : 0x305041;
-    ridges.face(col,V(x-.44,-5,z),V(x+.44,-5,z),V(x+.28,h-.37,z),V(x-.28,h-.37,z));
+    ridges.face(col,V(x-.44,-14,z),V(x+.44,-14,z),V(x+.28,h-.37,z),V(x-.28,h-.37,z));
     for(let k=0;k<3;k++){
       const w=r*(1-k*.22),base=h-.56+k*.15;
       ridges.face(col,V(x-w,base,z),V(x+w,base,z),V(x,base+.35,z));
@@ -145,9 +145,33 @@ export function hillside(scene,camera,house,flower) {
   const window=new T.Mesh(new T.PlaneGeometry(.96,.89),new T.MeshBasicMaterial({color:0xffed84,fog:false}));
   window.position.set(-2.85,1.51,4.08);
   oldHome.add(window);
-  const lake=new T.Mesh(new T.PlaneGeometry(86,30),new T.MeshBasicMaterial({color:0x588783}));
+  // 湖面收进远景，轻微的水纹把屋脚、窗光和天光连起来。
+  const lakeClock={value:0};
+  const lake=new T.Mesh(new T.PlaneGeometry(110,29),new T.ShaderMaterial({
+    uniforms:{clock:lakeClock},vertexShader:`
+      varying vec2 p;
+      void main(){
+        vec4 v=modelMatrix*vec4(position,1.);
+        p=v.xz;
+        gl_Position=projectionMatrix*viewMatrix*v;
+      }`,fragmentShader:`
+      uniform float clock;
+      varying vec2 p;
+      void main(){
+        float ripple=sin(2.7*p.y+2.3*p.x+clock*2.1)+sin(p.y*1.3+1.8*sin(p.x+clock*1.7));
+        float glints=pow(max(0.,ripple*.5),4.);
+        float shadow=exp(-abs(p.x+14.4)*.36-abs(p.y+33.)*.14);
+        float streak=exp(-abs(p.x+.474*(6.-p.y)+ripple*.26)*2.-abs(p.y+29.)*.21);
+        vec3 c=mix(vec3(.185,.33,.32),vec3(.32,.45,.36),.42+.14*ripple);
+        c=mix(c,vec3(.1,.15,.145),shadow);
+        c+=vec3(.91,.59,.21)*streak*(.6+.5*ripple);
+        c+=vec3(.31,.22,.14)*glints;
+        gl_FragColor=vec4(c,1.);
+        #include <colorspace_fragment>
+      }`
+  }));
   lake.rotation.x=-Math.PI/2;
-  lake.position.set(0,-3.53,-27);
+  lake.position.set(0,-3.53,-30.4);
   scene.add(lake);
   const wind=meadow(scene);
   const sun=V(.184,.286,-1).normalize();
@@ -160,7 +184,12 @@ export function hillside(scene,camera,house,flower) {
   });
   scene.add(new T.Mesh(new T.SphereGeometry(180,48,32),material));
   const seed=flower.seed.clone(), plant=flower.group.clone();
+  const stem=plant.children[1];
+  stem.material=stem.material.clone();
+  stem.material.depthTest=true;
+  stem.material.opacity=1;
   plant.traverse(o=>{
+    if(o.isInstancedMesh) o.material=o.material.clone();
     if(o.isPoints || o.isLineSegments) {
       o.material=o.material.clone();
       o.material.opacity=o.isPoints ? .48 : .68;
@@ -175,10 +204,16 @@ export function hillside(scene,camera,house,flower) {
     flares.push({sprite,pos,opacity});
   }
   const blade=new Batch();
-  for(let j=0;j<16;j++) {
-    const a=TAU*j/16,length=.33+.24*Math.sin(42*j)**2;
-    const at=(r,k,h)=>V(Math.cos(a+k)*length*r,h,Math.sin(a+k)*length*r);
-    blade.face(0x628331,V(),at(.64,-.24,.07),at(1,0,.11),at(.64,.24,.07));
+  for(let j=0;j<13;j++) {
+    const a=TAU*j/13,length=.33+.24*Math.sin(42*j)**2, height=.105+.13*Math.cos(j*23)**2;
+    const at=(r,k)=>V(Math.cos(a)*length*r-Math.sin(a)*k,
+      height*Math.sin(2.28*r)-.22*Math.abs(k),Math.sin(a)*length*r+Math.cos(a)*k);
+    for(let i=0;i<15;i++) {
+      const r=i/15,b=(i+1)/15;
+      const w=u=>.075*Math.sin(u*Math.PI)*(.64+.49*(Math.round(u*15)%3===2));
+      for(const s of [-1,1]) blade.face(s<0?0x406d23:0x608426,at(r,0),at(r,s*w(r)),at(b,s*w(b)),at(b,0));
+      blade.beam(0x8da73e,at(r,0),at(b,0),.005*(1-r));
+    }
   }
   const leaves=blade.mesh(scene,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),false);
   leaves.position.set(0,.078,0);
@@ -187,15 +222,24 @@ export function hillside(scene,camera,house,flower) {
     V(1.2,3.37,.86),V(.03,2.69,.47),V(-.78,2.13,-.14),V(.16,1.57,.2),V(.5,.84,-.11),V(0,.11,0)]);
   return t=>{
     wind(t);
+    lakeClock.value=t;
     const arrival=smooth(9.79,12.75,t);
     const reveal=smooth(10.34,15.43,t), down=smooth(14.32,18.58,t);
     const close=smooth(18.4,21.9,t);
     material.uniforms.light.value=1-arrival;
-    camera.fov=7.6+reveal*41.4-close*10;
+    const portrait=1-smooth(.46,1.27,camera.aspect);
+    oldHome.position.x=-14.4+portrait*3.1;
+    oldHome.scale.setScalar(.56-.132*portrait);
+    camera.fov=7.6+reveal*(41.4+portrait*28)-close*(10-portrait*5);
     camera.updateProjectionMatrix();
     camera.position.set(0,2.6,7.8).lerp(V(.62,1.59,5.49),reveal).lerp(V(.31,1.22,3.67),down);
     camera.position.lerp(V(.21,1.03,3.21),close);
+    // 保留最后半拍给新绒球，放大到与开篇相近的尺寸和位置。
+    const match=smooth(21.06,22.48,t)*(1-portrait);
+    camera.position.lerp(V(.24,1.03,2.19),match);
     const direction=sun.clone().lerp(V(.001,.055,-1),reveal).lerp(V(-.083,-.212,-1),down).lerp(V(-.084,-.032,-1),close);
+    direction.x-=.091*portrait*reveal;
+    direction.lerp(V(.036,-.015,-1),match);
     camera.lookAt(camera.position.clone().add(direction));
     camera.updateMatrixWorld();
     const projected=camera.position.clone().addScaledVector(sun,75).project(camera);
@@ -206,6 +250,7 @@ export function hillside(scene,camera,house,flower) {
     const flight=smooth(10.1,18.44,t);
     seed.visible=t>=10.1 && t<18.61;
     seed.position.copy(drift.getPoint(flight));
+    seed.position.x*=1-.51*portrait;
     seed.rotation.set(.15*Math.cos(3.2*t),t,-.39+.58*Math.sin(2*t));
     seed.scale.setScalar((.39+.44*reveal)*(1-smooth(17.42,18.61,t)));
     // 种子先从光晕边缘飘过，视角拉远后再切到同一粒的山坡轨迹。

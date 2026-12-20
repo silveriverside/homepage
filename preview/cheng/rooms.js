@@ -337,7 +337,7 @@ export function rooms(camera,canvas) {
     ambient.intensity=index===0 ? .29 : .94;
     sun.intensity=index===0 ? .37 : 1.42;
     setup[index](t,camera);
-    camera.fov*=Math.min(1.58,Math.max(1,1.22/camera.aspect));
+    camera.fov*=Math.min(index===4 ? 2.23 : 1.58,Math.max(1,1.22/camera.aspect));
     camera.updateProjectionMatrix();
     const blend=smooth(times[index+1]-.39,times[index+1],time);
     const color=['#120e1d','#ffb552','#362421','#092636','#221420','#141226'];

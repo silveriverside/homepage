@@ -1,79 +1,142 @@
-// 仅在明确点「听」后创建。风、浅水和低音在本地合成，不拉取音频。
-export function sound(button) {
-  let context, master, wind, hum, on=false, prev=-1, last=-1;
-  function note(frequency,duration,level) {
-    if(!on || !context) return;
-    const tone=context.createOscillator(),env=context.createGain(),now=context.currentTime;
-    tone.frequency.value=frequency;
-    env.gain.value=.0001;
-    env.gain.exponentialRampToValueAtTime(level,now+.032);
-    env.gain.exponentialRampToValueAtTime(.0001,now+duration);
-    tone.connect(env).connect(master);
-    tone.start(); tone.stop(now+duration);
+// 本地合成。所有发声都由点「听」或离线审片触发，不请求麦克风。
+const lakeNotes=[[2.27,329.63],[6.78,659.25],[10.58,220],[12.14,329.63],[14.65,493.88],[15.62,659.25]];
+const roomNotes=[[1.44,82.41],[4.72,110],[5.5,220],[7.37,329.63],[8.95,493.88],
+  [12.15,246.94],[14.78,369.99],[17.23,329.63],[18.01,440],[19.41,659.25],
+  [20.37,493.88],[21.3,440],[22.56,329.63],[24.9,879.4],[25.19,1174.66],[25.42,987.77]];
+const lastNotes=[[.75,440],[2.43,329.63],[4.1,246.94],[10.66,329.63],[12.16,493.88],
+  [15.15,659.25],[18.42,220],[19.06,329.63],[20.59,440]];
+
+export function score(context) {
+  const master=context.createGain(), breeze=context.createGain(), bed=context.createGain();
+  master.gain.value=0;
+  master.connect(context.destination);
+  bed.gain.value=.038;
+  bed.connect(master);
+  for(const f of [55,82.41,110.27,165.05]) {
+    const bass=context.createOscillator();
+    bass.frequency.value=f;
+    bass.connect(bed);
+    bass.start();
   }
-  function init() {
-    context=new AudioContext();
-    master=context.createGain();
-    master.gain.value=0;
-    master.connect(context.destination);
-    const noise=context.createBuffer(1,context.sampleRate*3,context.sampleRate);
-    const data=noise.getChannelData(0);
-    for(let i=0;i<data.length;i++) data[i]=Math.random()*.52-.26;
-    const source=context.createBufferSource();
-    source.buffer=noise;
-    source.loop=true;
-    wind=context.createBiquadFilter();
-    wind.type='lowpass';
-    wind.frequency.value=640;
-    source.connect(wind).connect(master); source.start();
-    hum=context.createGain();
-    hum.gain.value=.05;
-    hum.connect(master);
-    for(const f of [55,82.41,110.27,165.05]) {
-      const partial=context.createOscillator();
-      partial.frequency.value=f;
-      partial.connect(hum);partial.start();
+  const noise=context.createBuffer(1,context.sampleRate*7,context.sampleRate);
+  const data=noise.getChannelData(0);
+  let seed=624;
+  for(let i=0;i<data.length;i++) {
+    seed=Math.imul(seed,1664525)+1013904223>>>0;
+    data[i]=(seed/4294967296-.5)*.74;
+  }
+  const source=context.createBufferSource();
+  source.buffer=noise;
+  source.loop=true;
+  const wind=context.createBiquadFilter();
+  wind.type='lowpass';
+  wind.frequency.value=630;
+  source.connect(wind).connect(breeze).connect(master);
+  source.start();
+
+  function tone(t,f,seconds,level,attack=.021,end=f) {
+    const osc=context.createOscillator(),env=context.createGain();
+    osc.frequency.value=f;
+    if(end!==f) {
+      osc.frequency.setValueAtTime(f,t);
+      osc.frequency.exponentialRampToValueAtTime(end,t+seconds);
     }
+    env.gain.setValueAtTime(.0001,t);
+    env.gain.exponentialRampToValueAtTime(level,t+attack);
+    env.gain.exponentialRampToValueAtTime(.0001,t+seconds);
+    osc.connect(env).connect(master);
+    osc.start(t); osc.stop(t+seconds);
   }
+  function chime(t,f,duration,power) {
+    tone(t,f,duration,power);
+    tone(t+.014,f*2.002,duration*.67,power*.22);
+    tone(t+.007,f*3.004,duration*.47,power*.058);
+  }
+  function air(t,f,width,seconds,level) {
+    const filter=context.createBiquadFilter(),env=context.createGain();
+    filter.type='bandpass';
+    filter.frequency.value=f;
+    filter.Q.value=width;
+    const grain=context.createBufferSource();
+    grain.buffer=noise;
+    grain.connect(filter).connect(env).connect(master);
+    env.gain.setValueAtTime(.0001,t);
+    env.gain.exponentialRampToValueAtTime(level,t+seconds*.23);
+    env.gain.exponentialRampToValueAtTime(.0001,t+seconds);
+    grain.start(t);grain.stop(t+seconds);
+  }
+  let previous=-1,chapter='',volume='';
+  function update(t,place,time,world='alpha') {
+    if(place!==chapter) {previous=-1;chapter=place;}
+    const death=place==='death', inside=place==='rooms';
+    const end=death && time>5.6 && time<10.27 && world!=='sg';
+    const quiet=end && time>=8.61;
+    const zone=quiet ? 'quiet' : end ? 'dark' : inside ? 'rooms' : 'lake';
+    const here=at=>time>=at && previous<at && time-at<.39;
+    if(zone!==volume) {
+      volume=zone;
+      const taper=quiet ? .053 : .29;
+      wind.frequency.setTargetAtTime(quiet ? 60 : end ? 180 : inside ? 333 : 655,t,taper);
+      breeze.gain.setTargetAtTime(quiet ? .001 : end ? .28 : inside ? .4 : .68,t,taper);
+      bed.gain.setTargetAtTime(quiet ? 0 : end ? .015 : inside ? .027 : .038,t,taper);
+    }
+    const cues=death ? lastNotes : inside ? roomNotes : lakeNotes;
+    for(const [at,f] of cues) if(here(at)) {
+      const coin=inside && at>=24;
+      chime(t,f,coin ? .72 : 3.31,coin ? .085 : .128);
+      if(coin) air(t,2280,2.4,.18,.71);
+    }
+    if(inside) {
+      if(here(1.35)) tone(t,160,.84,.064,.17,74);
+      if(here(7.45)) air(t,1920,.81,.95,.193);
+      if(here(12.11)) air(t,330,1.53,1.36,.47);
+    } else if(death) {
+      if(here(6.69)) tone(t,109,.9,.081,.057,71);
+      if(world!=='sg' && here(8.12)) {
+        tone(t,136,.51,.22,.075,39);
+        air(t,1050,1.3,.45,.6);
+      }
+      if(here(11.53)) air(t,812,.61,3.54,.163);
+    } else {
+      if(here(2.4)) air(t,770,.5,2.5,.27);
+      if(here(6.82)) tone(t,366,.24,.15,.008,922);
+      if(here(10.01)) air(t,442,1.7,2.7,.33);
+      if(here(12.16)) air(t,253,.69,3.3,.37);
+    }
+    previous=time;
+  }
+  function enable(on,t=context.currentTime) {
+    master.gain.setTargetAtTime(on ? .55 : 0,t,.061);
+    if(on) chime(t,329.63,2.1,.112);
+  }
+  return {update,enable,drop:t=>tone(t,431,.49,.072,.009,684)};
+}
+
+export function sound(button) {
+  let context, music, on=false,last=-1;
   button.onclick=()=>{
-    if(!context) init();
+    if(!context) {
+      context=new AudioContext();
+      music=score(context);
+    }
     on=!on;
     if(on) context.resume();
     button.setAttribute('aria-pressed',on);
     button.textContent=on ? '静' : '听';
-    master.gain.setTargetAtTime(on ? .43 : 0,context.currentTime,.074);
-    if(on) note(329.63,2,.12);
+    music.enable(on);
   };
   document.addEventListener('visibilitychange',()=>{
     if(!context || !on) return;
     if(document.hidden) context.suspend(); else context.resume();
   });
-  function step(time,death,world) {
-    if(!on || !context) return;
-    const end=death && time>5.6 && time<10.27 && world!=='sg';
-    wind.frequency.setTargetAtTime(end ? 65 : 530+120*Math.sin(time*.7),context.currentTime,.17);
-    hum.gain.setTargetAtTime(end ? .006 : .041,context.currentTime,.26);
-    const cues=death ? [[.75,440],[2.43,329.63],[4.1,246.94],[10.66,329.63],[12.16,493.88],
-      [15.15,659.25],[18.42,220],[19.06,329.63],[20.59,440]] :
-      [[2.27,329.63],[6.78,659.25],[10.58,220],[12.14,329.63],[14.65,493.88],[15.62,659.25]];
-    for(const [at,f] of cues) if(time>=at && prev<at && time-at<.36) note(f,2.63,.117);
-    prev=time;
-  }
   function drop() {
-    if(!context || context.currentTime-last<.12) return;
-    note(484+Math.random()*96,.51,.054);
+    if(!on || context.currentTime-last<.12) return;
     last=context.currentTime;
+    music.drop(last);
   }
-  let roomTime=-1;
-  function room(view,t) {
-    if(!on || !context) return;
-    const cues=[[1.44,82.41],[4.72,110],[5.5,220],[7.37,329.63],[8.95,493.88],
-      [12.15,246.94],[14.78,369.99],[17.23,329.63],[18.01,440],[19.41,659.25],
-      [20.37,493.88],[21.3,440],[22.56,329.63],[24.9,879.4],[25.19,1174.66],[25.42,987.77]];
-    for(const [at,f] of cues) if(t>=at && roomTime<at && t-at<.41) {
-      note(f,view==='coin' ? .62 : 2.23,view==='coin' ? .053 : .109);
-    }
-    roomTime=t;
-  }
-  return {step,drop,room};
+  return {
+    step:(time,death,world)=>{if(on) music.update(context.currentTime,death ? 'death' : 'rise',time,world);},
+    room:time=>{if(on) music.update(context.currentTime,'rooms',time);},
+    drop
+  };
 }
