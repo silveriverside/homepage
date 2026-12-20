@@ -59,7 +59,7 @@ void main(){
 }`;
 
 // 五道远山，山脚只留松林，近处没有旁人的灯。
-function wilderness(scene) {
+function wilderness(scene,lite) {
   const rng=random(515), bank=new Batch();
   const tones=[0x102739,0x1c374f,0x284866,0x435e7b,0x668296];
   for(let i=4;i>=0;i--) {
@@ -85,7 +85,7 @@ function wilderness(scene) {
     }
   }
   // 岸线向两侧伸出来。松林、露出水面的浅滩和金黄的草把水边打散。
-  const shore=new Batch();
+  const shore=new Batch(lite);
   for(const side of [-1,1]) {
     for(let j=0;j<420;j++) {
       const x=side*(10+rng()*58), z=-20+rng()*10+Math.min(13,(Math.abs(x)-10)*.74);
@@ -229,11 +229,11 @@ function droplets(scene,emergence) {
   return points;
 }
 
-export function lake(scene, renderer, camera, house, model) {
+export function lake(scene, renderer, camera, house, model,lite) {
   const hdr=renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
   const mirror = new T.WebGLRenderTarget(1,1, {type:hdr ? T.HalfFloatType : T.UnsignedByteType});
   const abyss = new T.WebGLRenderTarget(1,1);
-  const below=depths(model);
+  const below=depths(model,lite);
   const twin=camera.clone(), size=new T.Vector2();
   const rings = Array.from({length:12},()=>V(0,0,-99));
   let index=0;
@@ -250,7 +250,7 @@ export function lake(scene, renderer, camera, house, model) {
   }));
   air.renderOrder=-1;
   scene.add(air,surface);
-  wilderness(scene);
+  wilderness(scene,lite);
   const wind=reeds(scene);
   const spray=droplets(scene,uniforms.emergence);
 
@@ -261,7 +261,8 @@ export function lake(scene, renderer, camera, house, model) {
     uniforms.emergence.value=progress;
     uniforms.glimpse.value=glimpse;
     renderer.getDrawingBufferSize(size);
-    mirror.setSize(Math.ceil(size.x*.7),Math.ceil(size.y*.7));
+    const scale=lite ? .5 : .7;
+    mirror.setSize(Math.ceil(size.x*scale),Math.ceil(size.y*scale));
     surface.visible=false;
     spray.visible=false;
     twin.copy(camera);
@@ -278,7 +279,8 @@ export function lake(scene, renderer, camera, house, model) {
     renderer.setRenderTarget(mirror);
     renderer.render(scene,twin);
     if(glimpse>.001) {
-      abyss.setSize(size.x,size.y);
+      const detail=lite ? .75 : 1;
+      abyss.setSize(Math.ceil(size.x*detail),Math.ceil(size.y*detail));
       renderer.setRenderTarget(abyss);
       renderer.render(below,camera);
     }

@@ -49,12 +49,12 @@ async function verify() {
     await unsupported.close();
     console.log('模拟没有 WebGL 2 时显示设备提示');
     for (const target of [base,http].filter(Boolean)) {
-      for(const line of ['rise','rooms','death']) for(const embed of [0,1]) {
-        await goto(target,'line='+line+'&embed='+embed);
+      for(const quality of ['full','lite']) for(const line of ['rise','rooms','death']) for(const embed of [0,1]) {
+        await goto(target,'line='+line+'&embed='+embed+'&quality='+quality);
         assert.equal(await page.locator('nav').isVisible(),!embed);
         const start=+(await data()).time;
         await until('time',start+.36);
-        console.log(target===base?'离线':'HTTP',line,'embed='+embed,'真实时钟通过');
+        console.log(target===base?'离线':'HTTP',line,quality,'embed='+embed,'真实时钟通过');
       }
     }
     await goto(base,'at=0');

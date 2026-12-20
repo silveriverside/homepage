@@ -39,7 +39,7 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
-function meadow(scene) {
+function meadow(scene,lite) {
   const rng=random(616),bank=new Batch(),petals=new Batch();
   const y=(x,z)=>-.008*x*x+.12*Math.sin(x*.53+z*.66)+.054*Math.cos(x*1.14+z*.13)+.093*z-.038*z*z;
   const surface=(x,z)=>V(x,y(x,z),z);
@@ -62,9 +62,11 @@ function meadow(scene) {
     const middle=v.clone().add(V(lean*.26,scale*.6,.016));
     const w=.004+rng()*.009;
     const color=new T.Color().setHSL(.195+rng()*.158,.48,.175+rng()*.228);
-    bank.face(color,v.clone().add(V(-w,0,0)),v.clone().add(V(w,0,0)),
-      middle.clone().add(V(w*.66,0,0)),middle.clone().add(V(-w*.66,0,0)));
-    bank.face(color.clone().multiplyScalar(1.39),middle.clone().add(V(-w*.66,0,0)),middle.clone().add(V(w*.66,0,0)),tip);
+    if(!lite || i%2===0 || (Math.abs(x)<2.6 && z> -2)) {
+      bank.face(color,v.clone().add(V(-w,0,0)),v.clone().add(V(w,0,0)),
+        middle.clone().add(V(w*.66,0,0)),middle.clone().add(V(-w*.66,0,0)));
+      bank.face(color.clone().multiplyScalar(1.39),middle.clone().add(V(-w*.66,0,0)),middle.clone().add(V(w*.66,0,0)),tip);
+    }
     if(i%68===0 && Math.abs(x)>.49 && z<2.41) {
       const c=rng()>.37 ? 0xffdf83 : 0xfffbe8;
       tip.y+=.037;
@@ -136,7 +138,7 @@ function meadow(scene) {
   return t=>{ clock.value=t; };
 }
 
-export function hillside(scene,camera,house,flower) {
+export function hillside(scene,camera,house,flower,lite) {
   scene.fog=new T.FogExp2(0xffeedf,.0145);
   const hemi=new T.HemisphereLight(0xfff5df,0x82a595,1.86);
   const key=new T.DirectionalLight(0xffe1b2,2.44);
@@ -189,7 +191,7 @@ export function hillside(scene,camera,house,flower) {
   lake.rotation.x=-Math.PI/2;
   lake.position.set(0,-3.53,-30.4);
   scene.add(lake);
-  const wind=meadow(scene);
+  const wind=meadow(scene,lite);
   const sun=V(.184,.286,-1).normalize();
   const material=new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,uniforms:{light:{value:0},sun:{value:sun}},

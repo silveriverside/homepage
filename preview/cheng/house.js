@@ -56,7 +56,7 @@ function surface(roof = false) {
   return m;
 }
 
-export function buildHouse(scene, halo) {
+export function buildHouse(scene, halo,lite) {
   const rng = random(402);
   const stone = surface(), tile = surface(true);
   const glass = new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
@@ -77,7 +77,7 @@ export function buildHouse(scene, halo) {
   let wall, pane, roof, root;
   function stage(start, duration, height, build) {
     root = new T.Group();
-    wall = new Batch(); pane = new Batch(); roof = new Batch();
+    wall = new Batch(lite); pane = new Batch(); roof = new Batch();
     build();
     wall.mesh(root,stone);
     pane.mesh(root,glass,false);
@@ -124,7 +124,9 @@ export function buildHouse(scene, halo) {
           const k=(.034+rng()*.089)*s;
           const tip=l.clone().add(V(k*lean,k*(rng()-.5)*1.9,k*.31));
           const edge=l.clone().add(V(k*.4,k*.37,k*.47));
-          wall.face(picks([0xb64011,0xe6770f,0xf98815,0xfcba14,0xffce50,0xffe576]),l,edge,tip);
+          // 两档取色次数相同，保证后面的窗灯和树木落在原处。
+          const tint=picks([0xb64011,0xe6770f,0xf98815,0xfcba14,0xffce50,0xffe576]);
+          if(!lite || j%2===0) wall.face(tint,l,edge,tip);
         }
       }
     }

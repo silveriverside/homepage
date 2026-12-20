@@ -2,8 +2,8 @@ import * as T from 'three';
 import { V, Batch, TAU, random, lamp, haloTexture } from './geometry.js';
 
 // 湖底和湖面共用一台相机。没有沿岸天际线，每户都悬在不同深度。
-export function depths(house) {
-  const s=new T.Scene(), rng=random(938), shell=new Batch(), lights=new Batch();
+export function depths(house,lite) {
+  const s=new T.Scene(), rng=random(938), shell=new Batch(lite), lights=new Batch();
   s.background=new T.Color(0x062438);
   s.fog=new T.FogExp2(0x062438,.032);
   const hemi=new T.HemisphereLight(0x9edbff,0x225773,1.02);
@@ -13,6 +13,8 @@ export function depths(house) {
   const slate=0x254056, green=0x438781, pale=0x97b2af, stone=0x587080;
   const dome = new T.SphereGeometry(1,16,8,0,TAU,0,Math.PI*.5);
   function ruin(x,y,z,size,type) {
+    // 轻量模式仍保留每一户的原位置、轮廓和灯，只省略远处的椽条与穹顶肋骨。
+    const distant=lite && (y< -14 || z< -9 || Math.abs(x)>12 || size<.78);
     const angle=(rng()-.5)*2.13, c=Math.cos(angle), a=Math.sin(angle);
     const pos=(u,v,w)=>V(x+size*(u*c+w*a),y+v*size,z+size*(w*c-u*a));
     function block(color,u,v,w,l,h,d,batch=shell) {
@@ -33,7 +35,7 @@ export function depths(house) {
         const p=(j,t)=>pos(Math.cos(j*TAU/4+.785)*r*t,level+(1-t)*height,Math.sin(j*TAU/4+.785)*r*t);
         shell.face(green,p(i,1),p(i+1,1),p(i+1,.39),p(i,.39));
         shell.beam(pale,p(i,1),p(i+1,1),.023*size);
-        for(let j=1;j<=5;j++) {
+        if(!distant) for(let j=1;j<=5;j++) {
           const edge=V().lerpVectors(p(i,1),p(i+1,1),j/6);
           const ridge=V().lerpVectors(p(i,.39),p(i+1,.39),j/6);
           shell.beam(0x487071,edge,ridge,size*.012);
@@ -60,7 +62,7 @@ export function depths(house) {
       }
       block(slate,0,1.41,0,1,1,1.22);
       rows(1,.85,1,1.26,.96);
-      for(let k=0;k<16;k++) {
+      if(!distant) for(let k=0;k<16;k++) {
         const a=TAU*k/16;
         const at=t=>pos(.968*Math.cos(a)*Math.cos(t),2.08+.97*Math.sin(t),.968*Math.sin(a)*Math.cos(t));
         for(let j=0;j<8;j++) shell.beam(stone,at(j*.19635),at((j+1)*.19635),size*.019);

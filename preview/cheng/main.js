@@ -9,6 +9,7 @@ import { rooms, duration } from './rooms.js';
 import { flower } from './flower.js';
 
 const query = new URLSearchParams(location.search);
+const lite=query.get('quality')==='lite';
 let death=query.get('line')==='death',inside=query.get('line')==='rooms';
 const offlineTour=!query.has('line') && !query.has('view') && !query.has('at') && document.body.hasAttribute('data-tour');
 let tour=query.get('line')==='tour'||offlineTour;
@@ -120,7 +121,8 @@ function resetLens() {
 }
 function resize() {
   resetLens();
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.65,1920/innerWidth));
+  const cap=lite ? 1280 : 1920;
+  renderer.setPixelRatio(Math.min(devicePixelRatio,lite ? 1.25 : 1.65,cap/Math.max(innerWidth,innerHeight)));
   renderer.setSize(innerWidth,innerHeight);
 }
 let nextChapter='';
@@ -148,7 +150,7 @@ function draw(now) {
     renderer.render(place,camera);
     if(active && elapsed>=duration) nextChapter='death';
   } else if(death) {
-    end??=lastAct(camera,renderer,home,seed,stroke);
+    end??=lastAct(camera,renderer,home,seed,stroke,lite);
     const room=end(elapsed,world,side,torch);
     lantern.hidden=world==='sg' || elapsed<3.12 || elapsed>=6.92;
     renderer.render(room,camera);
@@ -201,7 +203,7 @@ function firstAct() {
   sun.position.set(8.2,9.4,-13);
   sun.castShadow=true;
   Object.assign(sun.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:.2,far:57});
-  sun.shadow.mapSize.set(2048,2048);
+  sun.shadow.mapSize.setScalar(lite ? 1024 : 2048);
   sun.shadow.normalBias=.024;
   sun.shadow.bias=-.00021;
   renderer.shadowMap.enabled=true;
@@ -214,8 +216,8 @@ function firstAct() {
   scene.add(windowLight,eavesLight);
   home=new T.Group();
   scene.add(home);
-  const house=buildHouse(home,map);
-  const water=lake(scene,renderer,camera,house,home);
+  const house=buildHouse(home,map,lite);
+  const water=lake(scene,renderer,camera,house,home,lite);
   seed=flower(scene,map);
   const trace=stroke.onLake(scene);
   const views={

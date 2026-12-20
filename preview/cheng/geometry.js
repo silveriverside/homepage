@@ -9,13 +9,16 @@ export function random(seed) {
 
 const box = new T.BoxGeometry(), pebble = new T.DodecahedronGeometry(1, 0);
 const pipe = new T.CylinderGeometry(1, 1, 1, 8);
+const shard = new T.OctahedronGeometry(1,0);
+const rail = new T.CylinderGeometry(1,1,1,4,1,true);
 const up = V(0, 1, 0);
 const matrix = new T.Matrix4(), normalMatrix = new T.Matrix3();
 const q = new T.Quaternion(), p = V(), n = V(), tint = new T.Color();
 
 // 按升起时机和材质合并，避免每扇窗、每片叶子各一次绘制。
 export class Batch {
-  constructor() {
+  constructor(lite=false) {
+    this.lite=lite;
     this.positions = [];
     this.normals = [];
     this.colors = [];
@@ -57,13 +60,13 @@ export class Batch {
     this.add(box,c,V(x,y,z),V(w,h,d),q.setFromEuler(new T.Euler(0,yaw,roll,'YXZ')),shade);
   }
   rock(c, x,y,z, w,h,d, tilt = 0) {
-    this.add(pebble,c,V(x,y,z),V(w,h,d),q.setFromEuler(new T.Euler(x,tilt,z)),.36);
+    this.add(this.lite ? shard : pebble,c,V(x,y,z),V(w,h,d),q.setFromEuler(new T.Euler(x,tilt,z)),.36);
   }
   beam(c, a,b, w, d) {
     const length = a.distanceTo(b);
     if (length < .00001) return;
     const rotation = q.setFromUnitVectors(up, V().subVectors(b,a).normalize());
-    this.add(d ? box : pipe, c, V().lerpVectors(a,b,.5), V(w,length,d || w), rotation);
+    this.add(d ? box : this.lite ? rail : pipe, c, V().lerpVectors(a,b,.5), V(w,length,d || w), rotation);
   }
   mesh(parent, material, shadow = true) {
     if (!this.indices.length) return;

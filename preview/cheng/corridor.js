@@ -3,11 +3,11 @@ import { smooth } from './geometry.js';
 import { chapel } from './chapel.js';
 import { hillside } from './hillside.js';
 
-export function lastAct(camera,renderer,home,flower,echo) {
+export function lastAct(camera,renderer,home,flower,echo,lite) {
   const hallScene=new T.Scene(),hillScene=new T.Scene();
   hallScene.background=new T.Color(0x090817);
   const hall=chapel(hallScene,camera,renderer,echo);
-  const hill=hillside(hillScene,camera,home,flower);
+  const hill=hillside(hillScene,camera,home,flower,lite);
   const flash=document.querySelector('#flash');
   return (t,world,side,torch)=>{
     const sg=world==='sg';
