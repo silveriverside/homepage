@@ -27,8 +27,11 @@ function surface(roof = false) {
     ` + shader.fragmentShader.replace('#include <color_fragment>', `
       #include <color_fragment>
       vec2 coord = vStone.xy + vStone.z*vec2(.61,.78);
-      float grit = fleck(coord*7.)*.16 + fleck(coord*32.)*.21 + hash(floor(coord*180.))*.14;
-      diffuseColor.rgb *= .73 + grit;
+      float washes=fleck(coord*vec2(2.7,4.1));
+      float grit=fleck(coord*7.)*.17+fleck(coord*vec2(13.,34.))*.23+hash(floor(coord*182.))*.13;
+      float gouge=sin(154.*coord.x+123.*coord.y+6.*washes);
+      float hatch=smoothstep(.66,.93,gouge)*(1.-smoothstep(.008,.037,fwidth(coord.x)));
+      diffuseColor.rgb*=.54+grit+.39*washes-.17*hatch*(1.-washes);
     ` + (roof ? `
       float a = abs(dot(normalize(vViewPosition),normalize(vNormal)));
       vec3 glaze = mix(vec3(.06,.36,.42),vec3(.27,.23,.52),smoothstep(.15,.83,a));
@@ -57,8 +60,18 @@ export function buildHouse(scene, halo) {
   const rng = random(402);
   const stone = surface(), tile = surface(true);
   const glass = new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
-  const chalk = 0xf6d6a7, sand = 0xd5aa82, old = 0x956e59, mortar = 0x574852;
-  const green = 0x225057, gold = 0xf6af4d, wood = 0x713a28, dark = 0x321f27;
+  glass.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 pane;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n pane=position;');
+    shader.fragmentShader='varying vec3 pane;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      float first=1.-smoothstep(.49,.59,length((pane-vec3(-2.85,1.51,3.96))*vec3(.86,.91,1.)));
+      float silhouette=smoothstep(.0,1.,abs(sin(pane.x*3.35+1.6*pane.y)));
+      diffuseColor.rgb*=mix(vec3(.58,.42,.34)*(.61+.45*silhouette),vec3(1.,.91,.68),first);
+    `);
+  };
+  const chalk = 0xc1bdb6, sand = 0xaaa4a3, old = 0x766b69, mortar = 0x494556;
+  const green = 0x225057, gold = 0xc58a48, wood = 0x623737, dark = 0x231e2a;
   const picks = a => a[Math.floor(rng()*a.length)];
   const stages = [];
   let wall, pane, roof, root;
@@ -289,6 +302,29 @@ export function buildHouse(scene, halo) {
     for(const z of [4.63,5.69,6.77]) for(const x of [-3.55,-2.2]) wall.box(wood,x,.146,z,.103,.56,.115);
     stair(-2.88,.26,5.04,1.12,4,.123,.18);
     post(-3.55,.3,6.77,.7);
+    // 进门前的磨损、补过的板和晾起的布。只在近处看得见。
+    const detail=random(911);
+    for(let j=0;j<96;j++){
+      const x=-2.85+(detail()-.5)*1.09;
+      const z=5.09+detail()*1.83;
+      line(V(x,.247,z),V(x+.006,.247,z-.085*detail()),dark,.002);
+    }
+    for(const s of [-1,1]) {
+      for(let i=0;i<8;i++) {
+        const x=-2.85+s*(.63+.069*i);
+        for(const h of [1.04,1.95]) wall.rock(gold,x,h,4.079,.009,.009,.011,h);
+      }
+      for(let i=0;i<7;i++) {
+        const a=V(-2.85+s*1.212,.94+i*.152,3.995);
+        line(a,a.clone().add(V(s*.017,.109,0)),dark,.004);
+      }
+    }
+    for(let i=0;i<7;i++) {
+      const p=V(-1.92,2.18-i*.062,4.354+.013*Math.sin(i));
+      line(p,p.clone().add(V(0,-.066,0)),dark,.004);
+      if(!i) pane.rock(0xffd783,p.x,p.y,p.z,.076,.084,.076);
+      if(i===6) wall.box(0x355583,p.x,p.y-.081,p.z,.054,.166,.008,-.024);
+    }
   });
   stage(.88,2.74,6.1,()=>{
     pier(-5.16,1.53,.34,5.75,3.79);
@@ -373,6 +409,15 @@ export function buildHouse(scene, halo) {
       vines(x-w*.29,y+.17,z+.2,1.08,.86);
     }
     tree(-2.64,5.48,1.44,1.09,1);
+    const cord=u=>V(-6.57+3.31*u,6.91+.21*u-.23*Math.sin(u*Math.PI),1.52);
+    for(let j=0;j<22;j++) line(cord(j/22),cord((j+1)/22),dark,.009);
+    for(const [u,c,h] of [[.11,0xe1cda8,.34],[.27,0x4e8893,.44],[.5,0x689488,.27],[.68,0xdbbb86,.52]]) {
+      for(let j=0;j<8;j++){
+        const top=k=>cord(u+k*.011);
+        const hem=k=>top(k).add(V(.076,-h+.012*Math.cos(k),.11+.028*Math.sin(k*2.8)));
+        wall.face(c,top(j),top(j+1),hem(j+1),hem(j));
+      }
+    }
     stair(-1.61,3.45,1.93,.78,14,.147,.22);
     wall.box(old,-1.58,5.47,-1.42,1.76,.18,1.34);
     wall.box(old,-1.57,4.31,-1.66,.74,2.21,.82);

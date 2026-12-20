@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { V, random, Batch, haloTexture } from './geometry.js';
 import { depths } from './depths.js';
+import { reeds } from './reeds.js';
 
 const noise = `
 float hash(vec2 p) {
@@ -31,16 +32,28 @@ uniform float time;
 void main(){
   vec3 d = normalize(world-cameraPosition);
   float h = max(d.y,0.);
-  float dist = length(d-normalize(vec3(-.045,.144,-1.)));
-  vec3 c = mix(vec3(1.,.59,.29),vec3(.19,.46,.62),smoothstep(.0,.34,h));
-  c = mix(c,vec3(.042,.17,.29),smoothstep(.18,.62,h));
-  vec2 cloud = vec2(atan(d.x,-d.z)*3.+time*.008,h*18.);
-  float k = fbm(cloud+fbm(cloud*1.3)*.7);
-  c = mix(c,vec3(1.,.71,.55),smoothstep(.49,.76,k)*.86*smoothstep(.01,.21,h));
-  c += vec3(1.,.52,.19)*(.72*exp(-dist*6.)+.52*exp(-dist*17.));
-  c += vec3(.32,.22,.09)*exp(-abs(dist-.038)*49.);
-  c += vec3(1.6,1.32,.83)*(1.-smoothstep(.035,.037,dist));
-  c+=.026*(hash(gl_FragCoord.xy)-.5);
+  float dist = length(d-normalize(vec3(-.045,.158,-1.)));
+  // 天光沿山口分开。大片积云由同一层风推动，云缝和外缘留给斜照。
+  vec2 a=vec2(atan(d.x,-d.z),h);
+  vec2 uv=vec2(a.x*3.8+time*.009,a.y*6.4+.47*a.x)+vec2(6.4,-1.1);
+  float air=exp(-3.1*dist);
+  vec3 c=mix(vec3(.233,.356,.545),vec3(.007,.035,.114),smoothstep(.0,.5,h));
+  c+=vec3(.58,.43,.31)*air*exp(-h*2.3);
+  vec2 strokes=uv*vec2(8.,31.);
+  float brush=n(strokes+2.4*n(uv*3.3));
+  float shape=fbm(uv+fbm(uv*1.77)*.85)+.057*brush;
+  float edge=smoothstep(.09,.47,dist);
+  float field=shape+.21*edge-.21*exp(-dist*9.);
+  float mass=smoothstep(.477,.617,field);
+  float light=exp(-abs(field-.54)*18.)*air;
+  vec3 violet=mix(vec3(.014,.048,.10),vec3(.115,.196,.32),smoothstep(.07,.74,shape));
+  violet*=.57+.6*brush+.18*n(uv*48.);
+  c=mix(c,violet,mass*.85*smoothstep(.022,.11,h));
+  c+=vec3(.61,.49,.384)*light;
+  c+=vec3(.76,.53,.34)*exp(-dist*14.);
+  c+=vec3(.17,.114,.082)*exp(-abs(dist-.033)*62.);
+  c+=vec3(1.,.953,.74)*(1.-smoothstep(.024,.026,dist));
+  c*=.957+.087*hash(gl_FragCoord.xy);
   gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
 }`;
@@ -48,14 +61,14 @@ void main(){
 // 五道远山，山脚只留松林，近处没有旁人的灯。
 function wilderness(scene) {
   const rng=random(515), bank=new Batch();
-  const tones=[0x284851,0x486274,0x687e8c,0xadaaac,0xdabfa7];
+  const tones=[0x102739,0x1c374f,0x284866,0x435e7b,0x668296];
   for(let i=4;i>=0;i--) {
     const z=-24-i*13, color=tones[i];
     const at=(x)=>{
       const u=x/(30-z), t=u*7+4.75*i;
       const h=(.082+.031*i+.025*Math.cos(t*1.84)+.017*Math.sin(t*4.98)+.003*Math.sin(39*t)
         +.01*Math.cos(t*12.1))*(1-.63*Math.exp(-u*u*10));
-      return V(x,h*(30-z)+rng()*.37,z+.78*Math.cos(t));
+      return V(x,h*(30-z)*(.91+.83*Math.min(.9,Math.abs(u)))+rng()*.23,z+.78*Math.cos(t));
     };
     let prev=at(-155);
     for(let j=1;j<=1420;j++) {
@@ -98,9 +111,17 @@ function wilderness(scene) {
     s.vertexShader='varying vec3 hill;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n hill=position;');
     s.fragmentShader=noise+'varying vec3 hill;\n'+s.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
-      float mistY=hill.y+3.*fbm(hill.xy*vec2(.22,.85))-.072*(-hill.z);
-      float m=(1.-smoothstep(-2.,3.,mistY))*.32;
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.665,.52),m);
+      float brush=fbm(hill.xy*vec2(.15,.74)+hill.z*.24);
+      float mistY=hill.y+3.*brush-.072*(-hill.z);
+      float m=(1.-smoothstep(-2.,3.,mistY))*.29;
+      float distanceZ=-hill.z;
+      vec2 u=vec2((hill.x-2.)/(28.+distanceZ),hill.y/(28.+distanceZ));
+      float bay=exp(-abs(u.x+.052)*5.);
+      float ray=n(vec2(21.*u.x-19.*u.y,1.));
+      float cliffs=n(vec2(hill.x*.81-hill.y*.61+brush*1.5,hill.y*.31));
+      diffuseColor.rgb*=.67+.36*brush+.12*cliffs;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.26,.428,.544),m);
+      diffuseColor.rgb+=bay*(.04+.09*pow(ray,3.)+.000018*distanceZ*distanceZ)*vec3(.85,.77,.64);
     `);
   };
   bank.mesh(scene,mist,false);
@@ -121,7 +142,8 @@ void main(){
   float a = n(w*.66+time*.29)-.5;
   float b = n(w*2.01+vec2(time*.32,-time*.68)+a)-.5;
   float c = n(w*6.3+vec2(.1,time*.71)+a*3.)-.5;
-  vec2 offset=vec2(b*.0022,a*.016+b*.01+c*.005);
+  float swipe=n(vec2(w.x*.31+time*.37,w.y*1.7)+a*2.)-.5;
+  vec2 offset=vec2(b*.004+swipe*.013,a*.018+swipe*.016+b*.008+c*.002);
   float shine=0.;
   for(int i=0;i<12;i++) {
     float age=time-rings[i].z;
@@ -138,19 +160,22 @@ void main(){
   float impact=exp(-abs(wave)*.72)*smoothstep(0.,.7,emergence)*(1.-smoothstep(5.,8.,emergence));
   offset.y+=impact*.038*sin(wave*9.+a);
   vec2 suv = clamp(vec2(uv.x,1.-uv.y)+offset*(.48+.87*stretch),.001,.999);
-  vec3 ref = texture2D(reflection,suv).rgb;
-  vec3 deep = mix(vec3(.052,.19,.21), vec3(.008,.069,.096),stretch);
-  vec3 col=mix(deep,ref,.79-.25*stretch);
-  float sun = exp(-abs(view.x-.045)*19.);
-  col+=vec3(1.,.59,.19)*sun*(.23+2.12*smoothstep(.31,.48,b+c*.39))*stretch;
+  vec2 width=vec2(.0035+.014*abs(swipe),.0);
+  vec3 ref=texture2D(reflection,suv).rgb*.46;
+  ref+=(texture2D(reflection,suv-width).rgb+texture2D(reflection,suv+width).rgb)*.27;
+  vec3 deep=mix(vec3(.017,.067,.105),vec3(.003,.016,.042),stretch);
+  vec3 col=mix(deep,ref,.58-.19*stretch);
+  float sun=exp(-abs(view.x-.045+swipe*.095)*23.);
+  col+=vec3(.98,.68,.31)*sun*(.14+1.7*smoothstep(.32,.48,swipe+c*.18))*stretch;
+  col+=vec3(.056,.111,.17)*smoothstep(.28,.49,swipe+b*.32)*stretch;
   if(glimpse>.001) {
-    vec3 below=texture2D(abyss,clamp(uv+offset*.64,.001,.999)).rgb;
+    vec3 below=texture2D(abyss,clamp(uv+offset*.29,.001,.999)).rgb;
     float light=fbm(vec2(uv.x*42.+uv.y*3.+time*.22,uv.y*1.67));
     float shaft=fbm(vec2(uv.x*13.+uv.y*2.+time*.075,uv.y*.42-time*.01));
     float gloom=smoothstep(.18,.72,length((uv-vec2(.5,.66))*vec2(1.22,.88)));
-    below*=.84+.53*shaft-.71*gloom;
-    below+=vec3(.068,.27,.34)*(pow(light,3.)*uv.y+pow(shaft,4.)*uv.y*1.94);
-    below+=vec3(.012,.082,.094)*pow(uv.y,4.);
+    below*=vec3(.67,.59,.88)*(.84+.62*shaft-.71*gloom);
+    below+=vec3(.045,.161,.31)*(pow(light,3.)*uv.y+pow(shaft,4.)*uv.y*1.69);
+    below+=vec3(.011,.047,.072)*pow(uv.y,4.);
     vec2 q=(uv-.5)*vec2(1.,1.07);
     float hole=1.-smoothstep(-.28,.05,length(q)+.38*(fbm(3.*p*.14)-.5)-glimpse*.93);
     col=mix(col,below,glimpse*hole*.995*(1.-smoothstep(31.,62.,length(cameraPosition-world))));
@@ -225,10 +250,12 @@ export function lake(scene, renderer, camera, house, model) {
   air.renderOrder=-1;
   scene.add(air,surface);
   wilderness(scene);
+  const wind=reeds(scene);
   const spray=droplets(scene,uniforms.emergence);
 
   let shadowReady=false, lastProgress=0;
   function render(time,progress,glimpse) {
+    wind(time);
     uniforms.time.value=time;
     uniforms.emergence.value=progress;
     uniforms.glimpse.value=glimpse;

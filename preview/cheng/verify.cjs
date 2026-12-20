@@ -68,6 +68,13 @@ async function verify() {
     await click('#next');
     await until('world','sg');
     await until('view','light');
+    for(const [at,sign] of [[28.1,-1],[28.63,1]]) {
+      await goto(base,'line=rooms&at='+at);
+      await page.mouse.click(385,225);
+      await until('time',at+.95);
+      assert.equal(+(await data()).side,sign);
+      await shot(sign<0?'世界':'我');
+    }
     await goto(base,'line=rooms&world=sg&at=3.6');
     await until('view','dark');
     await shot('童年');
@@ -138,7 +145,7 @@ async function verify() {
     await shot('绕看');
     await click('[data-view=below]');
     await until('glimpse',.92);
-    for(const key of ['home','window','arch']) {
+    for(const key of ['far','quay','home','window','arch']) {
       await click('[data-view='+key+']');
       await until('view',key);
       await until('time',+(await data()).time+2.36);
@@ -154,6 +161,8 @@ async function verify() {
     await until('time',+(await data()).time+2.5);
     await shot('竖屏检查');
     assert.ok(await page.locator('nav').evaluate(n=>n.getBoundingClientRect().left>=0));
+    await goto(base,'line=rise&at=0');
+    await shot('竖屏草叶');
     await goto(base,'line=death&at=5.4&lantern=1');
     await shot('竖屏提灯');
     assert.ok(await page.locator('nav').evaluate(n=>n.getBoundingClientRect().left>=0));

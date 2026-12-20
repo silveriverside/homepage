@@ -222,6 +222,27 @@ export function chapel(scene,camera,renderer,echo) {
   key.position.set(3,5,8);
   scene.add(ambient,key);
   const panes=Array.from({length:6},(_,i)=>new T.MeshBasicMaterial({map:glass(i),side:T.DoubleSide}));
+  // 玻璃把侧光投到浮尘上。在门前收住，保留中间的透视线。
+  const shafts=new Batch();
+  for(let j=0;j<9;j++){
+    const side=j%2 ? 1 : -1,z=-j*3.17-.24;
+    const color=[0xf4bc68,0x8bcbee,0xb2a8ff][j%3];
+    for(let i=0;i<12;i++) {
+      const dz=-i*.097;
+      const y=3.94-.13*Math.sin(i);
+      shafts.face(color,V(3.24*side,y,z+dz),V(-1.17*side,.01,z-1+dz),
+        V(-1.17*side,.01,z-1.4+dz),V(3.24*side,y,z+dz-.21));
+    }
+  }
+  const rays=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.028,depthWrite:false,
+    blending:T.AdditiveBlending,side:T.DoubleSide});
+  rays.onBeforeCompile=shader=>{
+    shader.vertexShader='varying float elevation;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n elevation=position.y;');
+    shader.fragmentShader='varying float elevation;\n'+shader.fragmentShader.replace('#include <color_fragment>',
+      '#include <color_fragment>\n diffuseColor.a*=smoothstep(.16,3.6,elevation);');
+  };
+  shafts.mesh(scene,rays,false);
   const glows=[];
   const pane=new T.PlaneGeometry(2.62,4.31);
   for(let j=0;j<12;j++) {
@@ -336,10 +357,11 @@ export function chapel(scene,camera,renderer,echo) {
     ambient.intensity=1.32*mood+.13;
     key.intensity=1.94*mood+.14;
     for(const {hinge,s} of doors) hinge.rotation.y=-s*1.44*open;
-    for(const mat of panes) mat.color.setScalar(mood);
+    for(const mat of panes) mat.color.setScalar(mood*.85);
+    rays.opacity=.049*mood;
     curves.opacity=mood;
     dust.position.y=.15*Math.sin(.8*t);
-    dust.material.opacity=.78*mood;
+    dust.material.opacity=.57*mood;
     for(const light of glows) {
       const distance=light.position.z;
       const fade=sg ? 0 : smooth(3.27-.071*distance,4.55-.071*distance,t);

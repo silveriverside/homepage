@@ -99,7 +99,7 @@ export function flower(scene,map) {
   }
   cluster(seed,1);
   lamp(seed,map,V(0,.64,0),1.1,.47,0xfff0cc);
-  // 微距下焦外的草坡、光斑，随种子离开逐渐显出湖岸。
+  // 宽笔起伏的远坡只在微距镜头出现，风沿草梢传到花托。
   const backdrop=new T.Mesh(new T.PlaneGeometry(52,26),new T.ShaderMaterial({
     transparent:true,depthWrite:false,depthTest:false, uniforms:{amount:{value:1},time:{value:0},again:{value:0}},
     vertexShader:`varying vec2 tex;
@@ -107,28 +107,38 @@ export function flower(scene,map) {
     fragmentShader:`varying vec2 tex;
       uniform float amount,time,again;
       float hash(vec2 p){return fract(sin(dot(p,vec2(111.11,54.13)))*4219.14);}
-      vec3 disk(vec2 p,float s){
-        vec2 g=p*s, k=floor(g);
-        float h=hash(k);
-        float d=length(fract(g)-.5+.29*vec2(sin(h*84.+time*.17),cos(hash(k+12.5)*50.)));
-        return (1.-smoothstep(h*.145,.06+h*.21,d))*h*vec3(.54,.39,.17);
+      float field(vec2 p) {
+        vec2 i=floor(p), f=fract(p);
+        f=f*f*(3.-2.*f);
+        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
       }
       void main(){
         vec2 p=(tex-.5)*vec2(6.,3.);
-        vec3 c=mix(vec3(.009,.047,.035),vec3(.147,.28,.24),smoothstep(-.17,.31,p.y+.13*p.x));
-        c+=vec3(.72,.53,.21)*exp(-length(p-vec2(.156,.172))*7.);
-        c+=disk(p,5.)*.36+disk(p,12.)*.31+disk(p,28.)*.124;
-        // 回访时，焦外远处的窗一直亮着。草叶只随风偏过很小的角度。
-        vec2 q=p-vec2(.225,-.037);
-        float pane=(1.-smoothstep(.01,.022,abs(q.x)))*(1.-smoothstep(.014,.026,abs(q.y)));
-        c+=again*vec3(1.,.51,.11)*(pane+.71*exp(-25.*length(q)));
-        for(int i=0;i<16;i++){
-          float f=float(i), h=hash(vec2(f,16.));
-          float y=p.y+.52+.16*h;
-          float blade=p.x-.129*f+1.+y*(.83*h-.42)+y*y*.21*sin(f+time+again);
-          float m=(1.-smoothstep(.003,.039,abs(blade)))*(1.-smoothstep(.18,.28+.17*h,y));
-          c=mix(c,vec3(.045,.13,.048)*(.44+h),m*.61);
+        vec2 cloud=p*vec2(3.,9.)+vec2(.028*time,0.);
+        float brush=field(cloud*vec2(3.,6.)+field(cloud*3.));
+        vec3 c=mix(vec3(.18,.31,.395),vec3(.013,.043,.093),smoothstep(.0,.48,p.y));
+        c*=.63+.34*field(cloud+brush*.17)+brush*.23;
+        c+=vec3(.37,.26,.127)*exp(-length(p-vec2(.31,.13))*6.);
+        for(int j=0;j<4;j++){
+          float k=float(j);
+          float h=.093*field(vec2(6.*p.x+k,k))+.057*sin(9.*p.x+2.*k)-.057*k;
+          h+=.02*field(vec2(63.*p.x,k))+.013*brush;
+          vec3 blue=mix(vec3(.072,.146,.18),vec3(.006,.025,.045),k*.32);
+          c=mix(c,blue*(.66+.47*brush),1.-smoothstep(h-.011,h+.006,p.y));
         }
+        c+=vec3(.031,.046,.068)*exp(-abs(p.y+.12)*18.)*field(cloud*1.62);
+        // 回到花园时，山腰上很小的一扇窗还亮着。
+        vec2 q=p-vec2(.242,-.047);
+        float pane=(1.-smoothstep(.004,.009,abs(q.x)))*(1.-smoothstep(.007,.011,abs(q.y)));
+        c+=again*vec3(1.,.54,.112)*(pane+.62*exp(-52.*length(q)));
+        for(int i=0;i<22;i++){
+          float f=float(i), h=hash(vec2(f,16.));
+          float y=p.y+.54;
+          float blade=p.x-.082*f+.9+y*(.87*h-.52)+y*y*.24*sin(f+time+again);
+          float m=(1.-smoothstep(.004,.014,abs(blade)))*(1.-smoothstep(.21,.29+.26*h,y));
+          c=mix(c,vec3(.006,.033,.029)*(.44+h),m*.94);
+        }
+        c*=.93+.118*hash(gl_FragCoord.xy);
         gl_FragColor=vec4(c,amount);
         #include <colorspace_fragment>
       }`
@@ -137,6 +147,39 @@ export function flower(scene,map) {
   backdrop.renderOrder=-2;
   for (const m of [stem,core]) m.renderOrder=-1;
   scene.add(backdrop);
+  const blades=new T.Group(),pts=[],colors=[];
+  scene.add(blades);
+  const edgeRng=random(128);
+  for(let j=0;j<94;j++) {
+    const s=j%2 ? -1 : 1;
+    const x=-.72+s*(.91+edgeRng()*1.49),z=24.53+edgeRng()*.78;
+    const h=.51+edgeRng()**3*1.36;
+    const w=.021+edgeRng()*.037,lean=.69*edgeRng()-.16;
+    const point=(k,f)=>V(x+lean*Math.max(k,0)**2+f*w*(1.-Math.max(k,0)**2),.13+h*k,z-.23*k);
+    const baseColor=new T.Color([0x12302c,0x142728,0x254239,0x0b2227][j%4]);
+    for(let i=-1;i<9;i++) {
+      const a=i<0 ? -3.71/h : i/9,b=(i+1)/9;
+      for(const f of [-1,1]){
+        const tint=f>0 ? baseColor : baseColor.clone().multiplyScalar(.58);
+        for(const v of [point(a,f),point(a,0),point(b,0),point(b,0),point(b,f),point(a,f)]) {
+          pts.push(...v);colors.push(...tint);
+        }
+      }
+    }
+    if(j%7===1) {
+      const dew=new T.Mesh(new T.SphereGeometry(.008+edgeRng()*.009,7,5),new T.MeshBasicMaterial({
+        color:j%3 ? 0xaac0bb : 0xffca72,transparent:true}));
+      dew.position.copy(point(.87,1));
+      dew.renderOrder=3;
+      blades.add(dew);
+    }
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(pts,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  const leaf=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthTest:false,depthWrite:false,side:T.DoubleSide}));
+  leaf.renderOrder=2;
+  blades.add(leaf);
   const free=Array.from({length:24},(_,i)=>{
     const tuft=seed.clone();
     tuft.children.at(-1).visible=i===0;
@@ -156,6 +199,9 @@ export function flower(scene,map) {
     lower.visible=group.visible=t<4.4;
     head.rotation.z=.042*Math.sin(2*t)+(returning ? .084 : 0);
     backdrop.visible=t<4.43;
+    blades.visible=t<3.75;
+    blades.rotation.z=.013*Math.sin(t*2.47+(returning ? .69 : 0));
+    if(blades.visible) for(const leaf of blades.children) leaf.material.opacity=1-smooth(2.45,3.75,t);
     backdrop.material.uniforms.amount.value=1-smooth(2.48,4.43,t);
     backdrop.material.uniforms.time.value=t;
     backdrop.material.uniforms.again.value=returning ? 1 : 0;

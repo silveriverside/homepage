@@ -197,8 +197,8 @@ requestAnimationFrame(draw);
 
 function firstAct() {
   const map=haloTexture();
-  const sun=new T.DirectionalLight(0xffd4a0,3.65);
-  sun.position.set(11,15,6);
+  const sun=new T.DirectionalLight(0xffdab7,3.21);
+  sun.position.set(8.2,9.4,-13);
   sun.castShadow=true;
   Object.assign(sun.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:.2,far:57});
   sun.shadow.mapSize.set(2048,2048);
@@ -206,7 +206,12 @@ function firstAct() {
   sun.shadow.bias=-.00021;
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFShadowMap;
-  scene.add(sun,new T.HemisphereLight(0xd2e4ff,0x658998,1.55));
+  scene.add(sun,new T.HemisphereLight(0x9cbff5,0x3e679b,1.02));
+  const windowLight=new T.PointLight(0xffad54,5.1,4.6);
+  windowLight.position.set(-2.58,1.58,4.93);
+  const eavesLight=new T.PointLight(0xff9357,8.3,6.1);
+  eavesLight.position.set(.94,1.61,-2.24);
+  scene.add(windowLight,eavesLight);
   home=new T.Group();
   scene.add(home);
   const house=buildHouse(home,map);
@@ -214,7 +219,10 @@ function firstAct() {
   seed=flower(scene,map);
   const trace=stroke.onLake(scene);
   const views={
-    home:[V(3,4.6,28),V(0,4.71,0)],
+    home:[V(-5.24,2.35,35.8),V(-3.7,4.81,0)],
+    front:[V(3,4.6,28),V(0,4.71,0)],
+    quay:[V(-6.14,.53,12.67),V(-1.77,3.49,1.03)],
+    far:[V(12.71,5.61,58.2),V(-7.2,6.85,0)],
     window:[V(-1.62,1.55,8.16),V(-2.91,1.56,3.81)],
     arch:[V(.94,1.02,2.55),V(.94,1.36,-6)],
     below:[V(.18,9,22),V(0,-1,9)]
@@ -359,13 +367,17 @@ function firstAct() {
     const flight=smooth(1.93,6.35,t);
     const settle=smooth(6.82,9.2,s);
     const home=views.home[0].clone().multiplyScalar(zoom);
+    const wide=smooth(.73,1.52,camera.aspect);
+    const subject=views.home[1].clone();
+    subject.x*=wide;
+    subject.x+=(-subject.x)*(1-smooth(.5,1,zoom));
     home.applyAxisAngle(V(0,1,0),angle);
     home.y=Math.max(1.03,home.y+elevation);
     const moment=t-glance;
     const brief=smooth(0,1.37,moment)*(1-smooth(1.5,3.92,moment));
     if(!view) {
       eye.set(.1,1.69,28.1).lerp(views.below[0],flight).lerp(V(-2,6.54,24),settle).lerp(home,lift);
-      focus.set(-.7,1.64,24).lerp(views.below[1],flight).lerp(V(0,-4.54,0),settle).lerp(views.home[1],lift);
+      focus.set(-.7,1.64,24).lerp(views.below[1],flight).lerp(V(0,-4.54,0),settle).lerp(subject,lift);
       progress=Math.max(0,s-9.6);
       glimpse=smooth(5.06,6.38,t)*(1-smooth(6.98,8.47,s));
       if(t>=6.82 && !splash) { water.ripple(V(0,0,10.3),6.82); splash=true; }
@@ -373,7 +385,7 @@ function firstAct() {
       const k=move ? smooth(0,2.3,t-move.time) : 1;
       const target=view==='home' ? home : views[view][0];
       eye.copy(target);
-      focus.copy(views[view][1]);
+      focus.copy(view==='home' ? subject : views[view][1]);
       progress=9;
       glimpse=view==='below' ? 1 : 0;
       if(move) {
@@ -384,8 +396,15 @@ function firstAct() {
         if(k===1) move=null;
       }
       if(view==='below') eye.x+=.68*Math.sin(t*.3)*k;
+      if(view==='window' && tour) {
+        const enter=smooth(19.36,20.43,t);
+        eye.lerp(V(-2.94,1.52,4.42),enter);
+        focus.lerp(V(-2.96,1.52,3.94),enter);
+      }
     }
     camera.lookAt(focus);
+    windowLight.intensity=5.1*smooth(.8,1.91,progress);
+    eavesLight.intensity=8.3*smooth(2.34,3.5,progress);
     canvas.dataset.kept=seed(view ? 20 : t,returning,released);
     trace(view ? 9 : progress);
     water.render(t,progress,Math.max(glimpse,brief));

@@ -19,18 +19,22 @@ float fbm(vec2 p){
 }
 void main(){
   vec3 d=normalize(direction);
-  float h=smoothstep(-.061,.56,d.y);
-  vec3 c=mix(vec3(1.,.79,.52),vec3(.078,.36,.64),h);
-  vec2 pos=d.xz/(.063+abs(d.y))*2.;
-  float cl=fbm(pos+fbm(pos*.81));
-  c=mix(c,vec3(1.,.941,.853),.87*smoothstep(.56,.79,cl)*smoothstep(.0,.15,d.y));
+  float h=smoothstep(-.047,.47,d.y);
+  vec3 c=mix(vec3(1.,.81,.62),vec3(.121,.476,.686),h);
+  vec2 pos=vec2(atan(d.x,-d.z)*2.6,d.y*9.1);
+  float cl=fbm(pos+fbm(pos*.81)*.91);
   float r=length(sun-d);
+  float clear=smoothstep(.112,.32,r);
+  float bank=smoothstep(.505,.558,cl)*smoothstep(.02,.11,d.y)*clear;
+  float ink=1.-smoothstep(0.,.0009+.52*fwidth(cl),abs(cl-.533));
+  c=mix(c,mix(vec3(.53,.61,.67),vec3(1.,.942,.897),smoothstep(.42,.675,cl)),bank);
+  c+=.094*ink*smoothstep(.02,.13,d.y)*clear;
   float disc=1.-smoothstep(.047,.049,r);
-  vec3 flare=vec3(.96,.62,.24)*(.61*exp(-r*5.)+1.1*exp(-r*16.));
+  vec3 flare=vec3(.93,.57,.22)*(.36*exp(-r*5.)+.44*exp(-r*16.));
   c+=flare+vec3(1.)*disc;
-  c+=vec3(.17,.092,.048)*exp(-abs(r-.081)*30.);
+  c+=vec3(.13,.066,.026)*exp(-abs(r-.081)*35.);
   c=mix(c,vec3(1.,.979,.911),light);
-  c+=.017*(hash(gl_FragCoord.xy)-.5);
+  c*=.96+.073*hash(gl_FragCoord.xy);
   gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
 }`;
@@ -43,7 +47,7 @@ function meadow(scene) {
     const z=5-j*.31;
     for(let i=0;i<80;i++){
       const x=(i-40)*.33;
-      bank.face(0x405929,surface(x,z),surface(x+.33,z),surface(x+.33,z-.31),surface(x,z-.31));
+      bank.face(0x365c44,surface(x,z),surface(x+.33,z),surface(x+.33,z-.31),surface(x,z-.31));
     }
   }
   for(let i=0;i<35100;i++){
@@ -57,10 +61,10 @@ function meadow(scene) {
     const tip=v.clone().add(V(lean,scale,0));
     const middle=v.clone().add(V(lean*.26,scale*.6,.016));
     const w=.004+rng()*.009;
-    const color=new T.Color().setHSL(.18+rng()*.105,.51,.136+rng()*.215);
+    const color=new T.Color().setHSL(.195+rng()*.158,.48,.175+rng()*.228);
     bank.face(color,v.clone().add(V(-w,0,0)),v.clone().add(V(w,0,0)),
       middle.clone().add(V(w*.66,0,0)),middle.clone().add(V(-w*.66,0,0)));
-    bank.face(color.clone().multiplyScalar(1.52),middle.clone().add(V(-w*.66,0,0)),middle.clone().add(V(w*.66,0,0)),tip);
+    bank.face(color.clone().multiplyScalar(1.39),middle.clone().add(V(-w*.66,0,0)),middle.clone().add(V(w*.66,0,0)),tip);
     if(i%68===0 && Math.abs(x)>.49 && z<2.41) {
       const c=rng()>.37 ? 0xffdf83 : 0xfffbe8;
       tip.y+=.037;
@@ -79,12 +83,12 @@ function meadow(scene) {
       #include <begin_vertex>
       float root=-.008*position.x*position.x+.12*sin(position.x*.53+position.z*.66)+
         .054*cos(position.x*1.14+position.z*.13)+.093*position.z-.038*position.z*position.z;
-      transformed.x+=max(0.,position.y-root)*(.09*sin(clock*2.+position.z*1.13)+.18*sin(position.x*.62+clock*2.3));
+      transformed.x+=max(0.,position.y-root)*(.21+.14*sin(clock*2.+position.z*1.13)+.28*sin(position.x*.62+clock*2.3));
     `);
   };
   bank.mesh(scene,mat,false);
   petals.mesh(scene,mat,false);
-  const ridges=new Batch();
+  const ridges=new Batch(),paths=new Batch();
   for (let j=0;j<5;j++) {
     const z=-18-j*18;
     const at=x=>V(x,-3.6+j*1.27+(j+1.12)*(.38*Math.sin(x*.21+j*4)+.148*Math.cos(x*.56+j*2))+
@@ -92,7 +96,18 @@ function meadow(scene) {
     let a=at(-110);
     for(let x=-109.5;x<=110;x+=.5) {
       const b=at(x);
-      ridges.face([0x355335,0x396454,0x335c63,0x487a92,0x427789][j],a,V(a.x,-30,z),V(b.x,-30,z),b);
+      const hue=[0x37614e,0x3a756b,0x46727a,0x67749a,0x475c83][j];
+      ridges.face(hue,a,V(a.x,-30,z),V(b.x,-30,z),b);
+      if(j>0) {
+        // 远山的坡面只取几段等高线，空出山口，让远屋最先被看见。
+        if(Math.cos(x*.18+j)>.19) paths.beam(0x354863,a,b,.04+.009*j);
+        const offset=.61+.37*Math.sin(x*.13+j);
+        if(Math.sin(x*.38+j)>.42){
+          const at=(v,u)=>V(v.x-.6*u,v.y-u,z+.019);
+          paths.beam(0x716776,at(a,offset*.5),at(b,offset*.5),.023*j);
+          paths.beam(0x536682,at(a,.08),at(a,offset),.017*j);
+        }
+      }
       a=b;
     }
   }
@@ -117,13 +132,14 @@ function meadow(scene) {
     `);
   };
   ridges.mesh(scene,haze,false);
+  paths.mesh(scene,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,opacity:.29,fog:false}),false);
   return t=>{ clock.value=t; };
 }
 
 export function hillside(scene,camera,house,flower) {
-  scene.fog=new T.FogExp2(0xffebcb,.016);
-  const hemi=new T.HemisphereLight(0xfff5d8,0x91ad73,1.91);
-  const key=new T.DirectionalLight(0xffdda1,2.51);
+  scene.fog=new T.FogExp2(0xffeedf,.0145);
+  const hemi=new T.HemisphereLight(0xfff5df,0x82a595,1.86);
+  const key=new T.DirectionalLight(0xffe1b2,2.44);
   key.position.set(-6,11,4);
   scene.add(hemi,key);
   // 同一座家退到山谷里，保留一扇最早的灯。
@@ -229,15 +245,15 @@ export function hillside(scene,camera,house,flower) {
     material.uniforms.light.value=1-arrival;
     const portrait=1-smooth(.46,1.27,camera.aspect);
     oldHome.position.x=-14.4+portrait*3.1;
-    oldHome.scale.setScalar(.56-.132*portrait);
-    camera.fov=7.6+reveal*(41.4+portrait*28)-close*(10-portrait*5);
+    oldHome.scale.setScalar(.421-.072*portrait);
+    camera.fov=7.6+reveal*(43.4+portrait*26)-close*(12-portrait*7);
     camera.updateProjectionMatrix();
     camera.position.set(0,2.6,7.8).lerp(V(.62,1.59,5.49),reveal).lerp(V(.31,1.22,3.67),down);
     camera.position.lerp(V(.21,1.03,3.21),close);
     // 保留最后半拍给新绒球，放大到与开篇相近的尺寸和位置。
     const match=smooth(21.06,22.48,t)*(1-portrait);
     camera.position.lerp(V(.24,1.03,2.19),match);
-    const direction=sun.clone().lerp(V(.001,.055,-1),reveal).lerp(V(-.083,-.212,-1),down).lerp(V(-.084,-.032,-1),close);
+    const direction=sun.clone().lerp(V(.001,.112,-1),reveal).lerp(V(-.083,-.212,-1),down).lerp(V(-.084,-.032,-1),close);
     direction.x-=.091*portrait*reveal;
     direction.lerp(V(.036,-.015,-1),match);
     camera.lookAt(camera.position.clone().add(direction));
