@@ -33,6 +33,21 @@ async function verify() {
     const shot=name=>page.screenshot({path:path.resolve(__dirname,'../../shots/'+name+'.png'),timeout:90000});
     const click=selector=>page.locator(selector).click({timeout:30000});
     console.log('Chromium',browser.version());
+    const unsupported=await browser.newPage();
+    unsupported.on('pageerror',e=>errors.push(e.message.slice(0,600)));
+    await unsupported.addInitScript(()=>{
+      const get=HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext=function(kind,...args){
+        return kind==='webgl2' ? null : get.call(this,kind,...args);
+      };
+    });
+    for(const target of [base,http].filter(Boolean)) for(const embed of [0,1]) {
+      await unsupported.goto(target+'?embed='+embed);
+      assert.match(await unsupported.locator('#unavailable').innerText(),/WebGL 2/);
+      assert.ok(await unsupported.locator('nav').isHidden());
+    }
+    await unsupported.close();
+    console.log('模拟没有 WebGL 2 时显示设备提示');
     for (const target of [base,http].filter(Boolean)) {
       for(const line of ['rise','rooms','death']) for(const embed of [0,1]) {
         await goto(target,'line='+line+'&embed='+embed);
@@ -50,6 +65,17 @@ async function verify() {
     await until('time',2.8);
     assert.equal((await data()).kept,'false');
     await shot('轻捋');
+    for(const embed of [0,1]) {
+      await goto(base,'line=death&at=15.1&embed='+embed);
+      if(embed) await page.mouse.click(380,200);
+      else {
+        assert.equal(await page.locator('#pause').textContent(),'继续');
+        await click('#pause');
+      }
+      await until('time',15.5);
+      assert.equal(await page.locator('#pause').textContent(),'暂停');
+    }
+    console.log('后山定帧可从按钮与画面继续');
     await goto(base,'line=rooms&at=19.4');
     await page.fill('input','山坡');
     await click('#note button');

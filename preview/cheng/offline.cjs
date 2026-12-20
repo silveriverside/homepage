@@ -18,8 +18,7 @@ function build(output = path.join(root,'shots','湖上与长廊.html')) {
   const html = read('preview/cheng/index.html')
     .replace(/<script type="importmap">[\s\S]+?<\/script>/,
       '<script type="importmap">'+JSON.stringify({imports})+'</script>')
-    .replace('<script type="module" src="./main.js"></script>',
-      '<script type="module">import "cheng/main.js";</script>')
+    .replace("import('./main.js')","import('cheng/main.js')")
     .replace('</head>','<!--\n'+read('vendor/three/LICENSE')+'\n-->\n</head>');
   fs.mkdirSync(path.dirname(output),{recursive:true});
   fs.writeFileSync(output,html.replace('<body>','<body data-tour>'));

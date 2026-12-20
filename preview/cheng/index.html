@@ -8,6 +8,8 @@
     :root { color-scheme: dark; background: #0b2027; color: #fff2d6; }
     body { margin: 0; overflow: hidden; }
     canvas { display: block; touch-action: none; }
+    #unavailable { position: fixed; inset: 0; display: grid; place-content: center; padding: 9vw;
+      background: #0b2027; color: #fff2d6; font: 16px/2 system-ui,sans-serif; }
     #veil, #flash { position: fixed; inset: 0; pointer-events: none; }
     #veil { background: radial-gradient(ellipse, transparent 48%, #05152938); }
     #flash { background: #fffcee; opacity: 0; }
@@ -26,7 +28,7 @@
     input { width:min(36vw,177px); border:none; padding:6px; background:#3f2c29; color:#fff4d9; }
     #note button { padding:0 5px; }
     #number { color:#ffa55d; letter-spacing:.14em; font:16px/1.3 monospace; }
-    [hidden] { display: none; }
+    [hidden], #unavailable[hidden] { display: none; }
     @media (max-width:649px) { button { padding: 0 5px; font-size: 12px; } nav {padding: 2px 5px;} .divide {padding-left:6px;} }
     @media (max-width:370px) { button {padding: 0 3px; letter-spacing:.02em;} }
     @media (max-width:460px) {
@@ -70,6 +72,25 @@
   <script type="importmap">
     {"imports":{"three":"../../vendor/three/build/three.module.js"}}
   </script>
-  <script type="module" src="./main.js"></script>
+  <div id="unavailable" role="status" hidden></div>
+  <script>
+    const surface=document.querySelector('canvas');
+    const unavailable=document.querySelector('#unavailable');
+    function explain(message) {
+      document.querySelector('nav').hidden=true;
+      unavailable.hidden=false;
+      unavailable.textContent=message;
+    }
+    if(!HTMLScriptElement.supports?.('importmap')) {
+      explain('这里需要支持导入映射的浏览器。可以更新浏览器后重试。');
+    } else if(!surface.getContext('webgl2',{antialias:true,powerPreference:'high-performance'})) {
+      explain('没能开启 WebGL 2。请检查浏览器的图形加速设置，或换一台支持 WebGL 2 的设备。');
+    } else {
+      import('./main.js').catch(error=>{
+        explain('画面启动失败。请打开单文件离线版，或通过仓库的静态服务访问这个页面。');
+        console.error(error);
+      });
+    }
+  </script>
 </body>
 </html>

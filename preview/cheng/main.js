@@ -53,7 +53,7 @@ function controls(){
   pause.hidden=!death && !inside;
   lantern.hidden=!death || world==='sg' || elapsed<3.12 || elapsed>=6.92;
   lantern.setAttribute('aria-pressed',torch);
-  pause.textContent=manual && !held ? '继续' : '暂停';
+  pause.textContent=(!started || manual && !held) ? '继续' : '暂停';
   change.textContent=death ? '回花园' : '长廊';
   canvas.setAttribute('aria-label',death ? '按住穿过长廊，松手停下。穿过门后，种子落在后山。' : inside ? '旧屋里，轻触推门、翻书、拉开抽屉或让硬币落定。' : homepageLabel);
 }
@@ -105,7 +105,7 @@ note.onsubmit=e=>{
   controls();
   resume();
 };
-pause.onclick=()=>{ manual=!manual;held=false;previous=null;controls();resume(); };
+pause.onclick=()=>{ manual=started && !manual;held=false;previous=null;controls();resume(); };
 for(const b of worlds) b.onclick=()=>{world=b.dataset.world;switchTo(true);};
 controls();
 function wake() {
@@ -176,7 +176,7 @@ function draw(now) {
   else active=false;
 }
 function resume() {
-  started=true;
+  if(!started) {started=true;controls();}
   if(!active) {
     active=true;
     previous=null;
@@ -291,6 +291,10 @@ function firstAct() {
         manual=held=true;
         controls();
         resume();
+      } else if(!active || manual) {
+        manual=false;
+        controls();
+        resume();
       }
       return;
     }
@@ -323,7 +327,7 @@ function firstAct() {
   };
   canvas.onpointerup=e=>{
     if(inside) return;
-    if(death) {held=false; if(elapsed>=8.18) manual=false; controls(); return;}
+    if(death) {if(held && elapsed>=8.18) manual=false; held=false; controls(); return;}
     if(!pointer) return;
     const click=Math.hypot(pointer.x-e.clientX,pointer.y-e.clientY)<7;
     pointer=null;

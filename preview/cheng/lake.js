@@ -230,7 +230,8 @@ function droplets(scene,emergence) {
 }
 
 export function lake(scene, renderer, camera, house, model) {
-  const mirror = new T.WebGLRenderTarget(1,1, {type:T.HalfFloatType});
+  const hdr=renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
+  const mirror = new T.WebGLRenderTarget(1,1, {type:hdr ? T.HalfFloatType : T.UnsignedByteType});
   const abyss = new T.WebGLRenderTarget(1,1);
   const below=depths(model);
   const twin=camera.clone(), size=new T.Vector2();
