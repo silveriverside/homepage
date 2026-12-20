@@ -1,0 +1,29 @@
+// 在本地构建一个不需要启动静态服务的审阅副本。源码路径仍适用于 GitHub Pages。
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname,'../..');
+const read = name => fs.readFileSync(path.join(root,name),'utf8');
+const encode = source => 'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
+
+function build(output = path.join(root,'shots','湖上与长廊.html')) {
+  const imports = {
+    'three-core': encode(read('vendor/three/build/three.core.js')),
+    three: encode(read('vendor/three/build/three.module.js').replaceAll('./three.core.js','three-core'))
+  };
+  const names = fs.readdirSync(__dirname).filter(name=>name.endsWith('.js'));
+  for(const name of names) {
+    const source = read('preview/cheng/'+name).replaceAll("from './","from 'cheng/");
+    imports['cheng/'+name]=encode(source);
+  }
+  const html = read('preview/cheng/index.html')
+    .replace(/<script type="importmap">[\s\S]+?<\/script>/,
+      '<script type="importmap">'+JSON.stringify({imports})+'</script>')
+    .replace('<script type="module" src="./main.js"></script>',
+      '<script type="module">import "cheng/main.js";</script>')
+    .replace('</head>','<!--\n'+read('vendor/three/LICENSE')+'\n-->\n</head>');
+  fs.mkdirSync(path.dirname(output),{recursive:true});
+  fs.writeFileSync(output,html);
+  return output;
+}
+if (require.main===module) console.log(build());
+module.exports=build;

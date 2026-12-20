@@ -2,11 +2,14 @@ import * as T from 'three';
 import { V, smooth, haloTexture } from './geometry.js';
 import { buildHouse } from './house.js';
 import { lake } from './lake.js';
-import { corridor } from './corridor.js';
+import { lastAct } from './corridor.js';
+import { echo } from './echo.js';
+import { sound } from './sound.js';
 import { flower } from './flower.js';
 
 const query = new URLSearchParams(location.search);
-const death = query.get('line')==='death';
+let death=query.get('line')==='death';
+let world=['alpha','beta','sg'].includes(query.get('world')) ? query.get('world') : 'alpha';
 const at = Number(query.get('at'));
 const frozen = query.has('at') && Number.isFinite(at);
 const ui = document.querySelector('nav');
@@ -18,18 +21,41 @@ const scene = new T.Scene();
 scene.background=new T.Color(0x0c1718);
 const buttons=[...ui.querySelectorAll('[data-view]')];
 const replay=ui.querySelector('#play');
-const renderLine=death ? corridor(scene,camera,renderer) : firstAct();
-if(death) {
-  for (const b of buttons) b.hidden=true;
-  const link=ui.querySelector('a');
-  link.href='?line=rise';
-  link.textContent='蒲公英';
-  canvas.setAttribute('aria-label','穿过长廊，白光退去，种子落到山坡。');
-}
-
+const audio=sound(ui.querySelector('#sound'));
+const stroke=echo(), worlds=[...ui.querySelectorAll('[data-world]')];
+const change=ui.querySelector('#change'),pause=ui.querySelector('#pause');
+const homepageLabel=canvas.getAttribute('aria-label');
 let elapsed=frozen ? Math.max(at,0) : 0;
-let active=!frozen;
-let previous, idle;
+let active=!frozen,previous,idle,held=false,manual=false,returning=false,released=false;
+let home,seed,end;
+const rise=firstAct();
+function controls(){
+  for(const b of buttons) b.hidden=death;
+  for(const b of worlds) {
+    b.hidden=!death;
+    b.setAttribute('aria-pressed',b.dataset.world===world);
+  }
+  pause.hidden=!death;
+  pause.textContent=manual && !held ? '继续' : '暂停';
+  change.textContent=death ? '回花园' : '长廊';
+  canvas.setAttribute('aria-label',death ? '按住穿过长廊，松手停下。穿过门后，种子落在后山。' : homepageLabel);
+}
+function switchTo(next) {
+  if(death && !next) returning=true;
+  death=next;
+  elapsed=0;
+  manual=held=false;
+  previous=null;
+  document.querySelector('#flash').style.opacity=0;
+  if(!death) {rise.reset();stroke.begin();}
+  resize();
+  controls();
+  resume();
+}
+change.onclick=()=>switchTo(!death);
+pause.onclick=()=>{ manual=!manual;held=false;previous=null;controls();resume(); };
+for(const b of worlds) b.onclick=()=>{world=b.dataset.world;switchTo(true);};
+controls();
 function wake() {
   document.body.classList.remove('idle');
   clearTimeout(idle);
@@ -37,17 +63,31 @@ function wake() {
 }
 function resize() {
   camera.aspect=innerWidth/innerHeight;
-  camera.fov=death ? 48 : Math.min(78,2*Math.atan(.344*Math.max(1,1.32/camera.aspect))*180/Math.PI);
+  camera.fov=death ? 59 : Math.min(78,2*Math.atan(.344*Math.max(1,1.32/camera.aspect))*180/Math.PI);
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.65,1920/innerWidth));
   renderer.setSize(innerWidth,innerHeight);
 }
 function draw(now) {
-  if (active && previous!=null) elapsed+=Math.min(.25,(now-previous)*.001);
+  if(active && previous!=null && !document.hidden && !(death && manual && !held)) {
+    elapsed+=Math.min(.25,(now-previous)*.001);
+  }
   previous=now;
-  renderLine(elapsed);
-  renderer.render(scene,camera);
+  renderer.shadowMap.enabled=!death;
+  if(death) {
+    end??=lastAct(camera,renderer,home,seed,stroke);
+    const room=end(elapsed,world);
+    renderer.render(room,camera);
+    if(elapsed>22.48 && active) switchTo(false);
+  } else {
+    rise(elapsed);
+    renderer.render(scene,camera);
+  }
+  audio.step(elapsed,death,world);
   canvas.dataset.time=elapsed.toFixed(3);
+  canvas.dataset.stroke=stroke.count();
+  canvas.dataset.returning=returning;
+  canvas.dataset.held=held;
   if(active) requestAnimationFrame(draw);
 }
 function resume() {
@@ -57,7 +97,7 @@ function resume() {
     requestAnimationFrame(draw);
   }
 }
-replay.onclick=()=>{ elapsed=0; previous=null; renderLine.reset?.(); resume(); };
+replay.onclick=()=>{ if(!death){returning=released=false;} switchTo(death); };
 window.addEventListener('resize',()=>{ resize(); if(!active) draw(performance.now()); });
 window.addEventListener('pointermove',wake);
 window.addEventListener('pointerdown',wake);
@@ -78,9 +118,12 @@ function firstAct() {
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFShadowMap;
   scene.add(sun,new T.HemisphereLight(0xd2e4ff,0x658998,1.55));
-  const house=buildHouse(scene,map);
+  home=new T.Group();
+  scene.add(home);
+  const house=buildHouse(home,map);
   const water=lake(scene,renderer,camera,house);
-  const seed=flower(scene,map);
+  seed=flower(scene,map);
+  const trace=stroke.onLake(scene);
   const views={
     home:[V(3,4.6,28),V(0,4.71,0)],
     window:[V(-1.62,1.55,8.16),V(-2.91,1.56,3.81)],
@@ -117,29 +160,38 @@ function firstAct() {
       drawn+=Math.min(.7,last.distanceTo(p));
       if(drawn>2.5 && !advance) advance=elapsed;
     }
+    if(!view && elapsed>5.14 && progress<1.9) stroke.record(e.clientX/innerWidth,e.clientY/innerHeight,p);
     last=p;
     water.ripple(p,elapsed);
+    audio.drop();
   }
   canvas.onpointerdown=e=>{
     canvas.setPointerCapture(e.pointerId);
+    if(death) {
+      if(elapsed<8.18) {manual=held=true;controls();resume();}
+      return;
+    }
+    if(!view && elapsed>5.14 && progress<1.9) stroke.begin();
     pointer={x:e.clientX,y:e.clientY,angle,elevation};
     last=null;
-    if(!view && elapsed<2.2) elapsed=2.2;
+    if(!view && elapsed<2.2) {elapsed=2.2;released=true;}
     else mark(e);
     resume();
   };
   canvas.onpointermove=e=>{
-    if(!pointer) return;
+    if(death || !pointer) return;
     if(view==='home' || (!view && progress>=5.8)) {
       angle=T.MathUtils.clamp(pointer.angle+(pointer.x-e.clientX)*2.3/innerWidth,-.87,.87);
       elevation=T.MathUtils.clamp(pointer.elevation+(e.clientY-pointer.y)*16/innerHeight,-3,9);
     } else mark(e);
   };
   canvas.onpointerup=e=>{
+    if(death) {held=false; if(elapsed>=8.18) manual=false; controls(); return;}
     if(!pointer) return;
     const click=Math.hypot(pointer.x-e.clientX,pointer.y-e.clientY)<7;
     pointer=null;
     if(!click) return;
+    if(view==='arch' && Math.abs(e.clientX/innerWidth-.5)<.16) return switchTo(true);
     if(view && view!=='home') return select('home');
     if(progress<5.8) return;
     const near=v=>{
@@ -150,11 +202,12 @@ function firstAct() {
     else if(near(V(.94,1.36,1.4))) select('arch');
     else if(hit(e)) glance=elapsed;
   };
-  canvas.onpointercancel=()=>{ pointer=null; };
+  canvas.onpointercancel=()=>{ pointer=null; held=false; controls(); };
   window.addEventListener('keydown',e=>{
-    if(e.key==='Escape') select('home');
+    if(e.key==='Escape') death ? switchTo(false) : select('home');
   });
   canvas.onwheel=e=>{
+    if(death) return;
     if(view==='home' || (!view && progress>=5.8)) {
       e.preventDefault();
       zoom=T.MathUtils.clamp(zoom*Math.exp(e.deltaY*.001),.5,1.46);
@@ -195,10 +248,12 @@ function firstAct() {
       if(view==='below') eye.x+=.68*Math.sin(t*.3)*k;
     }
     camera.lookAt(focus);
-    seed(view ? 20 : t);
+    seed(view ? 20 : t,returning,released);
+    trace(view ? 9 : progress);
     water.render(t,progress,Math.max(glimpse,brief));
     for(const b of buttons) b.setAttribute('aria-pressed', b.dataset.view===(view || (progress>=5.8 ? 'home' : '')));
-    canvas.dataset.view=view || 'rise';
+    canvas.dataset.view=view || (progress>=5.8 ? 'home' : 'rise');
+    canvas.dataset.glimpse=Math.max(brief,glimpse).toFixed(3);
   }
   update.reset=reset;
   return update;

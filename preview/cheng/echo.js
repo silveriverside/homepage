@@ -1,0 +1,65 @@
+import * as T from 'three';
+import { V, smooth } from './geometry.js';
+
+// 只在这一趟体验的内存里保存一笔。相机移动不改变访客在屏幕上画过的折返。
+export function echo() {
+  const points=[];
+  let start=0;
+  function begin() {
+    start=performance.now();
+    points.length=0;
+  }
+  function record(x,y,p) {
+    const last=points.at(-1);
+    const t=(performance.now()-start)/1000;
+    if(last && Math.hypot(x-last.x,y-last.y)<.003 && t-last.t<.11) return;
+    if(points.length<640) points.push({x,y,t,p:p.clone()});
+  }
+  function path(root, color, radius) {
+    const group=new T.Group();
+    const mat=new T.MeshBasicMaterial({color,transparent:true,opacity:1,depthWrite:false,fog:false});
+    root.add(group);
+    const base=new T.CylinderGeometry(1,1,1,6);
+    const bars=new T.InstancedMesh(base,mat,640);
+    bars.frustumCulled=false;
+    bars.count=0;
+    group.add(bars);
+    const axis=V(0,1,0), matrix=new T.Matrix4(), rot=new T.Quaternion();
+    return (coords,opacity)=>{
+      group.visible=opacity>.003 && coords.length>1;
+      mat.opacity=opacity;
+      if(!group.visible) return;
+      for(let i=1;i<coords.length;i++) {
+        const a=coords[i-1], b=coords[i], h=b.distanceTo(a);
+        if(h===0) rot.identity();
+        else rot.setFromUnitVectors(axis,V().subVectors(b,a).normalize());
+        matrix.compose(V().lerpVectors(a,b,.5),rot,V(radius,h+.002,radius));
+        bars.setMatrixAt(i-1,matrix);
+      }
+      bars.count=coords.length-1;
+      bars.instanceMatrix.needsUpdate=true;
+    };
+  }
+  function onLake(root) {
+    const draw=path(root,0xffe299,.017);
+    return progress=>draw(points.map(({p})=>V(p.x,.028,p.z)),1-smooth(.6,2.9,progress));
+  }
+  function inHall(root) {
+    const draw=path(root,0xffd893,.011);
+    const pointsOnFloor=[];
+    return (time,z)=>{
+      const duration=points.at(-1)?.t || 0;
+      const age=(time-.29)*Math.max(.59,duration/3.58);
+      const n=Math.max(0,points.length-Math.max(1,Math.ceil(points.length*.09)));
+      pointsOnFloor.length=0;
+      for(let i=0;i<n;i++) {
+        const {x,y,t}=points[i];
+        if(t>age) break;
+        pointsOnFloor.push(V((x-.5)*3.73,.055,z-5.17+2.69*y));
+      }
+      draw(pointsOnFloor,smooth(.28,.8,time)*(1-smooth(4.08,5.23,time)));
+      return pointsOnFloor.length;
+    };
+  }
+  return {begin,record,onLake,inHall,count:()=>points.length};
+}

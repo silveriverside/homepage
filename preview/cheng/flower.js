@@ -86,9 +86,9 @@ export function flower(scene,map) {
   const start=V(-1.02,1.68,24.09);
   const path=new T.CatmullRomCurve3([start,V(-.42,2.06,24.13),V(.84,2.58,23.07),
     V(-.24,3.84,19.86),V(.55,3,15.54),V(-.7,1.32,11.94),V(0,-.17,10.3)]);
-  return t=>{
+  function move(t,returning=false,release=false){
     group.visible=t<4.4;
-    head.rotation.z=.042*Math.sin(2*t);
+    head.rotation.z=.042*Math.sin(2*t)+(returning ? .084 : 0);
     backdrop.visible=t<4.43;
     backdrop.material.uniforms.amount.value=1-smooth(2.48,4.43,t);
     backdrop.material.uniforms.time.value=t;
@@ -97,5 +97,13 @@ export function flower(scene,map) {
     seed.position.copy(path.getPoint(k));
     seed.scale.setScalar(1+.75*Math.sin(k*3.14)-.81*smooth(5.57,6.87,t));
     seed.rotation.set(.28*Math.sin(t*2),t*.5,-.67+.14*Math.sin(t*3)+k*.86);
-  };
+    remnant.visible=returning && !release && t<4.4;
+  }
+  const remnant=seed.clone();
+  remnant.position.set(-.11,.055,.091);
+  remnant.rotation.z=1.29;
+  group.add(remnant);
+  move.group=group;
+  move.seed=seed;
+  return move;
 }

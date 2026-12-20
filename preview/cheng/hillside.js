@@ -1,0 +1,232 @@
+import * as T from 'three';
+import { Batch, V, smooth, random, TAU, lamp, haloTexture } from './geometry.js';
+
+const sky = `
+varying vec3 direction;
+uniform float light;
+uniform vec3 sun;
+float hash(vec2 p){
+  vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
+  q+=dot(q,q.yzx+33.33);
+  return fract((q.x+q.y)*q.z);
+}
+float n(vec2 p){
+  vec2 i=floor(p),s=fract(p);s=s*s*(3.-2.*s);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),s.x),mix(hash(i+vec2(0,1)),hash(i+1.),s.x),s.y);
+}
+float fbm(vec2 p){
+  return .51*n(p)+.25*n(p*2.08)+.134*n(p*4.2)+.07*n(p*8.36)+.032*n(p*17.4);
+}
+void main(){
+  vec3 d=normalize(direction);
+  float h=smoothstep(-.061,.56,d.y);
+  vec3 c=mix(vec3(1.,.79,.52),vec3(.078,.36,.64),h);
+  vec2 pos=d.xz/(.063+abs(d.y))*2.;
+  float cl=fbm(pos+fbm(pos*.81));
+  c=mix(c,vec3(1.,.941,.853),.87*smoothstep(.56,.79,cl)*smoothstep(.0,.15,d.y));
+  float r=length(sun-d);
+  float disc=1.-smoothstep(.047,.049,r);
+  vec3 flare=vec3(.96,.62,.24)*(.61*exp(-r*5.)+1.1*exp(-r*16.));
+  c+=flare+vec3(1.)*disc;
+  c+=vec3(.17,.092,.048)*exp(-abs(r-.081)*30.);
+  c=mix(c,vec3(1.,.979,.911),light);
+  c+=.017*(hash(gl_FragCoord.xy)-.5);
+  gl_FragColor=vec4(c,1.);
+  #include <colorspace_fragment>
+}`;
+
+function meadow(scene) {
+  const rng=random(616),bank=new Batch(),petals=new Batch();
+  const y=(x,z)=>-.008*x*x+.12*Math.sin(x*.53+z*.66)+.054*Math.cos(x*1.14+z*.13)+.093*z-.038*z*z;
+  const surface=(x,z)=>V(x,y(x,z),z);
+  for(let j=0;j<60;j++) {
+    const z=5-j*.31;
+    for(let i=0;i<80;i++){
+      const x=(i-40)*.33;
+      bank.face(0x405929,surface(x,z),surface(x+.33,z),surface(x+.33,z-.31),surface(x,z-.31));
+    }
+  }
+  for(let i=0;i<35100;i++){
+    const x=(rng()-.5)*22,z=4-rng()*13;
+    const v=surface(x,z);
+    const height=.6+.39*Math.sin(x*1.32+.72*z)+.19*Math.cos(z*1.66);
+    const near=1-smooth(.05,.87,Math.abs(x-.11))*smooth(-1,1.8,z);
+    const scale=(.049+rng()**2*.24)*(.68+height*.57)*(.22+.9*smooth(.3,1.38,Math.hypot(x,z)))*
+      (1-.47*near*smooth(.03,2.11,z));
+    const lean=scale*(-.12+.36*Math.sin(z*3+x*.6)+rng()*.61);
+    const tip=v.clone().add(V(lean,scale,0));
+    const middle=v.clone().add(V(lean*.26,scale*.6,.016));
+    const w=.004+rng()*.009;
+    const color=new T.Color().setHSL(.18+rng()*.105,.51,.136+rng()*.215);
+    bank.face(color,v.clone().add(V(-w,0,0)),v.clone().add(V(w,0,0)),
+      middle.clone().add(V(w*.66,0,0)),middle.clone().add(V(-w*.66,0,0)));
+    bank.face(color.clone().multiplyScalar(1.52),middle.clone().add(V(-w*.66,0,0)),middle.clone().add(V(w*.66,0,0)),tip);
+    if(i%68===0 && Math.abs(x)>.49 && z<2.41) {
+      const c=rng()>.37 ? 0xffdf83 : 0xfffbe8;
+      tip.y+=.037;
+      for(let k=0;k<6;k++){
+        const a=TAU*k/6, b=a+.98, size=.016+rng()*.021;
+        petals.face(c,tip,tip.clone().add(V(size*Math.cos(a),size*Math.sin(a),0)),
+          tip.clone().add(V(size*Math.cos(b),size*Math.sin(b),.021)));
+      }
+    }
+  }
+  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+  const clock={value:0};
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.clock=clock;
+    shader.vertexShader='uniform float clock;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      float root=-.008*position.x*position.x+.12*sin(position.x*.53+position.z*.66)+
+        .054*cos(position.x*1.14+position.z*.13)+.093*position.z-.038*position.z*position.z;
+      transformed.x+=max(0.,position.y-root)*(.09*sin(clock*2.+position.z*1.13)+.18*sin(position.x*.62+clock*2.3));
+    `);
+  };
+  bank.mesh(scene,mat,false);
+  petals.mesh(scene,mat,false);
+  const ridges=new Batch();
+  for (let j=0;j<5;j++) {
+    const z=-18-j*18;
+    const at=x=>V(x,-3.6+j*1.27+(j+1.12)*(.38*Math.sin(x*.21+j*4)+.148*Math.cos(x*.56+j*2))+
+      rng()*.22+Math.abs(x)*.107,z);
+    let a=at(-110);
+    for(let x=-109.5;x<=110;x+=.5) {
+      const b=at(x);
+      ridges.face([0x355335,0x396454,0x335c63,0x487a92,0x427789][j],a,V(a.x,-30,z),V(b.x,-30,z),b);
+      a=b;
+    }
+  }
+  // 近山的松林挡住旧屋底座，溪谷向两边延展。
+  for(let i=0;i<1900;i++) {
+    const x=rng()*65-32.5, z=-14-rng()*4.4;
+    const h=-2.42+.33*Math.sin(x*.61)+.36*Math.cos(x*.21)+rng()*.46;
+    const r=.078+rng()*.13;
+    const col=i%2 ? 0x284842 : 0x305041;
+    ridges.face(col,V(x-.44,-5,z),V(x+.44,-5,z),V(x+.28,h-.37,z),V(x-.28,h-.37,z));
+    for(let k=0;k<3;k++){
+      const w=r*(1-k*.22),base=h-.56+k*.15;
+      ridges.face(col,V(x-w,base,z),V(x+w,base,z),V(x,base+.35,z));
+    }
+  }
+  const haze=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
+  haze.onBeforeCompile=s=>{
+    s.vertexShader='varying float elevation;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n elevation=position.y;');
+    s.fragmentShader='varying float elevation;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      diffuseColor.rgb+=vec3(.059,.078,.065)*(1.-smoothstep(-4.,2.,elevation));
+    `);
+  };
+  ridges.mesh(scene,haze,false);
+  return t=>{ clock.value=t; };
+}
+
+export function hillside(scene,camera,house,flower) {
+  scene.fog=new T.FogExp2(0xffebcb,.016);
+  const hemi=new T.HemisphereLight(0xfff5d8,0x91ad73,1.91);
+  const key=new T.DirectionalLight(0xffdda1,2.51);
+  key.position.set(-6,11,4);
+  scene.add(hemi,key);
+  // 同一座家退到山谷里，保留一扇最早的灯。
+  const oldHome=house.clone();
+  oldHome.position.set(-14.4,-3.58,-34);
+  oldHome.scale.setScalar(.56);
+  oldHome.rotation.y=.24;
+  oldHome.traverse(o=>{
+    if(o.isSprite) o.visible=false;
+    if(o.isMesh) {
+      o.castShadow=o.receiveShadow=false;
+      if(o.material.isMeshBasicMaterial) o.material=new T.MeshBasicMaterial({color:0x334552,side:T.DoubleSide});
+    }
+  });
+  for(const g of oldHome.children) { g.position.y=0;g.visible=true; }
+  scene.add(oldHome);
+  const map=haloTexture();
+  lamp(oldHome,map,V(-2.85,1.51,4.31),6.44,1,0xffaf59);
+  const window=new T.Mesh(new T.PlaneGeometry(.96,.89),new T.MeshBasicMaterial({color:0xffed84,fog:false}));
+  window.position.set(-2.85,1.51,4.08);
+  oldHome.add(window);
+  const lake=new T.Mesh(new T.PlaneGeometry(86,30),new T.MeshBasicMaterial({color:0x588783}));
+  lake.rotation.x=-Math.PI/2;
+  lake.position.set(0,-3.53,-27);
+  scene.add(lake);
+  const wind=meadow(scene);
+  const sun=V(.184,.286,-1).normalize();
+  const material=new T.ShaderMaterial({
+    side:T.BackSide,depthWrite:false,uniforms:{light:{value:0},sun:{value:sun}},
+    vertexShader:`varying vec3 direction;void main(){
+      direction=position;
+      gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);
+    }`,fragmentShader:sky
+  });
+  scene.add(new T.Mesh(new T.SphereGeometry(180,48,32),material));
+  const seed=flower.seed.clone(), plant=flower.group.clone();
+  plant.children.at(-1).visible=false;
+  plant.traverse(o=>{
+    if(o.isPoints || o.isLineSegments) {
+      o.material=o.material.clone();
+      o.material.opacity=o.isPoints ? .48 : .68;
+      if(o.isPoints) o.material.size=.029;
+    }
+  });
+  scene.add(seed,plant);
+  // 前镜头的白光就是太阳。相机从直视太阳到俯视山坡，光圈沿光轴移动。
+  const flares=[];
+  for(const [r,pos,opacity,color] of [[.27,1,.4,0xffce77],[.21,-.54,.22,0x67bede],[.08,-1,.31,0xef7234],[.36,-1.83,.2,0xd896de]]) {
+    const sprite=lamp(scene,map,V(),r,opacity,color);
+    flares.push({sprite,pos,opacity});
+  }
+  const blade=new Batch();
+  for(let j=0;j<16;j++) {
+    const a=TAU*j/16,length=.33+.24*Math.sin(42*j)**2;
+    const at=(r,k,h)=>V(Math.cos(a+k)*length*r,h,Math.sin(a+k)*length*r);
+    blade.face(0x628331,V(),at(.64,-.24,.07),at(1,0,.11),at(.64,.24,.07));
+  }
+  const leaves=blade.mesh(scene,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),false);
+  leaves.position.set(0,.078,0);
+  const glint=lamp(scene,map,V(0,.132,0),.76,.42,0xffe5a1);
+  const drift = new T.CatmullRomCurve3([V(-.94,4.31,3.03),V(-.32,4.21,2.05),V(.64,3.96,1.7),
+    V(1.2,3.37,.86),V(.03,2.69,.47),V(-.78,2.13,-.14),V(.16,1.57,.2),V(.5,.84,-.11),V(0,.11,0)]);
+  return t=>{
+    wind(t);
+    const arrival=smooth(9.79,12.75,t);
+    const reveal=smooth(10.34,15.43,t), down=smooth(14.32,18.58,t);
+    const close=smooth(18.4,21.9,t);
+    material.uniforms.light.value=1-arrival;
+    camera.fov=7.6+reveal*41.4-close*10;
+    camera.updateProjectionMatrix();
+    camera.position.set(0,2.6,7.8).lerp(V(.62,1.59,5.49),reveal).lerp(V(.31,1.22,3.67),down);
+    camera.position.lerp(V(.21,1.03,3.21),close);
+    const direction=sun.clone().lerp(V(.001,.055,-1),reveal).lerp(V(-.083,-.212,-1),down).lerp(V(-.084,-.032,-1),close);
+    camera.lookAt(camera.position.clone().add(direction));
+    camera.updateMatrixWorld();
+    const projected=camera.position.clone().addScaledVector(sun,75).project(camera);
+    for(const {sprite,pos,opacity} of flares){
+      sprite.position.set(projected.x*pos,projected.y*pos,.931).unproject(camera);
+      sprite.material.opacity=opacity*(1-smooth(.7,1.6,projected.y));
+    }
+    const flight=smooth(10.1,18.44,t);
+    seed.visible=t>=10.1 && t<18.61;
+    seed.position.copy(drift.getPoint(flight));
+    seed.rotation.set(.15*Math.cos(3.2*t),t,-.39+.58*Math.sin(2*t));
+    seed.scale.setScalar((.39+.44*reveal)*(1-smooth(17.42,18.61,t)));
+    // 种子先从光晕边缘飘过，视角拉远后再切到同一粒的山坡轨迹。
+    if(t<14.5) {
+      const u=smooth(10.3,14.41,t);
+      const px=-1.26+Math.sqrt(u)*1.19+.068*Math.sin(3.3*t);
+      const py=.18*Math.sin(2.93*t)+.05;
+      const v=V(px,py,.985).unproject(camera).sub(camera.position).normalize()
+        .multiplyScalar(3.5).add(camera.position);
+      const w=smooth(13.12,14.5,t);
+      seed.position.lerp(v,1-w);
+      seed.scale.setScalar(T.MathUtils.lerp(.19+.41*u,seed.scale.x,w));
+    }
+    glint.material.opacity=.97*smooth(17.99,18.59,t)*(1-smooth(18.7,19.8,t));
+    const growth=smooth(18.54,21.24,t);
+    leaves.scale.setScalar(smooth(18.07,19.72,t));
+    plant.visible=growth>.002;
+    plant.position.set(.16*growth,.088+.94*growth,0);
+    plant.scale.set(.538*Math.pow(growth,1.7),.538*growth,.538*Math.pow(growth,1.7));
+    plant.children[0].scale.setScalar(smooth(19.95,21.59,t));
+    plant.rotation.z=.029*Math.sin(1.53*t);
+  };
+}
