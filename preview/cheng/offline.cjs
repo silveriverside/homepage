@@ -22,7 +22,7 @@ function build(output = path.join(root,'shots','湖上与长廊.html')) {
       '<script type="module">import "cheng/main.js";</script>')
     .replace('</head>','<!--\n'+read('vendor/three/LICENSE')+'\n-->\n</head>');
   fs.mkdirSync(path.dirname(output),{recursive:true});
-  fs.writeFileSync(output,html);
+  fs.writeFileSync(output,html.replace('<body>','<body data-tour>'));
   return output;
 }
 if (require.main===module) console.log(build());

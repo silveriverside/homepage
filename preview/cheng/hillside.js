@@ -160,7 +160,6 @@ export function hillside(scene,camera,house,flower) {
   });
   scene.add(new T.Mesh(new T.SphereGeometry(180,48,32),material));
   const seed=flower.seed.clone(), plant=flower.group.clone();
-  plant.children.at(-1).visible=false;
   plant.traverse(o=>{
     if(o.isPoints || o.isLineSegments) {
       o.material=o.material.clone();

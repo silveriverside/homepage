@@ -42,7 +42,7 @@ export function echo() {
   }
   function onLake(root) {
     const draw=path(root,0xffe299,.017);
-    return progress=>draw(points.map(({p})=>V(p.x,.028,p.z)),1-smooth(.6,2.9,progress));
+    return progress=>draw(progress>2.9 ? [] : points.map(({p})=>V(p.x,.028,p.z)),1-smooth(.6,2.9,progress));
   }
   function inHall(root) {
     const draw=path(root,0xffd893,.011);
@@ -55,7 +55,7 @@ export function echo() {
       for(let i=0;i<n;i++) {
         const {x,y,t}=points[i];
         if(t>age) break;
-        pointsOnFloor.push(V((x-.5)*3.73,.055,z-5.17+2.69*y));
+        pointsOnFloor.push(V((x-.5)*4.34,.055,z-5.82+2.68*y));
       }
       draw(pointsOnFloor,smooth(.28,.8,time)*(1-smooth(4.08,5.23,time)));
       return pointsOnFloor.length;

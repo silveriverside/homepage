@@ -53,7 +53,8 @@ export function flower(scene,map) {
     root.add(new T.Points(dots,new T.PointsMaterial({map,color:0xfff9df,transparent:true,opacity:.86,
       blending:T.AdditiveBlending,depthWrite:false,size:.077})));
   }
-  cluster(head,129);
+  // 一百余粒近似静止，外层的二十四粒单独响应触碰和风。
+  cluster(head,105);
   cluster(seed,1);
   lamp(seed,map,V(0,.64,0),1.1,.47,0xfff0cc);
   // 微距下焦外的草坡、光斑，随种子离开逐渐显出湖岸。
@@ -83,6 +84,18 @@ export function flower(scene,map) {
   backdrop.renderOrder=-2;
   for (const m of [stem,core]) m.renderOrder=-1;
   scene.add(backdrop);
+  const free=Array.from({length:24},(_,i)=>{
+    const tuft=seed.clone();
+    tuft.children.at(-1).visible=i===0;
+    if(i===0) tuft.children.at(-1).material=tuft.children.at(-1).material.clone();
+    const v=1-(i+.5)/24*1.9, r=Math.sqrt(1-v*v);
+    const axis=V(r*Math.cos(i*2.4),v,r*Math.sin(i*2.4));
+    const angle=new T.Quaternion().setFromUnitVectors(V(0,1,0),axis);
+    const drift=V(.32+rng()*.83,.48+rng()*.81,-.26-rng()*.43);
+    scene.add(tuft);
+    return {tuft,angle,axis,drift,delay:rng()*.77};
+  });
+  let gesture=0, heading=1;
   const start=V(-1.02,1.68,24.09);
   const path=new T.CatmullRomCurve3([start,V(-.42,2.06,24.13),V(.84,2.58,23.07),
     V(-.24,3.84,19.86),V(.55,3,15.54),V(-.7,1.32,11.94),V(0,-.17,10.3)]);
@@ -97,12 +110,30 @@ export function flower(scene,map) {
     seed.position.copy(path.getPoint(k));
     seed.scale.setScalar(1+.75*Math.sin(k*3.14)-.81*smooth(5.57,6.87,t));
     seed.rotation.set(.28*Math.sin(t*2),t*.5,-.67+.14*Math.sin(t*3)+k*.86);
-    remnant.visible=returning && !release && t<4.4;
+    for(const [i,{tuft,angle,drift,axis,delay}] of free.entries()) {
+      if(i===0) tuft.children.at(-1).material.opacity=(returning && !release) ? .64 : .09;
+      const left=i===0 && !release;
+      const age=Math.max(0,t-2.21-delay*(1-gesture*.75));
+      const distance=left ? 0 : age*age*(.64+gesture*.75);
+      tuft.visible=t<4.43;
+      if(!tuft.visible) continue;
+      tuft.position.copy(group.position).addScaledVector(axis,.034);
+      tuft.position.x+=distance*(drift.x*heading+axis.x*.43);
+      tuft.position.y+=distance*drift.y;
+      tuft.position.z+=distance*drift.z;
+      tuft.quaternion.copy(angle);
+      if(left) tuft.rotateZ(.18);
+      else {
+        tuft.quaternion.slerp(new T.Quaternion(),smooth(0,1.1,age)*.87);
+        tuft.rotateZ(.37*Math.sin(t*4+i)*smooth(0,.73,age));
+      }
+      tuft.scale.setScalar(left ? 1 : (1-.5*smooth(0,2,age))*(1-smooth(4.08,4.43,t)));
+    }
   }
-  const remnant=seed.clone();
-  remnant.position.set(-.11,.055,.091);
-  remnant.rotation.z=1.29;
-  group.add(remnant);
+  move.wind=(strength=0,dir=1)=>{
+    gesture=T.MathUtils.clamp(strength,0,1);
+    heading=dir;
+  };
   move.group=group;
   move.seed=seed;
   return move;

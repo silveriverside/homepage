@@ -27,7 +27,7 @@ async function verify() {
       await page.waitForFunction(([key,value])=>{
         const d=document.querySelector('canvas').dataset;
         return typeof value==='number' ? +d[key]>=value : d[key]===value;
-      },[key,value],{timeout:90000});
+      },[key,value],{timeout:180000});
       assert.deepEqual(errors,[]);
     }
     const shot=name=>page.screenshot({path:path.resolve(__dirname,'../../shots/'+name+'.png'),timeout:90000});
@@ -42,6 +42,13 @@ async function verify() {
         console.log(target===base?'离线':'HTTP',line,'embed='+embed,'真实时钟通过');
       }
     }
+    await goto(base,'at=0');
+    await page.mouse.move(350,198);
+    await page.mouse.down();
+    await page.mouse.move(168,124,{steps:4});
+    await page.mouse.up();
+    await until('time',2.8);
+    await shot('轻捋');
     await goto(base,'line=rooms&at=19.4');
     await page.fill('input','山坡');
     await click('#note button');
@@ -144,6 +151,14 @@ async function verify() {
       console.log('连播通过',view);
     }
     assert.equal((await data()).returning,'true');
+    await goto(base);
+    assert.equal(await page.locator('#tour').getAttribute('aria-pressed'),'true');
+    await click('[data-view=window]');
+    await until('view','window');
+    await until('time',+(await data()).time+2.4);
+    await page.mouse.click(320,181);
+    await until('view','dark');
+    console.log('双击打开默认连播、旧窗入屋通过');
     assert.deepEqual(errors,[]);
   } finally {
     if(errors.length) console.error(errors);

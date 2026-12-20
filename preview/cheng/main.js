@@ -10,7 +10,8 @@ import { flower } from './flower.js';
 
 const query = new URLSearchParams(location.search);
 let death=query.get('line')==='death',inside=query.get('line')==='rooms';
-let tour=query.get('line')==='tour';
+const offlineTour=!query.has('line') && !query.has('view') && !query.has('at') && document.body.hasAttribute('data-tour');
+let tour=query.get('line')==='tour'||offlineTour;
 const tourButton=document.querySelector('#tour');
 let world=['alpha','beta','sg'].includes(query.get('world')) ? query.get('world') : 'alpha';
 const at = Number(query.get('at'));
@@ -52,6 +53,7 @@ function controls(){
   canvas.setAttribute('aria-label',death ? '按住穿过长廊，松手停下。穿过门后，种子落在后山。' : inside ? '旧屋里，轻触推门、翻书、拉开抽屉或让硬币落定。' : homepageLabel);
 }
 function switchTo(next,enter=false) {
+  nextChapter='';
   if(death && !next && !enter) returning=true;
   if(enter || next) tour=false;
   death=next;
@@ -66,8 +68,8 @@ function switchTo(next,enter=false) {
   manual=held=false;
   previous=null;
   document.querySelector('#flash').style.opacity=0;
-  if(!death && !inside) {rise.reset();stroke.begin();side=0;}
-  resize();
+  if(!death && !inside) {rise.reset();stroke.begin();side=0;canvas.dataset.side='0';canvas.dataset.echo='0';}
+  resetLens();
   controls();
   resume();
 }
@@ -82,7 +84,7 @@ function forward(){
 }
 next.onclick=forward;
 message.onfocus=()=>{writing=true;};
-message.onblur=()=>{writing=false;};
+message.onblur=()=>{writing=false;resume();};
 note.onsubmit=e=>{
   e.preventDefault();
   // 此处只判断是否原样写回，不发送、不落盘，也不把文字带入地址栏。
@@ -105,14 +107,24 @@ function wake() {
   clearTimeout(idle);
   idle=setTimeout(()=>document.body.classList.add('idle'),3400);
 }
-function resize() {
+function resetLens() {
   camera.aspect=innerWidth/innerHeight;
   camera.fov=death ? 59 : Math.min(78,2*Math.atan(.344*Math.max(1,1.32/camera.aspect))*180/Math.PI);
   camera.updateProjectionMatrix();
+}
+function resize() {
+  resetLens();
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.65,1920/innerWidth));
   renderer.setSize(innerWidth,innerHeight);
 }
+let nextChapter='';
 function draw(now) {
+  // 下一帧再切换，保留过门与白光的最后一帧，避免改变画布尺寸产生黑帧。
+  if(nextChapter) {
+    const next=nextChapter;
+    nextChapter='';
+    switchTo(next==='death',next==='rooms');
+  }
   if(active && previous!=null && !document.hidden && !writing && !(manual && !held)) {
     elapsed+=Math.min(.25,(now-previous)*.001);
   }
@@ -128,12 +140,12 @@ function draw(now) {
     if(film && stamp) message.placeholder='仅此页生效';
     next.textContent=elapsed>=24 ? '进长廊' : '下一间';
     renderer.render(place,camera);
-    if(active && elapsed>=duration) switchTo(true);
+    if(active && elapsed>=duration) nextChapter='death';
   } else if(death) {
     end??=lastAct(camera,renderer,home,seed,stroke);
     const room=end(elapsed,world,side);
     renderer.render(room,camera);
-    if(elapsed>22.48 && active) switchTo(false);
+    if(elapsed>22.48 && active) nextChapter='rise';
   } else {
     rise(elapsed);
     renderer.render(scene,camera);
@@ -144,7 +156,7 @@ function draw(now) {
       flash.style.opacity=k;
     }
     if(tour && elapsed>=17.3 && elapsed<19.56 && !rise.selected()) rise.select('window');
-    if(tour && elapsed>=20.43) switchTo(false,true);
+    if(active && tour && elapsed>=20.43) nextChapter='rooms';
   }
   if(!inside) audio.step(elapsed,death,world);
   else audio.room(canvas.dataset.view,elapsed);
@@ -152,7 +164,8 @@ function draw(now) {
   canvas.dataset.stroke=stroke.count();
   canvas.dataset.returning=returning;
   canvas.dataset.held=held;
-  if(active) requestAnimationFrame(draw);
+  if(active && !document.hidden && !(manual && !held) && !writing) requestAnimationFrame(draw);
+  else active=false;
 }
 function resume() {
   if(!active) {
@@ -165,7 +178,10 @@ replay.onclick=()=>{ if(!death){returning=released=false;} switchTo(death,inside
 window.addEventListener('resize',()=>{ resize(); if(!active) draw(performance.now()); });
 window.addEventListener('pointermove',wake);
 window.addEventListener('pointerdown',wake);
-document.addEventListener('visibilitychange',()=>{ previous=null; });
+document.addEventListener('visibilitychange',()=>{
+  previous=null;
+  if(!document.hidden && !frozen) resume();
+});
 resize();
 wake();
 requestAnimationFrame(draw);
@@ -203,6 +219,7 @@ function firstAct() {
     zoom=1; splash=false; glance=-100;
     pointer=last=null;
     water.clear();
+    seed.wind();
   }
   function select(next,immediate=false) {
     document.querySelector('#flash').style.opacity=0;
@@ -229,7 +246,7 @@ function firstAct() {
       drawn+=Math.min(.7,last.distanceTo(p));
       if(drawn>2.5 && !advance) advance=elapsed;
     }
-    if(!view && elapsed>5.14 && progress<1.9) stroke.record(e.clientX/innerWidth,e.clientY/innerHeight,p);
+    if(!view && pointer?.drawing) stroke.record(e.clientX/innerWidth,e.clientY/innerHeight,p);
     last=p;
     water.ripple(p,elapsed);
     audio.drop();
@@ -252,15 +269,26 @@ function firstAct() {
       if(elapsed<8.18) {manual=held=true;controls();resume();}
       return;
     }
-    if(!view && elapsed>5.14 && progress<1.9) stroke.begin();
-    pointer={x:e.clientX,y:e.clientY,angle,elevation};
+    const drawing=!view && elapsed>5.14 && progress<1.9;
+    if(drawing) stroke.begin();
+    pointer={x:e.clientX,y:e.clientY,angle,elevation,drawing};
     last=null;
-    if(!view && elapsed<2.2) {elapsed=2.2;released=true;}
+    if(!view && elapsed<2.2) {
+      elapsed=2.2;
+      released=true;
+      pointer.flower=true;
+      seed.wind(.33);
+    }
     else mark(e);
     resume();
   };
   canvas.onpointermove=e=>{
     if(death || inside || !pointer) return;
+    if(pointer.flower) {
+      const dx=e.clientX-pointer.x;
+      seed.wind(.33+Math.abs(dx)/innerWidth*2.7,dx < -7 ? -1 : 1);
+      return;
+    }
     if(view==='home' || (!view && progress>=5.8)) {
       if(tour){tour=false;controls();}
       angle=T.MathUtils.clamp(pointer.angle+(pointer.x-e.clientX)*2.3/innerWidth,-.87,.87);
@@ -287,7 +315,7 @@ function firstAct() {
     else if(near(V(.94,1.36,1.4))) select('arch');
     else if(hit(e)) glance=elapsed;
   };
-  canvas.onpointercancel=()=>{ pointer=null; held=false; controls(); };
+  canvas.onpointercancel=()=>{ pointer=null; held=false; controls(); resume(); };
   window.addEventListener('keydown',e=>{
     if(e.key==='Escape') {
       if(document.activeElement===message){message.blur();return;}
