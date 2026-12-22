@@ -3,6 +3,8 @@ import { V, random, Batch, haloTexture } from './geometry.js';
 import { depths } from './depths.js';
 import { reeds } from './reeds.js';
 
+import { basin, cells } from './waves.js';
+
 const noise = `
 float hash(vec2 p) {
   vec3 u=fract(p.xyx*vec3(.1031,.103,.0973));
@@ -127,12 +129,49 @@ function wilderness(scene,lite) {
   bank.mesh(scene,mist,false);
 }
 
+// 小波来自同一张高度场。浪峰过阈值后，短暂放大成能包住整座家的水体。
+// 顶部先破，水脚向外奔，几何深度自然露出原地的屋脊、窗和门。
+const displacement=noise+`
+uniform sampler2D field;
+uniform float emergence,time,bias;
+varying vec3 world;
+void main(){
+  vec4 pos=modelMatrix*vec4(position,1.);
+  vec2 p=pos.xz;
+  float t=emergence;
+  vec2 coord=(p-vec2(0.,4.))*3./97.+.5;
+  float ripple=texture2D(field,coord).r-128./255.;
+  float rise=smoothstep(.0,2.23,t), fall=smoothstep(2.59,4.47,t);
+  float surge=rise*(1.-fall*fall);
+  vec2 q=p-vec2(bias*(1.-.87*rise)-.4,-1.1);
+  float eddy=fbm(q*.35-time*vec2(.42,.18))-.48;
+  float radius=length(q/vec2(1.,.82));
+  float edge=radius+1.93*eddy+.42*sin(q.x*1.7+t*2.)+.26*cos(q.y*3.+q.x);
+  float crown=1.-smoothstep(3.8*rise,6.5+rise*8.2+3.*fall,edge);
+  float skirt=exp(-abs(edge-(4.+rise*7.+fall*5.5))*.64);
+  float wall=crown*surge*(16.4+3.*eddy+1.4*sin(q.x*.55+t*1.6)+.4*cos(q.y*1.61));
+  float wake=radius-8.-max(0.,t-3.3)*5.;
+  float ring=smoothstep(3.3,4.4,t)*(1.-smoothstep(4.5,6.5,t));
+  pos.y+=wall+skirt*surge*1.87+ripple*.37+ring*sin(wake*2.)*exp(-abs(wake)*.31)*.74;
+  world=pos.xyz;
+  gl_Position=projectionMatrix*viewMatrix*pos;
+}`;
+
+function lakeGrid(lite){
+  const steps=lite ? 144 : 224;
+  const mesh=new T.PlaneGeometry(2,2,steps,steps);
+  const a=mesh.attributes.position;
+  const span=x=>x*23+Math.sign(x)*207*Math.pow(Math.abs(x),22);
+  for(let i=0;i<a.count;i++) a.setXY(i,span(a.getX(i)),span(a.getY(i)));
+  return mesh;
+}
+
 const water = noise + `
 varying vec3 world;
-uniform sampler2D reflection, abyss;
+uniform sampler2D reflection, abyss, through, field;
 uniform vec2 resolution;
 uniform float time, glimpse, emergence;
-uniform vec3 rings[12];
+
 void main(){
   vec2 uv=gl_FragCoord.xy/resolution;
   vec2 p=world.xz;
@@ -144,20 +183,11 @@ void main(){
   float c = n(w*6.3+vec2(.1,time*.71)+a*3.)-.5;
   float swipe=n(vec2(w.x*.31+time*.37,w.y*1.7)+a*2.)-.5;
   vec2 offset=vec2(b*.004+swipe*.013,a*.018+swipe*.016+b*.008+c*.002);
-  float shine=0.;
-  for(int i=0;i<12;i++) {
-    float age=time-rings[i].z;
-    if(age>=0. && age<3.4){
-      vec2 dir=p-rings[i].xy;
-      float r=length(dir);
-      float wave=r-age*2.62;
-      float amp=exp(-abs(wave)*3.)*(1.-smoothstep(.2,3.4,age));
-      offset+=dir/(.1+r)*amp*cos(wave*19.)*.046;
-      shine+=amp*pow(.5+.5*cos(19.*wave),4.);
-    }
-  }
-  float wave=length((p-vec2(0,1))*vec2(.59,1.))-emergence*1.39;
-  float impact=exp(-abs(wave)*.72)*smoothstep(0.,.7,emergence)*(1.-smoothstep(5.,8.,emergence));
+  vec3 h=texture2D(field,(p-vec2(0.,4.))*3./97.+.5).rgb-128./255.;
+  offset+=h.yz*vec2(.129,.19);
+  float shine=smoothstep(.05,.35,length(h.yz))*(.55+.8*a);
+  float wave=length((p-vec2(-.4,-1.1))*vec2(1.,1.22))-8.-max(0.,emergence-3.3)*5.;
+  float impact=exp(-abs(wave)*.45)*smoothstep(3.3,4.4,emergence)*(1.-smoothstep(4.5,6.5,emergence));
   offset.y+=impact*.038*sin(wave*9.+a);
   vec2 suv = clamp(vec2(uv.x,1.-uv.y)+offset*(.48+.87*stretch),.001,.999);
   vec2 width=vec2(.0035+.014*abs(swipe),.0);
@@ -176,11 +206,29 @@ void main(){
     below*=vec3(.67,.59,.88)*(.84+.62*shaft-.71*gloom);
     below+=vec3(.045,.161,.31)*(pow(light,3.)*uv.y+pow(shaft,4.)*uv.y*1.69);
     below+=vec3(.011,.047,.072)*pow(uv.y,4.);
-    vec2 q=(uv-.5)*vec2(1.,1.07);
-    float hole=1.-smoothstep(-.28,.05,length(q)+.38*(fbm(3.*p*.14)-.5)-glimpse*.93);
+    vec2 q=(uv-vec2(.48+.17*sin(time*1.7),.53))*vec2(1.05,1.42);
+    float hole=1.-smoothstep(-.16,.09,length(q)+.61*(fbm(p*.31+time*.32)-.5)-.28*length(h.yz)-glimpse*.59);
     col=mix(col,below,glimpse*hole*.995*(1.-smoothstep(31.,62.,length(cameraPosition-world))));
   }
-  col+=vec3(.96,.75,.38)*(shine*.78+impact*.41*max(0.,a+b*1.4));
+  // 透过弯曲水帘看见的仍是这台相机下的房子。流纹向下，反光沿水脊移动。
+  if(world.y>.03 && emergence>.001 && emergence<4.7){
+    float y=world.y;
+    vec3 norm=normalize(cross(dFdx(world),dFdy(world)));
+    float rim=pow(1.-abs(dot(norm,view)),2.);
+    vec2 track=vec2(p.x+.29*p.y,y+time*5.);
+    float run=fbm(track*vec2(2.95,.25)+a*.78);
+    float foam=smoothstep(.58,.82,run+.25*rim);
+    float stripe=pow(max(.0,1.-abs(run-.54)*9.),3.);
+    vec2 lens=vec2(norm.x*.056+(run-.5)*.095,norm.y*.035)+offset;
+    vec3 room=texture2D(through,clamp(uv+lens*(1.-.82*smoothstep(2.,3.83,emergence)),.001,.999)).rgb;
+    float visible=smoothstep(1.18,2.46,emergence);
+    vec3 veil=mix(vec3(.018,.105,.145),vec3(.064,.32,.37),run);
+    veil+=ref*.26+vec3(.23,.42,.45)*(.74*rim+.66*foam+.23*stripe);
+    veil+=vec3(1.,.71,.39)*(.52*foam+.22*stripe)*smoothstep(1.,14.,y);
+    veil=mix(veil,room*vec3(.83,1.06,1.21),visible*(.74-.23*rim-.42*foam));
+    col=mix(col,veil,smoothstep(.03,.62,y));
+  }
+  col+=vec3(.26,.5,.54)*shine+vec3(.96,.75,.38)*impact*.38*max(0.,a+b*1.4);
   gl_FragColor=vec4(col,1.);
   #include <colorspace_fragment>
 }`;
@@ -190,8 +238,8 @@ function droplets(scene,emergence) {
   const rng=random(612);
   const spray=new T.BufferGeometry();
   const p=[],timing=[];
-  for(const [x,z,r,at,span] of [[-2.9,3.7,2.29,.23,1.09],[.75,.6,7.5,1.69,1.94],
-    [-4,.21,2.59,2.7,1.18],[6,-.14,2.1,2.92,1.33],[.21,-1.84,6.67,3.26,1.31]]){
+  for(const [x,z,r,at,span] of [[-2.9,3.7,2.29,3.91,1.09],[.75,.6,11.5,3.24,1.22],
+    [-4,.21,2.59,3.93,1.18],[6,-.14,2.1,3.92,1.33],[.21,-1.84,8.67,3.26,1.31]]){
     for(let j=0;j<640;j++) {
       const a=rng()*Math.PI*2;
       p.push(x+Math.cos(a)*r,.025,z+Math.sin(a)*(r*.42+1.23));
@@ -235,14 +283,16 @@ export function lake(scene, renderer, camera, house, model,lite) {
   const abyss = new T.WebGLRenderTarget(1,1);
   const below=depths(model,lite);
   const twin=camera.clone(), size=new T.Vector2();
-  const rings = Array.from({length:12},()=>V(0,0,-99));
-  let index=0;
+  const through=new T.WebGLRenderTarget(1,1);
+  const waves=basin();
+  const field=new T.DataTexture(waves.image,cells,cells);
+  field.minFilter=field.magFilter=T.LinearFilter;
   const uniforms={
     time:{value:0},reflection:{value:mirror.texture},abyss:{value:abyss.texture},
-    rings:{value:rings}, resolution:{value:size}, glimpse:{value:0},emergence:{value:0}
+    field:{value:field},through:{value:through.texture},bias:{value:0}, resolution:{value:size}, glimpse:{value:0},emergence:{value:0}
   };
-  const surface=new T.Mesh(new T.PlaneGeometry(460,460),new T.ShaderMaterial({
-    uniforms,vertexShader:vertex,fragmentShader:water
+  const surface=new T.Mesh(lakeGrid(lite),new T.ShaderMaterial({
+    uniforms,vertexShader:displacement,fragmentShader:water
   }));
   surface.rotation.x=-Math.PI/2;
   const air = new T.Mesh(new T.SphereGeometry(215,48,32),new T.ShaderMaterial({
@@ -254,8 +304,8 @@ export function lake(scene, renderer, camera, house, model,lite) {
   const wind=reeds(scene);
   const spray=droplets(scene,uniforms.emergence);
 
-  let shadowReady=false, lastProgress=0;
-  function render(time,progress,glimpse) {
+  let shadowReady=false;
+  function render(time,progress,glimpse,push) {
     wind(time);
     uniforms.time.value=time;
     uniforms.emergence.value=progress;
@@ -270,12 +320,12 @@ export function lake(scene, renderer, camera, house, model,lite) {
     const forward=camera.getWorldDirection(V());
     forward.y*=-1;
     twin.lookAt(forward.add(twin.position));
-    // 水里早就有了完整的家，真正浮上来时两者重合。
-    house(9);
-    // 倒影和最终全景的投影一致。只在几何上升的几秒里重算第二次阴影。
+    // 影子和倒影一直来自原地的建筑。只在推门时更新阴影。
+    model.visible=true;
+    house(progress,push);
     renderer.shadowMap.autoUpdate=false;
-    if (!shadowReady || (lastProgress>0 && lastProgress<5.8)) renderer.shadowMap.needsUpdate=true;
-    shadowReady=true;
+    if(!shadowReady || push!==shadowReady.push) renderer.shadowMap.needsUpdate=true;
+    shadowReady={push};
     renderer.setRenderTarget(mirror);
     renderer.render(scene,twin);
     if(glimpse>.001) {
@@ -284,18 +334,22 @@ export function lake(scene, renderer, camera, house, model,lite) {
       renderer.setRenderTarget(abyss);
       renderer.render(below,camera);
     }
-    house(progress);
-    if(progress>0 && progress<5.8) renderer.shadowMap.needsUpdate=true;
-    lastProgress=progress;
+    if(progress>.001 && progress<4.7){
+      through.setSize(mirror.width,mirror.height);
+      renderer.setRenderTarget(through);
+      renderer.render(scene,camera);
+    }
+    model.visible=progress>=2.46;
     renderer.setRenderTarget(null);
     surface.visible=true;
     spray.visible=progress>0 && progress<5.8;
   }
-  function ripple(p,time) {
-    rings[index++%rings.length].set(p.x,p.z,time);
+  function advance(t){
+    const state=waves.advance(t);
+    uniforms.bias.value=state.bias;
+    field.needsUpdate=true;
+    return state.crest;
   }
-  function clear() {
-    for(const r of rings) r.z=-99;
-  }
-  return {render,ripple,clear};
+  const ripple=p=>waves.impulse(p.x,p.z,.82,2.4);
+  return {render,ripple,advance,clear:waves.clear};
 }

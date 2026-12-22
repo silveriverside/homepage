@@ -78,10 +78,13 @@ export function flower(scene,map) {
     part.frustumCulled=false;
     part.material.onBeforeCompile=shader=>{
       shader.uniforms.scatter=scatter;
-      shader.vertexShader='attribute vec3 axis; uniform vec3 scatter;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      shader.fragmentShader='varying float away;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',
+        'diffuseColor.a*=away;\n#include <opaque_fragment>');
+      shader.vertexShader='varying float away; attribute vec3 axis; uniform vec3 scatter;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         float delay=.42*(1.-axis.y)+.28*abs(axis.z);
         float age=max(0.,scatter.x-delay*(1.-scatter.y*.71));
+        away=(1.-smoothstep(.68,1.56,age))*(1.-smoothstep(1.47,2.16,scatter.x));
         float d=age*age*(.72+.69*scatter.y);
         vec3 motion=vec3(scatter.z*(.93+.54*axis.z)+axis.x*.57,
                          .93+.56*axis.y+.14*axis.x,-.58+.43*axis.z);
@@ -206,7 +209,7 @@ export function flower(scene,map) {
     backdrop.material.uniforms.time.value=t;
     backdrop.material.uniforms.again.value=returning ? 1 : 0;
     lower.material.opacity=backdrop.material.uniforms.amount.value;
-    stem.material.opacity=lower.material.opacity;
+    stem.material.opacity=core.material.opacity=lower.material.opacity;
     scatter.value.set(t-2.21,gesture,heading);
     seed.visible=t<6.96;
     const k=smooth(2.18,6.88,t);
@@ -230,7 +233,7 @@ export function flower(scene,map) {
         tuft.quaternion.slerp(new T.Quaternion(),smooth(0,1.1,age)*.87);
         tuft.rotateZ(.37*Math.sin(t*4+i)*smooth(0,.73,age));
       }
-      tuft.scale.setScalar(left ? 1 : (1-.5*smooth(0,2,age))*(1-smooth(4.08,4.43,t)));
+      tuft.scale.setScalar((left ? 1 : 1-.59*smooth(0,2,age))*(1-smooth(3.82+delay*.37,4.43,t)));
     }
     return !release && free[0].tuft.visible;
   }

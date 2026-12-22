@@ -4,15 +4,17 @@ import { Batch, V, random, lamp, smooth } from './geometry.js';
 // 用世界坐标把同一堵墙的石灰斑驳接起来。瓦面色彩只随视角和法向改变。
 // 参考 assets/01-scales/NOTES.md 的粉质、错半格、尺寸 ±4% 和统一材料。
 // 远景用角度配色近似，保留每片瓦的弯曲与搭接。
-function surface(roof = false) {
+function surface(drain,roof = false) {
   const m = new T.MeshStandardMaterial({
     vertexColors:true, side:T.DoubleSide, roughness:roof ? .48 : .87, metalness:roof ? .16 : 0
   });
   m.customProgramCacheKey = () => roof ? 'shell' : 'plaster';
   m.onBeforeCompile = shader => {
+    shader.uniforms.runoff=drain;
     shader.vertexShader = 'varying vec3 vStone;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\n vStone=position;');
     shader.fragmentShader = `
+      uniform float runoff;
       varying vec3 vStone;
       float hash(vec2 p) {
         vec3 h=fract(p.xyx*vec3(.1031,.1030,.0973));
@@ -41,24 +43,26 @@ function surface(roof = false) {
       float damp = 1.-smoothstep(.1,1.8,vStone.y+.28*fleck(coord*3.));
       diffuseColor.rgb *= mix(vec3(1.), vec3(.37,.59,.55), damp);
     `) + `
-      // 在浮出水面的部分保留一层渐渐退去的水光，取当前这组建筑在水线下的深度。
-      float depth=vStone.y-stoneY;
-      float sheet=stoneY+.42*fleck(coord*vec2(11.,1.1))-.16;
-      float film=smoothstep(.01,.61,depth)*(1.-smoothstep(.03,.78+min(1.6,depth*.35),sheet));
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.45,.49),film*.73);
-      totalEmissiveRadiance+=film*vec3(.12,.39,.38)*(.67+pow(.5+.5*sin(sheet*14.),4.));
-      totalEmissiveRadiance+=vec3(.92,.74,.38)*film*exp(-abs(sheet)*9.);
+      // 檐下的细流在凹槽内分叉、聚滴，逐渐收窄。近景仍能看到门板的水痕。
+      float x=vStone.x+vStone.z*.37;
+      float y=vStone.y;
+      float trail=fleck(vec2(x*33.+.8*fleck(vec2(x*7.,y*2.)),y*.86));
+      float rush=y+runoff*(1.55+fleck(vec2(floor(17.*x),.1))*.87);
+      float line=fleck(vec2(x*48.,rush*3.4));
+      float wet=1.-smoothstep(4.,9.+trail*7.,runoff);
+      float film=wet*smoothstep(.73,1.08,trail+.22*line);
+      float glint=film*pow(line,9.)*(1.-smoothstep(.008,.056,fwidth(x)));
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.39,.62,.74),film);
+      totalEmissiveRadiance+=vec3(.18,.44,.57)*film*(.022+.075*line)+vec3(.95,.94,.86)*glint*1.35;
     `);
-    shader.vertexShader='varying float stoneY;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\n stoneY=position.y+(modelMatrix[1].y>.99 ? modelMatrix[3].y : 0.);');
-    shader.fragmentShader='varying float stoneY;\n'+shader.fragmentShader;
   };
   return m;
 }
 
 export function buildHouse(scene, halo,lite) {
   const rng = random(402);
-  const stone = surface(), tile = surface(true);
+  const drain={value:0};
+  const stone=surface(drain),tile=surface(drain,true);
   const glass = new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
   glass.onBeforeCompile=shader=>{
     shader.vertexShader='varying vec3 pane;\n'+shader.vertexShader.replace('#include <begin_vertex>',
@@ -73,9 +77,8 @@ export function buildHouse(scene, halo,lite) {
   const chalk = 0xc1bdb6, sand = 0xaaa4a3, old = 0x766b69, mortar = 0x494556;
   const green = 0x225057, gold = 0xc58a48, wood = 0x623737, dark = 0x231e2a;
   const picks = a => a[Math.floor(rng()*a.length)];
-  const stages = [];
   let wall, pane, roof, root;
-  function stage(start, duration, height, build) {
+  function part(build) {
     root = new T.Group();
     wall = new Batch(lite); pane = new Batch(); roof = new Batch();
     build();
@@ -83,7 +86,6 @@ export function buildHouse(scene, halo,lite) {
     pane.mesh(root,glass,false);
     roof.mesh(root,tile);
     scene.add(root);
-    stages.push({root,start,duration,height});
   }
   function line(a,b,c,r) { wall.beam(c,a,b,r); }
   function fence(x,y,z,w,h = .38) {
@@ -279,8 +281,8 @@ export function buildHouse(scene, halo,lite) {
     lamp(root,halo,V(x,y+.92*s,z+.1),1.42*s,.84);
   }
 
-  // 最先浮上的一小块地方。窗台高度不随后面的楼层改变。
-  stage(0,1.85,3.7,()=>{
+  // 码头、矮屋与窗从头到尾固定在原地。
+  part(()=>{
     pier(-2.94,.68,3,4.68,2.68);
     wall.box(0xe3bd92,-2.85,1.5,2.96,2.58,1.61,1.86);
     for (const s of [-1,1]) {
@@ -328,7 +330,7 @@ export function buildHouse(scene, halo,lite) {
       if(i===6) wall.box(0x355583,p.x,p.y-.081,p.z,.054,.166,.008,-.024);
     }
   });
-  stage(.88,2.74,6.1,()=>{
+  part(()=>{
     pier(-5.16,1.53,.34,5.75,3.79);
     pier(-8.15,.68,.17,2.04,2.89);
     hall(-5.83,1.58,.32,3.21,1.69,3.34,1,sand);
@@ -399,7 +401,7 @@ export function buildHouse(scene, halo,lite) {
     pier(11.38,1.48,-1.32,.91,1.43);
     post(11.39,1.53,-.99,.7);
   });
-  stage(1.45,3.09,10.6,()=>{
+  part(()=>{
     hall(-4.27,3.42,-.88,3.51,4.88,3.02,3,chalk,1.13);
     hall(-6.45,3.27,-.52,1.94,3.28,2.61,2,old,.66);
     hall(-3.23,3.6,1.01,2.95,1.72,1.75,1,sand);
@@ -446,7 +448,7 @@ export function buildHouse(scene, halo,lite) {
       lamp(root,halo,a,1.2);
     }
   });
-  stage(2.19,3.58,14,()=>{
+  part(()=>{
     // 高廊绕过一片空天。内弧、彩瓦、分段窗棂和外侧的细轨共用一条空间曲线。
     const arc=(u,r,d=0)=>{
       const a=(.977-1.018*u)*Math.PI;
@@ -497,11 +499,49 @@ export function buildHouse(scene, halo,lite) {
       wall.face(0xc73e21,pos(i/31,0),pos(i/31,1),pos((i+1)/31,1),pos((i+1)/31,0));
     }
   });
-  return progress => {
-    for(const {root,start,duration,height} of stages) {
-      const a=smooth(start,start+duration,progress);
-      root.visible=a>0;
-      root.position.y=(a-1)*height;
+  const open=gate(scene,stone);
+  return (progress,push)=>{
+    drain.value=Math.max(0,progress-2.46);
+    open(push);
+  };
+}
+
+// 两扇旧木门沿拱洞里的立轴转动。门环、铜箍和门钉与门板共用转轴。
+function gate(scene,stone){
+  const rng=random(1469),leaves=[];
+  for(const sign of [-1,1]){
+    const leaf=new T.Group(),wood=new Batch();
+    leaf.position.set(.94+sign*1.69,0,-.82);
+    const brass=new T.MeshStandardMaterial({color:0xc58241,roughness:.26,metalness:.36});
+    for(let j=0;j<14;j++){
+      const x=(j+.5)*.12,h=1.29+Math.sqrt(1.7**2-(1.69-x)**2);
+      wood.box(j%3===1 ? 0x704338 : 0x533434,x,h/2,0,.118,h,.11);
+      for(let i=0;i<13;i++){
+        const u=x+(rng()-.5)*.112,y=h*rng();
+        wood.beam(i%4 ? 0x352228 : 0x905239,V(u,y,.056),V(u+.005,Math.max(0,y-rng()*.55),.056),.003);
+      }
+    }
+    for(const x of [.06,1.62]) wood.box(0x331f26,x,x<.1 ? .83 : 1.5,.07,.11,x<.1 ? 1.66 : 2.96,.047);
+    for(const y of [.36,1.65,2.14]){
+      const x=y>2 ? .34 : .08;
+      wood.box(0x291f28,(1.64+x)*.5,y,.078,1.64-x,.086,.067);
+      wood.box(0xb46a3f,(1.64+x)*.5,y+.033,.114,1.64-x,.008,.01);
+      for(let k=x+.048;k<1.63;k+=.195) wood.rock(0xb37144,k,y,.12,.02,.022,.015);
+    }
+    wood.box(0x342433,1.43,1.19,.086,.21,.37,.03);
+    wood.rock(0xeeae62,1.43,1.24,.12,.065,.078,.068);
+    const ring=new T.Mesh(new T.TorusGeometry(.112,.017,10,40),brass);
+    ring.position.set(1.43,1.135,.175);
+    leaf.add(ring);
+    wood.mesh(leaf,stone);
+    leaf.scale.x=-sign;
+    scene.add(leaf);
+    leaves.push({leaf,sign,ring});
+  }
+  return amount=>{
+    for(const {leaf,sign,ring} of leaves){
+      leaf.rotation.y=-sign*1.43*smooth(sign<0 ? .09 : 0,sign<0 ? 1 : .89,amount);
+      ring.rotation.x=-.08-Math.sin(amount*Math.PI*3)*.34*(1-amount);
     }
   };
 }

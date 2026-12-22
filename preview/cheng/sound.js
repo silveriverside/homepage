@@ -1,10 +1,9 @@
 // 本地合成。所有发声都由点「听」或离线审片触发，不请求麦克风。
-const lakeNotes=[[2.27,329.63],[6.78,659.25],[10.58,220],[12.14,329.63],[14.65,493.88],[15.62,659.25]];
+const lakeNotes=[];
 const roomNotes=[[1.44,82.41],[4.72,110],[5.5,220],[7.37,329.63],[8.95,493.88],
   [12.15,246.94],[14.78,369.99],[17.23,329.63],[18.01,440],[19.41,659.25],
   [20.37,493.88],[21.3,440],[22.56,329.63],[24.9,879.4],[25.19,1174.66],[25.42,987.77]];
-const lastNotes=[[.75,440],[2.43,329.63],[4.1,246.94],[10.66,329.63],[12.16,493.88],
-  [15.15,659.25],[18.42,220],[19.06,329.63],[20.59,440]];
+const lastNotes=[];
 
 export function score(context) {
   const master=context.createGain(), breeze=context.createGain(), bed=context.createGain();
@@ -66,11 +65,11 @@ export function score(context) {
     grain.start(t);grain.stop(t+seconds);
   }
   let previous=-1,chapter='',volume='';
-  function update(t,place,time,world='alpha') {
+  function update(t,place,time,world='alpha',crest=Infinity,push=Infinity) {
     if(place!==chapter) {previous=-1;chapter=place;}
     const death=place==='death', inside=place==='rooms';
     const end=death && time>5.6 && time<10.27 && world!=='sg';
-    const quiet=end && time>=8.61;
+    const quiet=death && time>=8.61 && time<11.24;
     const zone=quiet ? 'quiet' : end ? 'dark' : inside ? 'rooms' : 'lake';
     const here=at=>time>=at && previous<at && time-at<.39;
     if(zone!==volume) {
@@ -91,6 +90,11 @@ export function score(context) {
       if(here(7.45)) air(t,1920,.81,.95,.193);
       if(here(12.11)) air(t,330,1.53,1.36,.47);
     } else if(death) {
+      for(const step of [.19,.83,1.48,2.14,2.8,3.51,4.22,4.97,5.76,6.53,7.36]){
+        if(!here(step)) continue;
+        air(t,179,.8,.26,.3);
+        air(t+.049,930,.57,.23,.11);
+      }
       if(here(6.69)) tone(t,109,.9,.081,.057,71);
       if(world!=='sg' && here(8.12)) {
         tone(t,136,.51,.22,.075,39);
@@ -100,8 +104,18 @@ export function score(context) {
     } else {
       if(here(2.4)) air(t,770,.5,2.5,.27);
       if(here(6.82)) tone(t,366,.24,.15,.008,922);
-      if(here(10.01)) air(t,442,1.7,2.7,.33);
-      if(here(12.16)) air(t,253,.69,3.3,.37);
+      if(here(crest)) air(t,442,1.7,2.7,.33);
+      if(here(crest+2.81)) {
+        air(t,193,.69,3.3,.63);
+        air(t+.57,1135,.71,2.1,.38);
+      }
+      for(const d of [4.72,5.12,6.1,7.85,9.57,10.22,10.94,11.14])
+        if(here(crest+d)) tone(t,423+18*d,.14,.036,.008,912);
+      if(here(push)) {
+        air(t,315,1.1,.68,.49);
+        tone(t,195,1.35,.053,.2,84);
+        tone(t+.17,865,.19,.041,.005,651);
+      }
     }
     previous=time;
   }
@@ -135,7 +149,7 @@ export function sound(button) {
     music.drop(last);
   }
   return {
-    step:(time,death,world)=>{if(on) music.update(context.currentTime,death ? 'death' : 'rise',time,world);},
+    step:(time,death,world,crest,push)=>{if(on) music.update(context.currentTime,death ? 'death' : 'rise',time,world,crest,push);},
     room:time=>{if(on) music.update(context.currentTime,'rooms',time);},
     drop
   };

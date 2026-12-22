@@ -12,7 +12,8 @@ const query = new URLSearchParams(location.search);
 const lite=query.get('quality')==='lite';
 let death=query.get('line')==='death',inside=query.get('line')==='rooms';
 const offlineTour=!query.has('line') && !query.has('view') && !query.has('at') && document.body.hasAttribute('data-tour');
-let tour=query.get('line')==='tour'||offlineTour;
+let tour=query.get('line')==='tour',core=query.get('line')==='core'||offlineTour;
+const coreButton=document.querySelector('#core');
 const tourButton=document.querySelector('#tour');
 let world=['alpha','beta','sg'].includes(query.get('world')) ? query.get('world') : 'alpha';
 const at = Number(query.get('at'));
@@ -42,7 +43,8 @@ const lantern=ui.querySelector('#lantern');
 lantern.onclick=()=>{torch=!torch;controls();resume();};
 function controls(){
   for(const b of buttons) b.hidden=death || inside;
-  tourButton.hidden=death || inside;
+  coreButton.hidden=tourButton.hidden=death || inside;
+  coreButton.setAttribute('aria-pressed',core);
   tourButton.setAttribute('aria-pressed',tour);
   insideButton.hidden=death;
   insideButton.textContent=inside ? '湖上' : '入屋';
@@ -61,7 +63,7 @@ function controls(){
 function switchTo(next,enter=false) {
   nextChapter='';
   if(death && !next && !enter) returning=true;
-  if(enter || next) tour=false;
+  if(enter || next) core=tour=false;
   death=next;
   inside=enter;
   writing=false;
@@ -80,7 +82,8 @@ function switchTo(next,enter=false) {
   controls();
   resume();
 }
-tourButton.onclick=()=>{tour=true;returning=released=false;world='alpha';switchTo(false);};
+coreButton.onclick=()=>{core=true;tour=false;returning=released=false;switchTo(false);};
+tourButton.onclick=()=>{core=false;tour=true;returning=released=false;world='alpha';switchTo(false);};
 change.onclick=()=>switchTo(!death);
 insideButton.onclick=()=>{const exit=inside;switchTo(false,!inside);if(exit) rise.select('home',true);};
 function forward(){
@@ -158,16 +161,11 @@ function draw(now) {
   } else {
     rise(elapsed);
     renderer.render(scene,camera);
-    if(tour && elapsed>19.61) {
-      const k=smooth(19.61,20.43,elapsed);
-      const flash=document.querySelector('#flash');
-      flash.style.background='#120e1d';
-      flash.style.opacity=k;
-    }
-    if(active && tour && elapsed>=17.3 && elapsed<19.56 && !rise.selected()) rise.select('window');
-    if(active && tour && elapsed>=20.43) nextChapter='rooms';
+    if(active && tour && elapsed>=17.3 && !rise.selected()) rise.select('window');
+    if(active && core && elapsed>=17.48 && !rise.selected()) rise.select('arch');
+    if(active && ((tour && elapsed>=20.43) || rise.entered())) nextChapter=tour ? 'rooms' : 'death';
   }
-  if(!inside) audio.step(elapsed,death,world);
+  if(!inside) audio.step(elapsed,death,world,rise.crest,rise.push);
   else audio.room(elapsed);
   canvas.dataset.time=elapsed.toFixed(3);
   canvas.dataset.stroke=stroke.count();
@@ -211,8 +209,8 @@ function firstAct() {
   scene.add(sun,new T.HemisphereLight(0x9cbff5,0x3e679b,1.02));
   const windowLight=new T.PointLight(0xffad54,5.1,4.6);
   windowLight.position.set(-2.58,1.58,4.93);
-  const eavesLight=new T.PointLight(0xff9357,8.3,6.1);
-  eavesLight.position.set(.94,1.61,-2.24);
+  const eavesLight=new T.PointLight(0xffa059,8.3,6.1);
+  eavesLight.position.set(1.96,2.34,.78);
   scene.add(windowLight,eavesLight);
   home=new T.Group();
   scene.add(home);
@@ -226,17 +224,17 @@ function firstAct() {
     quay:[V(-6.14,.53,12.67),V(-1.77,3.49,1.03)],
     far:[V(12.71,5.61,58.2),V(-7.2,6.85,0)],
     window:[V(-1.62,1.55,8.16),V(-2.91,1.56,3.81)],
-    arch:[V(.94,1.02,2.55),V(.94,1.36,-6)],
+    arch:[V(.69,1.27,2.12),V(.98,1.27,-.74)],
     below:[V(.18,9,22),V(0,-1,9)]
   };
   const startView=Object.hasOwn(views,query.get('view')) ? query.get('view') : '';
   const focus=V(), ray=new T.Raycaster(), plane=new T.Plane(V(0,1,0),0);
   let view=startView, move, angle=0,zoom=1, elevation=0, pointer, last, glimpse=0;
-  let progress=0,drawn=0,advance=0,splash=false,glance=-100;
+  let progress=0,glance=-100,openAt=Infinity,push=0;
   let pressY=0;
   function reset(){
-    view=''; move=null; angle=elevation=glimpse=drawn=advance=0;
-    zoom=1; splash=false; glance=-100;
+    view=''; move=null; angle=elevation=glimpse=push=0;openAt=Infinity;
+    zoom=1; glance=-100;
     pointer=last=null;
     water.clear();
     seed.wind();
@@ -244,6 +242,7 @@ function firstAct() {
   function select(next,immediate=false) {
     nextChapter='';
     document.querySelector('#flash').style.opacity=0;
+    openAt=Infinity;push=0;
     if(next===view && next!=='home') next='home';
     move=immediate ? null : {eye:camera.position.clone(),focus:focus.clone(),time:elapsed,glimpse,progress};
     view=next;
@@ -252,7 +251,7 @@ function firstAct() {
     resume();
   }
   for(const b of buttons) b.onclick=()=>{
-    tour=false;
+    core=tour=false;
     controls();
     select(b.dataset.view);
   };
@@ -263,13 +262,9 @@ function firstAct() {
   function mark(e){
     const p=hit(e);
     if(!p || p.length()>50 || (last && p.distanceTo(last)<.23)) return;
-    if(last && elapsed>7.85 && elapsed<9.6 && !view) {
-      drawn+=Math.min(.7,last.distanceTo(p));
-      if(drawn>2.5 && !advance) advance=elapsed;
-    }
     if(!view && pointer?.drawing) stroke.record(e.clientX/innerWidth,e.clientY/innerHeight,p);
     last=p;
-    water.ripple(p,elapsed);
+    if(elapsed>=5.14 || view) water.ripple(p);
     audio.drop();
   }
   canvas.onpointerdown=e=>{
@@ -300,6 +295,11 @@ function firstAct() {
       }
       return;
     }
+    if(view==='arch' && !move && Math.abs(e.clientX/innerWidth-.5)<.39){
+      openAt=Math.min(openAt,elapsed);
+      resume();
+      return;
+    }
     const drawing=!view && elapsed>5.14 && progress<1.9;
     if(drawing) stroke.begin();
     pointer={x:e.clientX,y:e.clientY,angle,elevation,drawing};
@@ -321,8 +321,8 @@ function firstAct() {
       seed.wind(.33+Math.abs(dx)/innerWidth*2.7,dx < -7 ? -1 : 1);
       return;
     }
-    if(view==='home' || (!view && progress>=5.8)) {
-      if(tour){tour=false;controls();}
+    if(view==='home' || (!view && progress>=5.54)) {
+      if(tour||core){core=tour=false;controls();}
       angle=T.MathUtils.clamp(pointer.angle+(pointer.x-e.clientX)*2.3/innerWidth,-.87,.87);
       elevation=T.MathUtils.clamp(pointer.elevation+(e.clientY-pointer.y)*16/innerHeight,-3,9);
     } else mark(e);
@@ -334,11 +334,10 @@ function firstAct() {
     const click=Math.hypot(pointer.x-e.clientX,pointer.y-e.clientY)<7;
     pointer=null;
     if(!click) return;
-    if(progress>=5.8) { tour=false; controls(); }
+    if(progress>=5.54) { core=tour=false; controls(); }
     if(view==='window' && Math.abs(e.clientX/innerWidth-.5)<.21) return switchTo(false,true);
-    if(view==='arch' && Math.abs(e.clientX/innerWidth-.5)<.16) return switchTo(true);
     if(view && view!=='home') return select('home');
-    if(progress<5.8) return;
+    if(progress<5.54) return;
     const near=v=>{
       v.project(camera);
       return Math.hypot((v.x+1)*innerWidth/2-e.clientX,(1-v.y)*innerHeight/2-e.clientY)<Math.max(30,innerHeight*.077);
@@ -353,25 +352,32 @@ function firstAct() {
       if(document.activeElement===message){message.blur();return;}
       const exit=inside || death;
       if(exit) switchTo(false);
-      tour=false;
+      core=tour=false;
       controls();
       select('home',exit);
     }
   });
   canvas.onwheel=e=>{
     if(death || inside) return;
-    if(view==='home' || (!view && progress>=5.8)) {
+    if(view==='home' || (!view && progress>=5.54)) {
       e.preventDefault();
       zoom=T.MathUtils.clamp(zoom*Math.exp(e.deltaY*.001),.5,1.46);
       resume();
     }
   };
   function update(t) {
-    const s=t+(advance ? (9.72-advance)*smooth(advance,advance+.91,t) : 0);
+    const crest=water.advance(t);
+    canvas.dataset.crest=Number.isFinite(crest) ? crest.toFixed(3) : '';
     const eye=camera.position;
-    const lift=smooth(8.8,15.6,s);
+    const phase=Math.max(0,t-crest);
+    if(frozen && !started && core && t>=17.48) {
+      view='arch';
+      move={eye:views.home[0],focus:views.home[1],time:17.48,progress:7,glimpse:0};
+    }
+    const lift=smooth(1.65,6.15,phase);
+    const plunge=smooth(.0,1.97,phase);
     const flight=smooth(1.93,6.35,t);
-    const settle=smooth(6.82,9.2,s);
+    const settle=smooth(6.82,9.2,t);
     const home=views.home[0].clone().multiplyScalar(zoom);
     const wide=smooth(.73,1.52,camera.aspect);
     const subject=views.home[1].clone();
@@ -382,24 +388,35 @@ function firstAct() {
     const moment=t-glance;
     const brief=smooth(0,1.37,moment)*(1-smooth(1.5,3.92,moment));
     if(!view) {
-      eye.set(.1,1.69,28.1).lerp(views.below[0],flight).lerp(V(-2,6.54,24),settle).lerp(home,lift);
-      focus.set(-.7,1.64,24).lerp(views.below[1],flight).lerp(V(0,-4.54,0),settle).lerp(subject,lift);
-      progress=Math.max(0,s-9.6);
-      glimpse=smooth(5.06,6.38,t)*(1-smooth(6.98,8.47,s));
-      if(t>=6.82 && !splash) { water.ripple(V(0,0,10.3),6.82); splash=true; }
+      eye.set(.1,1.69,28.1).lerp(views.below[0],flight).lerp(V(-2,6.54,24),settle)
+        .lerp(V(-7.25,1.34,24.78),plunge).lerp(home,lift);
+      focus.set(-.7,1.64,24).lerp(views.below[1],flight).lerp(V(0,-4.54,0),settle)
+        .lerp(V(-.2,6.82,-.4),plunge).lerp(subject,lift);
+      progress=phase;
+      glimpse=Math.max(smooth(5.06,6.31,t)*(1-smooth(6.58,7.7,t)),
+        .87*smooth(7.53,8.43,t)*(1-smooth(8.55,9.83,t)))*(1-plunge);
     } else {
-      const k=move ? smooth(0,2.3,t-move.time) : 1;
+      const k=move ? smooth(0,core ? 3.72 : 2.3,t-move.time) : 1;
       const target=view==='home' ? home : views[view][0];
       eye.copy(target);
       focus.copy(view==='home' ? subject : views[view][1]);
-      progress=9;
+      progress=phase>5.8 ? phase : 9;
       glimpse=view==='below' ? 1 : 0;
       if(move) {
         eye.lerp(move.eye,1-k);
         focus.lerp(move.focus,1-k);
         glimpse=T.MathUtils.lerp(move.glimpse,glimpse,k);
-        progress=T.MathUtils.lerp(move.progress,9,k);
+        progress=T.MathUtils.lerp(move.progress,progress,k);
         if(k===1) move=null;
+      }
+      if(view==='arch'){
+        eye.x-=Math.sin(k*Math.PI)*2.71;
+        eye.y-=Math.sin(k*Math.PI)*.73;
+        if(core) openAt=Math.min(openAt,21.77);
+        push=smooth(0,1.72,t-openAt);
+        const walk=smooth(.57,2.6,t-openAt);
+        eye.lerp(V(.97,1.37,-2.1),walk);
+        focus.lerp(V(.94,1.29,-9),walk);
       }
       if(view==='below') eye.x+=.68*Math.sin(t*.3)*k;
       if(view==='window' && tour) {
@@ -408,16 +425,27 @@ function firstAct() {
         focus.lerp(V(-2.96,1.52,3.94),enter);
       }
     }
+    const dark=Math.max(tour ? smooth(19.61,20.43,t) : 0,smooth(1.85,2.59,t-openAt));
+    const flash=document.querySelector('#flash');
+    flash.style.background='#100d19';
+    flash.style.opacity=dark;
+    update.crest=crest;
+    update.push=openAt;
+    canvas.dataset.push=push.toFixed(3);
+    resetLens();
+    camera.fov+=view ? 0 : plunge*(1-lift)*13.;
+    camera.updateProjectionMatrix();
     camera.lookAt(focus);
     windowLight.intensity=5.1*smooth(.8,1.91,progress);
     eavesLight.intensity=8.3*smooth(2.34,3.5,progress);
     canvas.dataset.kept=seed(view ? 20 : t,returning,released);
     trace(view ? 9 : progress);
-    water.render(t,progress,Math.max(glimpse,brief));
-    for(const b of buttons) b.setAttribute('aria-pressed', b.dataset.view===(view || (progress>=5.8 ? 'home' : '')));
-    canvas.dataset.view=view || (progress>=5.8 ? 'home' : 'rise');
+    water.render(t,progress,Math.max(glimpse,brief),push);
+    for(const b of buttons) b.setAttribute('aria-pressed', b.dataset.view===(view || (progress>=5.54 ? 'home' : '')));
+    canvas.dataset.view=view || (progress>=5.54 ? 'home' : 'rise');
     canvas.dataset.glimpse=Math.max(brief,glimpse).toFixed(3);
   }
+  update.entered=()=>elapsed-openAt>=2.6;
   update.reset=reset;
   update.select=select;
   update.selected=()=>view;
