@@ -168,7 +168,7 @@ export function wolf(root,map) {
   claws.rotation.z=-.59;
   root.add(claws);
   return (t,sg)=>{
-    head.visible=!sg;
+    head.visible=!sg && t<8.6;
     head.position.z=-32.43+1.01*smooth(7.1,8.19,t);
     head.position.y=1.94+.17*Math.sin(t*2.1);
     for(const e of eyes) e.material.opacity=.4+.53*smooth(7.07,8.14,t);
@@ -327,7 +327,7 @@ export function chapel(scene,camera,renderer,echo) {
         uv.y=1.-uv.y;
         float rings=length(v.xz-cameraPosition.xz+vec2(.34,3.8));
         uv.y+=.005*sin(33.*v.z+time*2.+sin(7.*v.x))+.009*sin(18.*rings-4.*time)*exp(-.5*rings);
-        vec3 c=texture2D(mirror,uv).rgb*.62;
+        vec3 c=texture2D(mirror,uv).rgb*.33;
         c+=vec3(.02,.022,.056)*fade;
         c+=vec3(.048,.044,.025)*fade*pow(.5+.5*cos(21.*rings-time*3.),7.)*exp(-.31*rings);
         gl_FragColor=vec4(c,1.);
@@ -345,7 +345,7 @@ export function chapel(scene,camera,renderer,echo) {
     const darken=sg ? 0 : smooth(3.13,7.1,t);
     const open=smooth(6.55,7.61,t);
     const mood=1-.978*darken;
-    const z=4.21-32.56*(1-(1-Math.min(1,t/8.31))**1.26);
+    const z=4.21-32.56*(1-(1-Math.min(1,t/8.31))**1.26)-3.74*smooth(sg ? 7.43 : 8.29,9.12,t);
     camera.position.set(.31*Math.sin(t*1.49)*(1-open),1.68+.04*Math.cos(7*t),z);
     camera.lookAt((.51*Math.sin(t*1.3)+side*1.8*(1-smooth(2.4,5.5,t)))*(1-open),1.83-.67*Math.sin(t*.77)*(1-open),z-5);
     camera.fov=59-12*open;
@@ -357,7 +357,7 @@ export function chapel(scene,camera,renderer,echo) {
     ambient.intensity=1.32*mood+.13;
     key.intensity=1.94*mood+.14;
     for(const {hinge,s} of doors) hinge.rotation.y=-s*1.44*open;
-    for(const mat of panes) mat.color.setScalar(mood*.85);
+    for(const mat of panes) mat.color.setScalar(mood*.67);
     rays.opacity=.049*mood;
     curves.opacity=mood;
     dust.position.y=.15*Math.sin(.8*t);

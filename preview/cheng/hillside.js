@@ -33,8 +33,14 @@ void main(){
   vec3 flare=vec3(.93,.57,.22)*(.36*exp(-r*5.)+.44*exp(-r*16.));
   c+=flare+vec3(1.)*disc;
   c+=vec3(.13,.066,.026)*exp(-abs(r-.081)*35.);
-  c=mix(c,vec3(1.,.979,.911),light);
-  c*=.96+.073*hash(gl_FragCoord.xy);
+  // 太阳的角半径保持不变。只有光晕、视场和曝光在变，中心始终是同一个方向。
+  float corona=exp(-abs(r-.064)*165.)+.53*exp(-abs(r-.115)*238.);
+  c+=vec3(.22,.154,.071)*corona;
+  c*=.978+.043*hash(gl_FragCoord.xy);
+  c=mix(c,vec3(1.,1.,.966),light);
+  // 满屏时先从光源边缘返回两道低对比的内晕。
+  float inner=exp(-abs(r-.022)*470.)+.51*exp(-abs(r-.014)*800.);
+  c-=vec3(.004,.035,.117)*inner*light*min(1.,(1.-light)*12.);
   gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
 }`;
@@ -55,7 +61,8 @@ function meadow(scene,lite) {
     const v=surface(x,z);
     const height=.6+.39*Math.sin(x*1.32+.72*z)+.19*Math.cos(z*1.66);
     const near=1-smooth(.05,.87,Math.abs(x-.11))*smooth(-1,1.8,z);
-    const scale=(.049+rng()**2*.24)*(.68+height*.57)*(.22+.9*smooth(.3,1.38,Math.hypot(x,z)))*
+    const landing=1-.39*(1-smooth(.09,.37,Math.abs(x-.08)))*smooth(-.35,.1,z);
+    const scale=landing*(.049+rng()**2*.24)*(.68+height*.57)*(.22+.9*smooth(.3,1.38,Math.hypot(x,z)))*
       (1-.47*near*smooth(.03,2.11,z));
     const lean=scale*(-.12+.36*Math.sin(z*3+x*.6)+rng()*.61);
     const tip=v.clone().add(V(lean,scale,0));
@@ -76,6 +83,19 @@ function meadow(scene,lite) {
           tip.clone().add(V(size*Math.cos(b),size*Math.sin(b),.021)));
       }
     }
+  }
+  // 落点近处单独铺低矮、弯曲的嫩草。中央空隙只够容下一粒种子。
+  const low=random(750);
+  for(let i=0;i<3800;i++){
+    const x=(low()-.5)*2.75,z=low()*1.95-.54;
+    const height=(.023+low()**2*.11)*(.26+.74*smooth(.11,.55,Math.abs(x-.06)));
+    const root=surface(x,z),w=.002+low()*.004;
+    const tip=root.clone().add(V((low()-.25)*height,height,-.029));
+    const mid=root.clone().lerp(tip,.55).add(V(-.012,.012,0));
+    const c=new T.Color().setHSL(.19+low()*.157,.45,.118+low()*.16);
+    bank.face(c,root.clone().add(V(-w,0,0)),root.clone().add(V(w,0,0)),
+      mid.clone().add(V(w*.8,0,0)),mid.clone().add(V(-w*.8,0,0)));
+    bank.face(c.clone().multiplyScalar(1.57),mid.clone().add(V(-w*.8,0,0)),mid.clone().add(V(w*.8,0,0)),tip);
   }
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
   const clock={value:0};
@@ -146,6 +166,7 @@ export function hillside(scene,camera,house,flower,lite) {
   scene.add(hemi,key);
   // 同一座家退到山谷里，保留一扇最早的灯。
   const oldHome=house.clone();
+  oldHome.visible=true;
   oldHome.position.set(-14.4,-3.58,-34);
   oldHome.scale.setScalar(.56);
   oldHome.rotation.y=.24;
@@ -202,6 +223,12 @@ export function hillside(scene,camera,house,flower,lite) {
   });
   scene.add(new T.Mesh(new T.SphereGeometry(180,48,32),material));
   const seed=flower.seed.clone(), plant=flower.group.clone();
+  // 原来的一粒在逆光里只有果实、喙和丝。屏幕上的高光都由太阳产生。
+  seed.visible=true;
+  seed.remove(seed.children.at(-1));
+  const silk=seed.children[1];
+  silk.material=silk.material.clone();
+  seed.children[2].visible=false;
   const stem=plant.children[1];
   stem.material=stem.material.clone();
   stem.material.depthTest=true;
@@ -217,7 +244,7 @@ export function hillside(scene,camera,house,flower,lite) {
   scene.add(seed,plant);
   // 前镜头的白光就是太阳。相机从直视太阳到俯视山坡，光圈沿光轴移动。
   const flares=[];
-  for(const [r,pos,opacity,color] of [[.27,1,.4,0xffce77],[.21,-.54,.22,0x67bede],[.08,-1,.31,0xef7234],[.36,-1.83,.2,0xd896de]]) {
+  for(const [r,pos,opacity,color] of [[.27,1,.4,0xffce77],[.21,-.54,.038,0x67bede],[.08,-1,.044,0xef7234],[.36,-1.83,.025,0xd896de]]) {
     const sprite=lamp(scene,map,V(),r,opacity,color);
     flares.push({sprite,pos,opacity});
   }
@@ -235,60 +262,61 @@ export function hillside(scene,camera,house,flower,lite) {
   }
   const leaves=blade.mesh(scene,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),false);
   leaves.position.set(0,.078,0);
-  const glint=lamp(scene,map,V(0,.132,0),.76,.42,0xffe5a1);
-  const drift = new T.CatmullRomCurve3([V(-.94,4.31,3.03),V(-.32,4.21,2.05),V(.64,3.96,1.7),
-    V(1.2,3.37,.86),V(.03,2.69,.47),V(-.78,2.13,-.14),V(.16,1.57,.2),V(.5,.84,-.11),V(0,.11,0)]);
   return t=>{
     wind(t);
     lakeClock.value=t;
-    const arrival=smooth(9.79,12.75,t);
-    const reveal=smooth(10.34,15.43,t), down=smooth(14.32,18.58,t);
-    const close=smooth(18.4,21.9,t);
+    const arrival=smooth(9.89,13.35,t);
+    const reveal=smooth(11.98,16.14,t),down=smooth(15.71,19.72,t);
+    const close=smooth(19.69,22.99,t);
+    const kneel=smooth(17.82,19.93,t)*(1-smooth(20.37,22.26,t));
     material.uniforms.light.value=1-arrival;
     const portrait=1-smooth(.46,1.27,camera.aspect);
     oldHome.position.x=-14.4+portrait*3.1;
     oldHome.scale.setScalar(.421-.072*portrait);
-    camera.fov=7.6+reveal*(43.4+portrait*26)-close*(12-portrait*7);
+    camera.fov=3.3+reveal*(47.7+portrait*26)-close*(12-portrait*7);
     camera.updateProjectionMatrix();
     camera.position.set(0,2.6,7.8).lerp(V(.62,1.59,5.49),reveal).lerp(V(.31,1.22,3.67),down);
-    camera.position.lerp(V(.21,1.03,3.21),close);
+    camera.position.lerp(V(.21,1.03,3.21),close).lerp(V(.09,.46,1.32),kneel);
     // 保留最后半拍给新绒球，放大到与开篇相近的尺寸和位置。
-    const match=smooth(21.06,22.48,t)*(1-portrait);
-    camera.position.lerp(V(.24,1.03,2.19),match);
+    const match=smooth(22.4,24,t);
+    camera.position.lerp(V(.24,1.03,1.99+portrait*.34),match);
     const direction=sun.clone().lerp(V(.001,.112,-1),reveal).lerp(V(-.083,-.212,-1),down).lerp(V(-.084,-.032,-1),close);
-    direction.x-=.091*portrait*reveal;
-    direction.lerp(V(.036,-.015,-1),match);
+    direction.x-=.091*portrait*reveal*(1-.78*down);
+    direction.lerp(V(-.071,-.29,-1),kneel);
+    direction.lerp(V(.046-.031*portrait,-.015,-1),match);
     camera.lookAt(camera.position.clone().add(direction));
     camera.updateMatrixWorld();
     const projected=camera.position.clone().addScaledVector(sun,75).project(camera);
     for(const {sprite,pos,opacity} of flares){
       sprite.position.set(projected.x*pos,projected.y*pos,.931).unproject(camera);
-      sprite.material.opacity=opacity*(1-smooth(.7,1.6,projected.y));
+      sprite.material.opacity=opacity*arrival*(1-smooth(.7,1.6,projected.y));
     }
-    const flight=smooth(10.1,18.44,t);
-    seed.visible=t>=10.1 && t<18.61;
-    seed.position.copy(drift.getPoint(flight));
-    seed.position.x*=1-.51*portrait;
-    seed.rotation.set(.15*Math.cos(3.2*t),t,-.39+.58*Math.sin(2*t));
-    seed.scale.setScalar((.39+.44*reveal)*(1-smooth(17.42,18.61,t)));
-    // 种子先从光晕边缘飘过，视角拉远后再切到同一粒的山坡轨迹。
-    if(t<14.5) {
-      const u=smooth(10.3,14.41,t);
-      const px=-1.26+Math.sqrt(u)*1.19+.068*Math.sin(3.3*t);
-      const py=.18*Math.sin(2.93*t)+.05;
-      const v=V(px,py,.985).unproject(camera).sub(camera.position).normalize()
-        .multiplyScalar(3.5).add(camera.position);
-      const w=smooth(13.12,14.5,t);
-      seed.position.lerp(v,1-w);
-      seed.scale.setScalar(T.MathUtils.lerp(.19+.41*u,seed.scale.x,w));
-    }
-    glint.material.opacity=.97*smooth(17.99,18.59,t)*(1-smooth(18.7,19.8,t));
-    const growth=smooth(18.54,21.24,t);
-    leaves.scale.setScalar(smooth(18.07,19.72,t));
+    // 种子穿过还看不出边缘的白场。后半段落在草间，果实接地后再停一拍。
+    const flight=smooth(10.29,19.74,t);
+    const u=Math.min(1,Math.max(0,(t-10.22)/9.55));
+    seed.visible=u>0 && t<20.97;
+    const px=-1.35+1.62*smooth(0,.51,u)+.19*Math.sin(14*u+.34);
+    const py=-.21+.17*Math.sin(11*u+.54)-.11*Math.cos(24*u);
+    const air=V(px,py,.98).unproject(camera).sub(camera.position).normalize()
+      .multiplyScalar(3.9).add(camera.position);
+    const land=smooth(18.15,19.82,t);
+    const angle=-.39+.58*Math.sin(2*t)*(1-land);
+    seed.rotation.set((1-land)*.15*Math.cos(3.2*t),Math.min(19.82,t),angle-.96*land);
+    // 下降时跟住整粒，沿视线收近距离，避开斜坡在前景的遮挡。
+    const ground=V(-.07,.064,0);
+    const distance=ground.distanceTo(camera.position);
+    air.sub(camera.position).setLength(T.MathUtils.lerp(3.9,distance,smooth(17.3,18.89,t))).add(camera.position);
+    seed.position.copy(air).lerp(ground,land);
+    seed.position.y+=.12*Math.sin(Math.PI*land);
+    const size=air.distanceTo(camera.position)*Math.tan(T.MathUtils.degToRad(camera.fov*.5));
+    seed.scale.setScalar(T.MathUtils.lerp(size*(.68-.26*flight),.46,land)*(1-smooth(20.02,20.97,t)));
+    silk.material.color.setRGB(.26,.18,.12).lerp(new T.Color(1,.97,.79),smooth(15.85,17.62,t));
+    const growth=smooth(20.15,22.87,t);
+    leaves.scale.setScalar(smooth(19.94,21.39,t));
     plant.visible=growth>.002;
     plant.position.set(.16*growth,.088+.94*growth,0);
     plant.scale.set(.538*Math.pow(growth,1.7),.538*growth,.538*Math.pow(growth,1.7));
-    plant.children[0].scale.setScalar(smooth(19.95,21.59,t));
+    plant.children[0].scale.setScalar(smooth(21.55,23.05,t));
     plant.rotation.z=.029*Math.sin(1.53*t);
   };
 }

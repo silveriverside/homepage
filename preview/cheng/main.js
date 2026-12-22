@@ -61,9 +61,11 @@ function controls(){
   canvas.setAttribute('aria-label',death ? '按住穿过长廊，松手停下。穿过门后，种子落在后山。' : inside ? '旧屋里，轻触推门、翻书、拉开抽屉或让硬币落定。' : homepageLabel);
 }
 function switchTo(next,enter=false) {
+  fromGate=next && !inside && !death && rise.entered();
   nextChapter='';
   if(death && !next && !enter) returning=true;
   if(enter || next) core=tour=false;
+  if(match) match.ready=false;
   death=next;
   inside=enter;
   writing=false;
@@ -77,6 +79,7 @@ function switchTo(next,enter=false) {
   walkRate=1;
   previous=null;
   document.querySelector('#flash').style.opacity=0;
+  document.querySelector('#veil').style.opacity=1;
   if(!death && !inside) {rise.reset();stroke.begin();side=0;canvas.dataset.side='0';canvas.dataset.echo='0';}
   resetLens();
   controls();
@@ -117,9 +120,12 @@ function wake() {
   clearTimeout(idle);
   idle=setTimeout(()=>document.body.classList.add('idle'),3400);
 }
+function flowerFov(aspect){
+  return Math.min(78,2*Math.atan(.344*Math.max(1,1.32/aspect))*180/Math.PI);
+}
 function resetLens() {
   camera.aspect=innerWidth/innerHeight;
-  camera.fov=death ? 59 : Math.min(78,2*Math.atan(.344*Math.max(1,1.32/camera.aspect))*180/Math.PI);
+  camera.fov=death ? 59 : flowerFov(camera.aspect);
   camera.updateProjectionMatrix();
 }
 function resize() {
@@ -128,7 +134,38 @@ function resize() {
   renderer.setPixelRatio(Math.min(devicePixelRatio,lite ? 1.25 : 1.65,cap/Math.max(innerWidth,innerHeight)));
   renderer.setSize(innerWidth,innerHeight);
 }
-let nextChapter='';
+// 最后半拍叠回花园首帧构图。每次都从当前画幅的花园取景，竖屏也保持对位。
+let match;
+function matchGarden(amount){
+  if(!match) {
+    const target=new T.WebGLRenderTarget(1,1);
+    const layer=new T.Scene(),lens=camera.clone();
+    const material=new T.MeshBasicMaterial({map:target.texture,transparent:true,depthTest:false,depthWrite:false});
+    layer.add(new T.Mesh(new T.PlaneGeometry(2,2),material));
+    match={target,layer,lens,material,screen:new T.OrthographicCamera(-1,1,1,-1,0,1)};
+  }
+  const {target,lens,material,layer,screen}=match;
+  const size=renderer.getDrawingBufferSize(new T.Vector2());
+  if(target.width!==size.x || target.height!==size.y || !match.ready){
+    lens.aspect=camera.aspect;
+    lens.fov=flowerFov(lens.aspect);
+    lens.position.set(.1,1.69,28.1);
+    lens.lookAt(-.7,1.64,24);
+    lens.updateProjectionMatrix();
+    target.setSize(size.x,size.y);
+    seed(0,true,false);
+    home.visible=false;
+    renderer.setRenderTarget(target);
+    renderer.render(scene,lens);
+    renderer.setRenderTarget(null);
+    match.ready=true;
+  }
+  material.opacity=amount;
+  renderer.autoClear=false;
+  renderer.render(layer,screen);
+  renderer.autoClear=true;
+}
+let nextChapter='',fromGate=false;
 function draw(now) {
   // 下一帧再切换，保留过门与白光的最后一帧，避免改变画布尺寸产生黑帧。
   if(nextChapter) {
@@ -156,8 +193,14 @@ function draw(now) {
     end??=lastAct(camera,renderer,home,seed,stroke,lite);
     const room=end(elapsed,world,side,torch);
     lantern.hidden=world==='sg' || elapsed<3.12 || elapsed>=6.92;
+    if(fromGate && elapsed<1.32) {
+      const flash=document.querySelector('#flash');
+      flash.style.background='#100d19';
+      flash.style.opacity=1-smooth(0,1.32,elapsed);
+    }
     renderer.render(room,camera);
-    if(elapsed>22.48 && active) nextChapter='rise';
+    if(elapsed>=23.44) matchGarden(smooth(23.44,24.86,elapsed));
+    if(elapsed>=24.86 && active) nextChapter='rise';
   } else {
     rise(elapsed);
     renderer.render(scene,camera);
@@ -296,6 +339,7 @@ function firstAct() {
       return;
     }
     if(view==='arch' && !move && Math.abs(e.clientX/innerWidth-.5)<.39){
+      pointer=null;
       openAt=Math.min(openAt,elapsed);
       resume();
       return;
@@ -392,6 +436,8 @@ function firstAct() {
         .lerp(V(-7.25,1.34,24.78),plunge).lerp(home,lift);
       focus.set(-.7,1.64,24).lerp(views.below[1],flight).lerp(V(0,-4.54,0),settle)
         .lerp(V(-.2,6.82,-.4),plunge).lerp(subject,lift);
+      // 从花园上方俯向湖心时，让冠毛上面仍留一小块天空。
+      focus.y+=1.41*smooth(3.84,4.83,t)*(1-smooth(4.83,5.86,t));
       progress=phase;
       glimpse=Math.max(smooth(5.06,6.31,t)*(1-smooth(6.58,7.7,t)),
         .87*smooth(7.53,8.43,t)*(1-smooth(8.55,9.83,t)))*(1-plunge);

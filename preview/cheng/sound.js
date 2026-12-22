@@ -1,9 +1,7 @@
 // 本地合成。所有发声都由点「听」或离线审片触发，不请求麦克风。
-const lakeNotes=[];
 const roomNotes=[[1.44,82.41],[4.72,110],[5.5,220],[7.37,329.63],[8.95,493.88],
   [12.15,246.94],[14.78,369.99],[17.23,329.63],[18.01,440],[19.41,659.25],
   [20.37,493.88],[21.3,440],[22.56,329.63],[24.9,879.4],[25.19,1174.66],[25.42,987.77]];
-const lastNotes=[];
 
 export function score(context) {
   const master=context.createGain(), breeze=context.createGain(), bed=context.createGain();
@@ -76,11 +74,10 @@ export function score(context) {
       volume=zone;
       const taper=quiet ? .053 : .29;
       wind.frequency.setTargetAtTime(quiet ? 60 : end ? 180 : inside ? 333 : 655,t,taper);
-      breeze.gain.setTargetAtTime(quiet ? .001 : end ? .28 : inside ? .4 : .68,t,taper);
-      bed.gain.setTargetAtTime(quiet ? 0 : end ? .015 : inside ? .027 : .038,t,taper);
+      breeze.gain.setTargetAtTime(quiet ? .001 : end ? .28 : inside ? .4 : .31,t,taper);
+      bed.gain.setTargetAtTime(quiet ? 0 : end ? .015 : inside ? .027 : .008,t,taper);
     }
-    const cues=death ? lastNotes : inside ? roomNotes : lakeNotes;
-    for(const [at,f] of cues) if(here(at)) {
+    if(inside) for(const [at,f] of roomNotes) if(here(at)) {
       const coin=inside && at>=24;
       chime(t,f,coin ? .72 : 3.31,coin ? .085 : .128);
       if(coin) air(t,2280,2.4,.18,.71);
@@ -101,6 +98,7 @@ export function score(context) {
         air(t,1050,1.3,.45,.6);
       }
       if(here(11.53)) air(t,812,.61,3.54,.163);
+      if(here(19.53)) air(t,2815,.71,.46,.12);
     } else {
       if(here(2.4)) air(t,770,.5,2.5,.27);
       if(here(6.82)) tone(t,366,.24,.15,.008,922);
@@ -110,18 +108,19 @@ export function score(context) {
         air(t+.57,1135,.71,2.1,.38);
       }
       for(const d of [4.72,5.12,6.1,7.85,9.57,10.22,10.94,11.14])
-        if(here(crest+d)) tone(t,423+18*d,.14,.036,.008,912);
+        if(here(crest+d)) tone(t,423+18*d,.19,.081,.008,912);
       if(here(push)) {
         air(t,315,1.1,.68,.49);
-        tone(t,195,1.35,.053,.2,84);
-        tone(t+.17,865,.19,.041,.005,651);
+        tone(t,195,1.35,.096,.19,84);
+        air(t+.18,614,2.1,1.39,.38);
+        tone(t+.17,865,.28,.087,.005,651);
       }
     }
     previous=time;
   }
   function enable(on,t=context.currentTime) {
     master.gain.setTargetAtTime(on ? .55 : 0,t,.061);
-    if(on) chime(t,329.63,2.1,.112);
+
   }
   return {update,enable,drop:t=>tone(t,431,.49,.072,.009,684)};
 }

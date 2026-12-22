@@ -5,8 +5,49 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 const build=require('./offline.cjs');
 
+// 固定浏览器帧时钟，确保两趟只差一次真实的指针手势。
+async function compareWaves(browser,base){
+  const results=[];
+  for(const touch of [false,true]){
+    const page=await browser.newPage({viewport:{width:768,height:432}});
+    try{
+      await page.addInitScript(()=>{
+        let next;
+        window.requestAnimationFrame=cb=>{next=cb;window.ready=true;return 1;};
+        window.step=t=>{
+          next(t*1000);
+          return {...document.querySelector('canvas').dataset};
+        };
+      });
+      await page.goto(base+'?line=core&embed=1');
+      await page.waitForFunction(()=>window.ready,null,{polling:50});
+      const step=t=>page.evaluate(time=>window.step(time),t);
+      for(let i=0;i<=32;i++) await step(i/4);
+      if(touch){
+        await page.mouse.move(262,235);
+        await page.mouse.down();
+      }
+      for(let i=0;i<18;i++){
+        if(touch) await page.mouse.move(262+i*14,235+24*Math.sin(i*.44));
+        await step(8+(i+1)/24);
+      }
+      if(touch) await page.mouse.up();
+      await page.screenshot({path:path.resolve(__dirname,'../../shots/'+(touch?'主动拂水':'静候来波')+'.png')});
+      let data;
+      for(let i=1;i<=12;i++) data=await step(8.75+i/4);
+      assert.equal(+data.stroke>3,touch);
+      assert.ok(+data.crest>8.6 && +data.crest<11.75);
+      results.push(+data.crest);
+    }finally{await page.close();}
+  }
+  assert.notEqual(results[0],results[1],'两趟的峰值触发时刻应不同');
+  console.log('合浪时刻，静候和拂水',...results);
+}
+
 async function verify() {
-  const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
+  const browser=await chromium.launch(process.env.CHENG_GPU ?
+    {channel:'chromium',args:['--use-angle=d3d11','--enable-webgl','--ignore-gpu-blocklist']} :
+    {args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
   const base=pathToFileURL(build()).href;
   const http=process.env.CHENG_URL;
   const errors=[];
@@ -47,9 +88,10 @@ async function verify() {
       assert.ok(await unsupported.locator('nav').isHidden());
     }
     await unsupported.close();
+    await compareWaves(browser,base);
     console.log('模拟没有 WebGL 2 时显示设备提示');
     for (const target of [base,http].filter(Boolean)) {
-      for(const quality of ['full','lite']) for(const line of ['rise','rooms','death']) for(const embed of [0,1]) {
+      for(const quality of ['full','lite']) for(const line of ['rise','core','rooms','death']) for(const embed of [0,1]) {
         await goto(target,'line='+line+'&embed='+embed+'&quality='+quality);
         assert.equal(await page.locator('nav').isVisible(),!embed);
         const start=+(await data()).time;
@@ -201,14 +243,22 @@ async function verify() {
     }
     assert.equal((await data()).returning,'true');
     assert.equal((await data()).kept,'true');
+    await goto(base,'line=core&embed=1');
+    for(const view of ['home','arch','corridor','wolf','sun','hill','sprout','rise']) {
+      await until('view',view);
+      if(view==='home') assert.ok(+(await data()).crest>0);
+      if(view==='arch') await until('push',.93);
+      console.log('主线通过',view);
+    }
+    assert.equal((await data()).returning,'true');
     await goto(base);
-    assert.equal(await page.locator('#tour').getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('#core').getAttribute('aria-pressed'),'true');
     await click('[data-view=window]');
     await until('view','window');
     await until('time',+(await data()).time+2.4);
     await page.mouse.click(320,181);
     await until('view','dark');
-    console.log('双击打开默认连播、旧窗入屋通过');
+    console.log('双击打开默认主线、旧窗入屋通过');
     assert.deepEqual(errors,[]);
   } finally {
     if(errors.length) console.error(errors);

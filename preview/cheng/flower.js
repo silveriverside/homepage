@@ -131,9 +131,9 @@ export function flower(scene,map) {
         }
         c+=vec3(.031,.046,.068)*exp(-abs(p.y+.12)*18.)*field(cloud*1.62);
         // 回到花园时，山腰上很小的一扇窗还亮着。
-        vec2 q=p-vec2(.242,-.047);
-        float pane=(1.-smoothstep(.004,.009,abs(q.x)))*(1.-smoothstep(.007,.011,abs(q.y)));
-        c+=again*vec3(1.,.54,.112)*(pane+.62*exp(-52.*length(q)));
+        vec2 q=p-vec2(-.391,-.091);
+        float pane=(1.-smoothstep(.002,.0055,abs(q.x)))*(1.-smoothstep(.003,.006,abs(q.y)));
+        c+=again*vec3(1.,.54,.112)*(pane+.34*exp(-78.*length(q)));
         for(int i=0;i<22;i++){
           float f=float(i), h=hash(vec2(f,16.));
           float y=p.y+.54;
