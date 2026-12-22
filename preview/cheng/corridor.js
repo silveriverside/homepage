@@ -7,7 +7,7 @@ export function lastAct(camera,renderer,home,flower,echo,lite) {
   const hallScene=new T.Scene(),hillScene=new T.Scene();
   hallScene.background=new T.Color(0x090817);
   const hall=chapel(hallScene,camera,renderer,echo);
-  const hill=hillside(hillScene,camera,home,flower,lite);
+  const hill=hillside(hillScene,camera,home,flower,lite,renderer);
   const flash=document.querySelector('#flash'),veil=document.querySelector('#veil');
   return (t,world,side,torch)=>{
     const sg=world==='sg';
