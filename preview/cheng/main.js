@@ -61,12 +61,15 @@ function controls(){
   canvas.setAttribute('aria-label',death ? '按住穿过长廊，松手停下。穿过门后，种子落在后山。' : inside ? '旧屋里，轻触推门、翻书、拉开抽屉或让硬币落定。' : homepageLabel);
 }
 function switchTo(next,enter=false) {
-  fromGate=next && !inside && !death && rise.entered();
+  fromGate=enter && (inside ? fromGate : !death && rise.entered());
+  const throughCoin=next && inside;
   nextChapter='';
   if(death && !next && !enter) returning=true;
   if(enter || next) core=tour=false;
   if(match) match.ready=false;
   death=next;
+  if(next) fromCoin=throughCoin;
+  canvas.dataset.fate='';
   inside=enter;
   writing=false;
   openedLetter=false;
@@ -92,7 +95,7 @@ change.onclick=()=>switchTo(!death);
 insideButton.onclick=()=>{const exit=inside;switchTo(false,!inside);if(exit) rise.select('home',true);};
 function forward(){
   if(!interior) return;
-  const t=interior.next(elapsed);
+  const t=fromGate && elapsed<5 ? 24 : interior.next(elapsed);
   if(t>=duration) switchTo(true);
   else {elapsed=t;writing=manual=false;controls();resume();}
 }
@@ -167,7 +170,7 @@ function matchGarden(amount){
   renderer.render(layer,screen);
   renderer.autoClear=true;
 }
-let nextChapter='',fromGate=false;
+let nextChapter='',fromGate=false,fromCoin=false;
 function draw(now) {
   // 下一帧再切换，保留过门与白光的最后一帧，避免改变画布尺寸产生黑帧。
   if(nextChapter) {
@@ -181,8 +184,9 @@ function draw(now) {
   previous=now;
   renderer.shadowMap.enabled=!death && !inside;
   if(inside) {
-    interior??=rooms(camera,canvas);
-    const place=interior.update(elapsed);
+    if(fromGate && elapsed>=5 && elapsed<24) elapsed+=19;
+    interior??=rooms(camera,canvas,stroke,query.get('line')==='rooms' ? query.get('pick') : null);
+    const place=interior.update(elapsed,fromGate);
     side=interior.side();
     const film=canvas.dataset.view==='film';
     note.hidden=(ui.hidden && !openedLetter) || !film || elapsed<17.54 || elapsed>23.83;
@@ -195,9 +199,9 @@ function draw(now) {
     end??=lastAct(camera,renderer,home,seed,stroke,lite);
     const room=end(elapsed,world,side,torch);
     lantern.hidden=world==='sg' || elapsed<3.12 || elapsed>=6.92;
-    if(fromGate && elapsed<1.32) {
+    if(fromCoin && elapsed<1.32) {
       const flash=document.querySelector('#flash');
-      flash.style.background='#100d19';
+      flash.style.background='#141226';
       flash.style.opacity=1-smooth(0,1.32,elapsed);
     }
     renderer.render(room,camera);
@@ -208,10 +212,10 @@ function draw(now) {
     renderer.render(scene,camera);
     if(active && tour && elapsed>=17.3 && !rise.selected()) rise.select('window');
     if(active && core && elapsed>=17.48 && !rise.selected()) rise.select('arch');
-    if(active && ((tour && elapsed>=20.43) || rise.entered())) nextChapter=tour ? 'rooms' : 'death';
+    if(active && ((tour && elapsed>=20.43) || rise.entered())) nextChapter='rooms';
   }
   if(!inside) audio.step(elapsed,death,world,rise.crest,rise.push);
-  else audio.room(elapsed);
+  else audio.room(elapsed,side,interior.landed());
   canvas.dataset.time=elapsed.toFixed(3);
   canvas.dataset.stroke=stroke.count();
   canvas.dataset.returning=returning;
@@ -514,7 +518,7 @@ function firstAct() {
     eavesLight.intensity=8.3*smooth(2.34,3.5,progress);
     canvas.dataset.kept=seed(view ? 20 : t,returning,released);
     trace(view ? 9 : progress);
-    water.render(t,progress,Math.max(glimpse,brief),push);
+    water.render(t,progress,Math.max(glimpse,brief),push,openAt);
     for(const b of buttons) b.setAttribute('aria-pressed', b.dataset.view===(view || (progress>=5.54 ? 'home' : '')));
     canvas.dataset.view=view || (progress>=5.54 ? 'home' : 'rise');
     canvas.dataset.glimpse=Math.max(brief,glimpse).toFixed(3);

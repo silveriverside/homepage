@@ -500,9 +500,9 @@ export function buildHouse(scene, halo,lite) {
     }
   });
   const open=gate(scene,stone);
-  return (progress,push)=>{
+  return (progress,push,time,openedAt)=>{
     drain.value=Math.max(0,progress-2.46);
-    open(push);
+    open(push,time,openedAt);
   };
 }
 
@@ -538,10 +538,81 @@ function gate(scene,stone){
     scene.add(leaf);
     leaves.push({leaf,sign,ring});
   }
-  return amount=>{
+  // 水先从钉头分两路沿环爬到下缘。离开铜环后只保留离手时的速度。
+  const drops=ringWater(scene);
+  return (amount,t,openedAt)=>{
+    drops.begin();
     for(const {leaf,sign,ring} of leaves){
-      leaf.rotation.y=-sign*1.43*smooth(sign<0 ? .09 : 0,sign<0 ? 1 : .89,amount);
-      ring.rotation.x=-.08-Math.sin(amount*Math.PI*3)*.34*(1-amount);
+      leaf.rotation.y=turn(sign,amount);
+      ring.rotation.x=swing(amount);
+      drops.trace(sign,t,openedAt);
     }
+    drops.end();
   };
+}
+
+const turn=(sign,q)=>-sign*1.43*smooth(sign<0 ? .09 : 0,sign<0 ? 1 : .89,q);
+const swing=q=>-.08-Math.sin(q*Math.PI*3)*.34*(1-q);
+
+function ringWater(root){
+  const mat=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,
+    vertexShader:`varying vec3 n;
+      void main(){
+        n=normalMatrix*normalize(mat3(instanceMatrix)*normal);
+        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`varying vec3 n;
+      void main(){
+        vec3 u=normalize(n);
+        float edge=pow(1.-abs(u.z),2.);
+        float glint=pow(max(0.,dot(u,normalize(vec3(-.52,.65,1.)))),12.);
+        vec3 c=mix(vec3(.009,.037,.054),vec3(.47,.81,.99),edge);
+        c+=vec3(1.,.89,.66)*(2.1*glint+.43*smoothstep(.49,.94,-u.y));
+        gl_FragColor=vec4(c,.69+.26*edge+.29*glint);
+        #include <colorspace_fragment>
+      }`
+  });
+  const beads=new T.InstancedMesh(new T.SphereGeometry(1,12,10),mat,48);
+  beads.frustumCulled=false;
+  root.add(beads);
+  const m=new T.Matrix4();
+  function bead(p,r,h){
+    if(r<.0007) return;
+    m.makeScale(r,h,r).setPosition(p);
+    beads.setMatrixAt(beads.count++,m);
+  }
+  function trace(sign,t,openedAt){
+    const onRing=(when,a)=>{
+      const q=smooth(0,1.72,when-openedAt);
+      return V(.122*Math.sin(a),-.122*Math.cos(a),.014).applyAxisAngle(V(1,0,0),swing(q))
+        .add(V(1.43,1.135,.175)).multiply(V(-sign,1,1))
+        .applyAxisAngle(V(0,1,0),turn(sign,q)).add(V(.94+sign*1.69,0,-.82));
+    };
+    const period=sign<0 ? 1.14 : 1.33;
+    const phase=(t+(sign<0 ? .24 : .61))%period;
+    for(const s of [-1,1]) for(let i=0;i<6;i++){
+      const k=(phase/period+.13*i+(s+1)*.16)%1;
+      const a=s*3.1*(1-smooth(0,1,k));
+      const r=.004+.007*k;
+      bead(onRing(t,a),r,r*1.32);
+    }
+    const mass=smooth(.09,period,phase);
+    const p=onRing(t,0);
+    p.y-=mass*.027;
+    bead(p,.023*mass,.041*mass);
+    if(phase<.52){
+      const when=t-phase,release=onRing(when,0);
+      const velocity=release.clone().sub(onRing(when-.01,0)).multiplyScalar(100);
+      for(const lag of [0,.041,.082]){
+        const dt=phase-lag;
+        if(dt<0) continue;
+        const q=release.clone().addScaledVector(velocity,dt);
+        q.y-=.027+4.905*dt*dt;
+        const r=.021*(1-lag*9);
+        if(q.y>0) bead(q,r,r*(1.36+dt*1.53));
+      }
+    }
+  }
+  return {begin(){beads.count=0;},trace,end(){beads.instanceMatrix.needsUpdate=true;}};
 }

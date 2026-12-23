@@ -2,6 +2,7 @@ import * as T from 'three';
 import { V, TAU, Batch, smooth, random, haloTexture, lamp } from './geometry.js';
 import { wolf } from './chapel.js';
 import { coins } from './coins.js';
+import { outlook } from './outlook.js';
 
 const brass=0xe4a84e, dark=0x20151d, oak=0x824426, edge=0xc08049, paper=0xfee5af;
 const material=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide});
@@ -294,9 +295,35 @@ function theatre(root,map,rng) {
 }
 
 const stages=['dark','study','cabinet','film','coin'];
-const times=[0,5,11.2,16.6,24,31.8];
+const times=[0,5,11.2,16.6,24,37.8];
 export const duration=times.at(-1);
-export function rooms(camera,canvas) {
+// 桌沿里一行浅浅的烫金，随俯身才能读到，镜头抬起时离开画面。
+function inscription(root){
+  const face=document.createElement('canvas');
+  face.width=768;
+  face.height=128;
+  const c=face.getContext('2d');
+  c.textAlign='center';
+  c.font='64px KaiTi,STKaiti,serif';
+  for(const [i,ch] of [...'风还没停'].entries()){
+    c.fillStyle='#311a13';c.fillText(ch,217+i*111,86);
+    c.fillStyle='#d79d63';c.fillText(ch,217+i*111,90);
+  }
+  for(const x of [62,700]) {
+    c.fillRect(x-38,67,76,2);
+    c.fillRect(x-5,63,10,10);
+  }
+  const map=new T.CanvasTexture(face);
+  map.colorSpace=T.SRGBColorSpace;
+  const leaf=new T.Mesh(new T.PlaneGeometry(.93,.155),new T.MeshBasicMaterial({
+    map,transparent:true,depthWrite:false,opacity:.88
+  }));
+  leaf.rotation.x=-Math.PI/2;
+  leaf.position.set(0,1.031,1.106);
+  root.add(leaf);
+}
+
+export function rooms(camera,canvas,stroke,pick) {
   const scene=new T.Scene(),rng=random(761),map=haloTexture();
   const ambient=new T.HemisphereLight(0xffe9cf,0x86778a,1.17);
   const sun=new T.DirectionalLight(0xffcd8a,1.46);
@@ -311,6 +338,8 @@ export function rooms(camera,canvas) {
   table.box(brass,0,.93,1.695,8,.026,.016);
   const desk=table.mesh(scene,material,false);
   const coinsInRoom=coins(groups[4]);
+  const beyond=outlook(groups[4],map,material,lit);
+  inscription(groups[4]);
   const glow=new T.PointLight(0xffbd64,4.21,6);
   glow.position.set(1.68,2.43,1.11);
   groups[4].add(glow);
@@ -322,14 +351,18 @@ export function rooms(camera,canvas) {
   const setup=[childhood(groups[0],map),study(groups[1],map,rng),
     cabinet(groups[2],map,rng),theatre(groups[3],map,rng),
     t=>{
-      side=coinsInRoom.update(t);
+      const bearing=stroke.bearings();
+      side=coinsInRoom.update(t,bearing,pick);
       const k=smooth(1.33,4.17,t);
       camera.position.set(0,2.23,3.64).lerp(V(.08,2.41,2.51),k);
-      camera.lookAt(0,1.54-.31*k,.5);
       camera.fov=42;
+      const light=beyond(t,camera,side,bearing);
+      glow.intensity=4.21*light;
+      ambient.intensity*=light;
+      sun.intensity*=light;
     }];
   const flash=document.querySelector('#flash');
-  function update(time) {
+  function update(time,short) {
     const index=stages.findLastIndex((_,i)=>time>=times[i]);
     const t=time-times[index];
     for(let i=0;i<groups.length;i++) groups[i].visible=index===i;
@@ -337,19 +370,25 @@ export function rooms(camera,canvas) {
     ambient.intensity=index===0 ? .29 : .94;
     sun.intensity=index===0 ? .37 : 1.42;
     setup[index](t,camera);
-    camera.fov*=Math.min(index===4 ? 2.23 : 1.58,Math.max(1,1.22/camera.aspect));
+    const frame=Math.min(index===4 ? 2.23 : 1.58,Math.max(1,1.22/camera.aspect));
+    const vista=index===4 && side<0 ? smooth(6.44,10,t) : 0;
+    camera.fov*=1+(frame-1)*(1-.77*vista);
     camera.updateProjectionMatrix();
     const blend=smooth(times[index+1]-.39,times[index+1],time);
-    const color=['#120e1d','#ffb552','#362421','#092636','#221420','#141226'];
+    const color=['#120e1d',short ? '#221420' : '#ffb552','#362421','#092636','#221420','#141226'];
     flash.style.background=color[index+(blend>0?1:0)];
     flash.style.opacity=Math.max(1-smooth(0,.49,t),blend);
-    canvas.dataset.view=stages[index];
+    const after=time>=30.44;
+    canvas.dataset.view=after ? 'outlook' : stages[index];
+    canvas.dataset.fate=after ? (side<0 ? 'world' : side>0 ? 'self' : 'edge') : '';
+    canvas.dataset.bearing=stroke.bearings().join(',');
     canvas.dataset.side=side;
     return scene;
   }
   return {
     update,
     side:()=>side,
+    landed:()=>24+coinsInRoom.landed(),
     reset:()=>{side=0;coinsInRoom.reset();},
     touch(time,ray){
       const hits=(x,y,z,w,h,d)=>ray.intersectsBox(new T.Box3().setFromCenterAndSize(V(x,y,z),V(w,h,d)));

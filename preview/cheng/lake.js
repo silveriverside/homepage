@@ -305,7 +305,7 @@ export function lake(scene, renderer, camera, house, model,lite) {
   const spray=droplets(scene,uniforms.emergence);
 
   let shadowReady=false;
-  function render(time,progress,glimpse,push) {
+  function render(time,progress,glimpse,push,openedAt) {
     wind(time);
     uniforms.time.value=time;
     uniforms.emergence.value=progress;
@@ -322,7 +322,7 @@ export function lake(scene, renderer, camera, house, model,lite) {
     twin.lookAt(forward.add(twin.position));
     // 影子和倒影一直来自原地的建筑。只在推门时更新阴影。
     model.visible=true;
-    house(progress,push);
+    house(progress,push,time,openedAt);
     renderer.shadowMap.autoUpdate=false;
     if(!shadowReady || push!==shadowReady.push) renderer.shadowMap.needsUpdate=true;
     shadowReady={push};

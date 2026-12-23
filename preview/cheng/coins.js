@@ -28,6 +28,16 @@ function die(face,main) {
     ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.fillStyle='#ffe499';ctx.fillText(face,0,6);
     ctx.fillStyle='#553422';ctx.fillText(face,0,1);
+  } else if(face==='月'){
+    ctx.fillStyle='#543324';
+    ctx.beginPath();ctx.arc(0,0,111,0,TAU);ctx.fill();
+    ctx.fillStyle='#ffe2a0';
+    ctx.beginPath();ctx.arc(0,0,96,0,TAU);ctx.fill();
+    ctx.fillStyle='#543324';
+    ctx.beginPath();ctx.arc(22,-15,76,0,TAU);ctx.fill();
+    for(let i=0;i<8;i++){
+      ctx.fillStyle='#ffe2a0';ctx.fillRect(-5,-44,10,27);ctx.rotate(TAU/8);
+    }
   } else {
     for(let i=0;i<8;i++){
       ctx.fillStyle='#eed17f';
@@ -59,12 +69,12 @@ function toss(v) {
 }
 
 export function coins(root) {
-  const symbols=die('',false);
+  const symbols=die('',false),lunar=die('月',false);
   const bronze=new T.MeshStandardMaterial({color:0xbe8145,roughness:.47,metalness:.31});
   const main=[bronze,die('世界',true),die('我',true)];
   const stack=[-1,0,1].map((s,i)=>{
     const radius=s ? .25 : .39;
-    const mesh=new T.Mesh(new T.CylinderGeometry(radius,radius,.056,64),s ? [bronze,symbols,symbols] : main);
+    const mesh=new T.Mesh(new T.CylinderGeometry(radius,radius,.056,64),s ? [bronze,symbols,lunar] : main);
     if(!s) {
       const ridges=new T.InstancedMesh(new T.BoxGeometry(.009,.042,.011),bronze,96);
       for(let i=0;i<96;i++) {
@@ -86,20 +96,30 @@ export function coins(root) {
     if(t<1.68 || t>6.38 || stop) return false;
     // 用币缘包围球作容差，侧面对着镜头时也能接住它。
     if(!ray.intersectsSphere(new T.Sphere(stack[1].mesh.position,.39))) return false;
+    land(t);
+    return true;
+  }
+  function land(t){
     const spin=6.14*t;
     // 铜币顶面是「世界」，随镜头看向左墙，底面为「我」，看向右墙。
     const side=Math.cos(spin)<0 ? 1 : -1;
     stop={side,time:t,spin};
-    return true;
   }
-  function update(t) {
+  function update(t,[phase,wind],pick) {
+    // 审片时复用正常触碰的时刻与落定过程。
+    const at=pick==='world' ? 4.1 : pick==='self' ? 4.63 : Infinity;
+    if(!stop && t>=at) land(at);
     for(const {mesh,shadow,radius,s,arc} of stack){
       const age=Math.max(0,t-(s+1)*.091);
       const settle=smooth(.68,1.57,age);
       let roll=(1-settle)*(age*TAU*2.6);
       let yaw=(1-settle)*age*6.14;
       const landing=stop ? smooth(stop.time,stop.time+.77,t) : 0;
-      if(!s) {
+      if(s) {
+        const flip=s<0 ? phase : Number(wind<0);
+        roll+=flip*Math.PI*settle;
+        yaw+=s*.33*settle;
+      } else {
         const tilt=Math.PI*.5+.15*Math.sin(t*11.6);
         roll+=settle*T.MathUtils.lerp(tilt,stop?.side===1?Math.PI:0,landing);
         const resting=stop && stop.side===1 ? Math.PI : 0;
@@ -114,5 +134,5 @@ export function coins(root) {
     }
     return stop?.side ?? 0;
   }
-  return {touch,update,reset:()=>{stop=null;}};
+  return {touch,update,landed:()=>stop?.time ?? Infinity,reset:()=>{stop=null;}};
 }

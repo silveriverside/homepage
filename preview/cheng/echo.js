@@ -67,5 +67,11 @@ export function echo() {
       return pointsOnFloor.length;
     };
   }
-  return {begin,draft,record,onLake,inHall,count:()=>points.length};
+  // 收笔的位置和方向只改变两枚小币的初始朝向。
+  function bearings(){
+    if(!points.length) return [0,1];
+    const end=points.at(-1);
+    return [Number(end.y>.5),end.x>points[0].x ? 1 : -1];
+  }
+  return {begin,draft,record,onLake,inHall,bearings,count:()=>points.length};
 }

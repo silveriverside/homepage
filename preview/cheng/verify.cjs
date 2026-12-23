@@ -168,6 +168,11 @@ async function verify() {
       await until('time',at+.95);
       assert.equal(+(await data()).side,sign);
       await shot(sign<0?'世界':'我');
+      await until('fate',sign<0?'world':'self');
+      await until('time',35.49);
+      await shot(sign<0?'穿窗':'见镜');
+      await until('view','corridor');
+      assert.equal(+(await data()).side,sign);
     }
     await goto(base,'line=rooms&world=sg&at=3.6');
     await until('view','dark');
@@ -246,6 +251,10 @@ async function verify() {
       await shot('横屏-'+key);
     }
     await page.mouse.click(422,198);
+    await until('view','dark');
+    await click('#next');
+    await until('view','coin');
+    await click('#next');
     await until('view','corridor');
     await click('#change');
     await until('view','rise');
@@ -257,23 +266,29 @@ async function verify() {
     assert.ok(await page.locator('nav').evaluate(n=>n.getBoundingClientRect().left>=0));
     await goto(base,'line=rise&at=0');
     await shot('竖屏草叶');
+    for(const pick of ['world','self','edge']){
+      await goto(base,'line=rooms&at=36.6&pick='+pick+'&embed=1');
+      assert.equal((await data()).fate,pick);
+      await shot('竖屏-'+pick);
+    }
     await goto(base,'line=death&at=5.4&lantern=1');
     await shot('竖屏提灯');
     assert.ok(await page.locator('nav').evaluate(n=>n.getBoundingClientRect().left>=0));
     console.log('镜头切换、往返、横竖屏通过');
     await page.setViewportSize({width:640,height:360});
     await goto(base,'line=tour&embed=1');
-    for(const view of ['home','window','dark','study','cabinet','film','coin','corridor','wolf','sun','hill','sprout','rise']) {
+    for(const view of ['home','window','dark','study','cabinet','film','coin','outlook','corridor','wolf','sun','hill','sprout','rise']) {
       await until('view',view);
       console.log('连播通过',view);
     }
     assert.equal((await data()).returning,'true');
     assert.equal((await data()).kept,'true');
     await goto(base,'line=core&embed=1');
-    for(const view of ['home','arch','corridor','wolf','sun','hill','sprout','rise']) {
+    for(const view of ['home','arch','dark','coin','outlook','corridor','wolf','sun','hill','sprout','rise']) {
       await until('view',view);
       if(view==='home') assert.ok(+(await data()).crest>0);
       if(view==='arch') await until('push',.93);
+      if(view==='outlook') assert.equal((await data()).fate,'edge');
       console.log('主线通过',view);
     }
     assert.equal((await data()).returning,'true');

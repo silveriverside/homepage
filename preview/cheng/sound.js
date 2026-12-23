@@ -63,7 +63,7 @@ export function score(context) {
     grain.start(t);grain.stop(t+seconds);
   }
   let previous=-1,chapter='',volume='';
-  function update(t,place,time,world='alpha',crest=Infinity,push=Infinity) {
+  function update(t,place,time,world='alpha',crest=Infinity,push=Infinity,side=0,landed=Infinity) {
     if(place!==chapter) {previous=-1;chapter=place;}
     const death=place==='death', inside=place==='rooms';
     const end=death && time>5.6 && time<10.27 && world!=='sg';
@@ -83,6 +83,14 @@ export function score(context) {
       if(coin) air(t,2280,2.4,.18,.71);
     }
     if(inside) {
+      for(const d of [.21,.41,.54,.63,.69,.73]) if(here(landed+d))
+        tone(t,1128+d*614,.14,.084*(1-d),.004,842);
+      if(here(32)){
+        if(side<0) air(t,936,.54,4.52,.31);
+        else if(side>0) tone(t,164,2.1,.108,.29,55);
+        else chime(t,493.88,4.56,.079);
+      }
+      if(here(33.97) && side>0) air(t,230,.74,1.44,.36);
       if(here(1.35)) tone(t,160,.84,.064,.17,74);
       if(here(7.45)) air(t,1920,.81,.95,.193);
       if(here(12.11)) air(t,330,1.53,1.36,.47);
@@ -149,7 +157,7 @@ export function sound(button) {
   }
   return {
     step:(time,death,world,crest,push)=>{if(on) music.update(context.currentTime,death ? 'death' : 'rise',time,world,crest,push);},
-    room:time=>{if(on) music.update(context.currentTime,'rooms',time);},
+    room:(time,side,landed)=>{if(on) music.update(context.currentTime,'rooms',time,'alpha',Infinity,Infinity,side,landed);},
     drop
   };
 }
