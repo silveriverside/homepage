@@ -32,7 +32,7 @@ const stroke=echo(), worlds=[...ui.querySelectorAll('[data-world]')];
 const change=ui.querySelector('#change'),pause=ui.querySelector('#pause');
 const insideButton=ui.querySelector('#inside'),next=ui.querySelector('#next');
 const note=document.querySelector('#note'),message=note.querySelector('input'),number=note.querySelector('output');
-let writing=false,stamp=0,side=0;
+let openedLetter=false,writing=false,stamp=0,side=0;
 const homepageLabel=canvas.getAttribute('aria-label');
 let elapsed=frozen ? Math.max(at,0) : 0;
 let active=!frozen,started=active,previous,idle,held=false,manual=false,returning=false,released=false;
@@ -69,6 +69,7 @@ function switchTo(next,enter=false) {
   death=next;
   inside=enter;
   writing=false;
+  openedLetter=false;
   stamp=0;
   note.hidden=true;
   message.value='';
@@ -105,6 +106,7 @@ note.onsubmit=e=>{
   if(!text) {message.blur();return;}
   world=text==='别那么阴沉。' || text==='别那么阴沉' ? 'sg' : 'beta';
   message.value='';
+  openedLetter=false;
   message.blur();
   stamp=elapsed;
   elapsed=Math.min(22.17,elapsed);
@@ -183,7 +185,7 @@ function draw(now) {
     const place=interior.update(elapsed);
     side=interior.side();
     const film=canvas.dataset.view==='film';
-    note.hidden=ui.hidden || !film || elapsed<17.54 || elapsed>23.83;
+    note.hidden=(ui.hidden && !openedLetter) || !film || elapsed<17.54 || elapsed>23.83;
     number.textContent={alpha:'0.571024',beta:'1.143688',sg:'1.048596'}[world];
     if(film && stamp) message.placeholder='仅此页生效';
     next.textContent=elapsed>=24 ? '进长廊' : '下一间';
@@ -298,11 +300,17 @@ function firstAct() {
     controls();
     select(b.dataset.view);
   };
-  function hit(e){
+  function aim(e){
+    camera.updateMatrixWorld();
     ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera);
+    return ray.ray;
+  }
+  function hit(e){
+    aim(e);
     return ray.ray.intersectPlane(plane,V());
   }
   function mark(e){
+    if(!view && elapsed<5.14) return;
     const p=hit(e);
     if(!p || p.length()>50 || (last && p.distanceTo(last)<.23)) return;
     if(!view && pointer?.drawing) stroke.record(e.clientX/innerWidth,e.clientY/innerHeight,p);
@@ -310,13 +318,26 @@ function firstAct() {
     if(elapsed>=5.14 || view) water.ripple(p);
     audio.drop();
   }
+  function brush(e){
+    const spot=aim(e).intersectSphere(new T.Sphere(seed.group.position,.82),V());
+    if(!spot) return;
+    elapsed=2.2;
+    released=pointer.flower=true;
+    seed.wind(.33,1,spot);
+  }
   canvas.onpointerdown=e=>{
+    if(!e.isPrimary || e.button!==0) return;
     canvas.setPointerCapture(e.pointerId);
     if(inside) {
-      if(!interior) return;
+      if(!interior?.touch(elapsed,aim(e))) return;
       const act=canvas.dataset.view;
-      if(act==='coin') interior.touch(elapsed);
-      else {
+      if(act==='film'){
+        openedLetter=true;
+        note.hidden=false;
+        message.focus();
+        return;
+      }
+      if(act!=='coin') {
         const action={dark:1.32,study:7.33,cabinet:12.1}[act];
         if(action && elapsed<action) elapsed=action;
         else forward();
@@ -338,28 +359,28 @@ function firstAct() {
       }
       return;
     }
-    if(view==='arch' && !move && Math.abs(e.clientX/innerWidth-.5)<.39){
+    if(view==='arch' && !move && aim(e).intersectsBox(
+      new T.Box3().setFromCenterAndSize(V(.94,1.38,-.82),V(1.76,2.76,.35)))){
       pointer=null;
       openAt=Math.min(openAt,elapsed);
       resume();
       return;
     }
     const drawing=!view && elapsed>5.14 && progress<1.9;
-    if(drawing) stroke.begin();
+    if(drawing) stroke.draft();
     pointer={x:e.clientX,y:e.clientY,angle,elevation,drawing};
     last=null;
     if(!view && elapsed<2.2) {
-      elapsed=2.2;
-      released=true;
-      pointer.flower=true;
-      seed.wind(.33);
-    }
-    else mark(e);
+      pointer.since=elapsed;
+      brush(e);
+    } else mark(e);
     resume();
   };
   canvas.onpointermove=e=>{
+    if(!e.isPrimary) return;
     if(death && held) walkRate=T.MathUtils.clamp(.83+2.2*(pressY-e.clientY)/innerHeight,.22,1.72);
     if(death || inside || !pointer) return;
+    if(!view && elapsed<2.2) brush(e);
     if(pointer.flower) {
       const dx=e.clientX-pointer.x;
       seed.wind(.33+Math.abs(dx)/innerWidth*2.7,dx < -7 ? -1 : 1);
@@ -372,14 +393,15 @@ function firstAct() {
     } else mark(e);
   };
   canvas.onpointerup=e=>{
-    if(inside) return;
+    if(!e.isPrimary || inside) return;
     if(death) {if(held && elapsed>=8.18) manual=false; held=false; controls(); return;}
     if(!pointer) return;
     const click=Math.hypot(pointer.x-e.clientX,pointer.y-e.clientY)<7;
     pointer=null;
     if(!click) return;
     if(progress>=5.54) { core=tour=false; controls(); }
-    if(view==='window' && Math.abs(e.clientX/innerWidth-.5)<.21) return switchTo(false,true);
+    if(view==='window' && !move && aim(e).intersectsBox(
+      new T.Box3().setFromCenterAndSize(V(-2.85,1.51,3.96),V(1.29,1.56,.36)))) return switchTo(false,true);
     if(view && view!=='home') return select('home');
     if(progress<5.54) return;
     const near=v=>{
@@ -390,7 +412,7 @@ function firstAct() {
     else if(near(V(.94,1.36,1.4))) select('arch');
     else if(hit(e)) glance=elapsed;
   };
-  canvas.onpointercancel=()=>{ pointer=null; held=false; controls(); resume(); };
+  canvas.onpointercancel=e=>{ if(!e.isPrimary) return; pointer=null; held=false; controls(); resume(); };
   window.addEventListener('keydown',e=>{
     if(e.key==='Escape') {
       if(document.activeElement===message){message.blur();return;}
@@ -410,6 +432,12 @@ function firstAct() {
     }
   };
   function update(t) {
+    if(pointer?.since!=null && !pointer.flower && t<2.2 && t-pointer.since>=.36){
+      // 长按模拟吹气，不需要麦克风权限。
+      elapsed=t=2.2;
+      released=pointer.flower=true;
+      seed.wind(.85);
+    }
     const crest=water.advance(t);
     canvas.dataset.crest=Number.isFinite(crest) ? crest.toFixed(3) : '';
     const eye=camera.position;

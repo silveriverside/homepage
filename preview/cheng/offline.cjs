@@ -5,7 +5,7 @@ const root = path.resolve(__dirname,'../..');
 const read = name => fs.readFileSync(path.join(root,name),'utf8');
 const encode = source => 'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
 
-function build(output = path.join(root,'shots','花谷与日光.html')) {
+function build(output = path.join(root,'shots','窗与镜.html')) {
   const imports = {
     'three-core': encode(read('vendor/three/build/three.core.js')),
     three: encode(read('vendor/three/build/three.module.js').replaceAll('./three.core.js','three-core'))

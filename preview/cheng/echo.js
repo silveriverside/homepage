@@ -3,17 +3,23 @@ import { V, smooth } from './geometry.js';
 
 // 只在这一趟体验的内存里保存一笔。相机移动不改变访客在屏幕上画过的折返。
 export function echo() {
-  const points=[];
+  let points=[],candidate=[];
   let start=0;
   function begin() {
+    points=[];
+    draft();
+  }
+  function draft() {
     start=performance.now();
-    points.length=0;
+    candidate=[];
   }
   function record(x,y,p) {
-    const last=points.at(-1);
+    const last=candidate.at(-1);
     const t=(performance.now()-start)/1000;
     if(last && Math.hypot(x-last.x,y-last.y)<.003 && t-last.t<.11) return;
-    if(points.length<640) points.push({x,y,t,p:p.clone()});
+    if(candidate.length<640) candidate.push({x,y,t,p:p.clone()});
+    // 水滴仍会激起涟漪，只有新笔画真的铺开了才撤掉上一笔。
+    if(candidate.length>=3 && Math.hypot(x-candidate[0].x,y-candidate[0].y)>.015) points=candidate;
   }
   function path(root, color, radius) {
     const group=new T.Group();
@@ -49,7 +55,7 @@ export function echo() {
     const pointsOnFloor=[];
     return (time,z)=>{
       const duration=points.at(-1)?.t || 0;
-      const age=(time-.29)*Math.max(.59,duration/3.58);
+      const age=(time-.29)*Math.max(1,duration/3.58);
       const n=Math.max(0,points.length-Math.max(1,Math.ceil(points.length*.09)));
       pointsOnFloor.length=0;
       for(let i=0;i<n;i++) {
@@ -61,5 +67,5 @@ export function echo() {
       return pointsOnFloor.length;
     };
   }
-  return {begin,record,onLake,inHall,count:()=>points.length};
+  return {begin,draft,record,onLake,inHall,count:()=>points.length};
 }

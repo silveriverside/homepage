@@ -82,8 +82,10 @@ export function coins(root) {
     return {mesh,shadow,radius,s,arc:toss(3.54+i*.28)};
   });
   let stop=null;
-  function touch(t) {
+  function touch(t,ray) {
     if(t<1.68 || t>6.38 || stop) return false;
+    // 用币缘包围球作容差，侧面对着镜头时也能接住它。
+    if(!ray.intersectsSphere(new T.Sphere(stack[1].mesh.position,.39))) return false;
     const spin=6.14*t;
     // 铜币顶面是「世界」，随镜头看向左墙，底面为「我」，看向右墙。
     const side=Math.cos(spin)<0 ? 1 : -1;

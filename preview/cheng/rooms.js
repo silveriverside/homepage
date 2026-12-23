@@ -351,7 +351,18 @@ export function rooms(camera,canvas) {
     update,
     side:()=>side,
     reset:()=>{side=0;coinsInRoom.reset();},
-    touch:t=>coinsInRoom.touch(t-times[4]),
+    touch(time,ray){
+      const hits=(x,y,z,w,h,d)=>ray.intersectsBox(new T.Box3().setFromCenterAndSize(V(x,y,z),V(w,h,d)));
+      if(time<5) return hits(0,2.2,-1.72,3.16,4.44,.32);
+      if(time<11.2) return hits(0,1.2,.46,2,.37,1.22);
+      if(time<16.6) {
+        const t=time-11.2,k=smooth(.88,2.68,t),f=smooth(2.04,4.04,t);
+        return hits(0,1.74,-1.16+k*1.18,.86,.5,.38) ||
+          (f>0 && ray.intersectsSphere(new T.Sphere(V(.05,1.81+f*.68,-1.48+k*1.17+f*.67),.245)));
+      }
+      if(time<24) return time>=17.54 && time<=23.83 && hits(0,2.54,-1.55,2.96,2.82,.04);
+      return coinsInRoom.touch(time-times[4],ray);
+    },
     next:t=>times.find(v=>v>t+.12) ?? duration
   };
 }

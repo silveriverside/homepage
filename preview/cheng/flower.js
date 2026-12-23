@@ -67,7 +67,7 @@ export function flower(scene,map) {
   }
   // 绒球内部的每一粒用同一个位移驱动果实、绒丝和末梢，离开焦平面后逐渐缩小。
   const axes=cluster(head,105);
-  const scatter={value:new T.Vector3()};
+  const scatter={value:V()},contact={value:V()};
   for(const part of head.children) {
     const instanced=part.isInstancedMesh;
     const stride=instanced ? 1 : part.geometry.attributes.position.count/axes.length;
@@ -78,12 +78,14 @@ export function flower(scene,map) {
     part.frustumCulled=false;
     part.material.onBeforeCompile=shader=>{
       shader.uniforms.scatter=scatter;
+      shader.uniforms.contact=contact;
       shader.fragmentShader='varying float away;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',
         'diffuseColor.a*=away;\n#include <opaque_fragment>');
-      shader.vertexShader='varying float away; attribute vec3 axis; uniform vec3 scatter;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      shader.vertexShader='varying float away; attribute vec3 axis; uniform vec3 scatter, contact;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         float delay=.42*(1.-axis.y)+.28*abs(axis.z);
-        float age=max(0.,scatter.x-delay*(1.-scatter.y*.71));
+        float nearTouch=max(0.,dot(axis,contact));
+        float age=max(0.,scatter.x-delay*(1.-scatter.y*.71)*(1.-nearTouch*.94));
         away=(1.-smoothstep(.68,1.56,age))*(1.-smoothstep(1.47,2.16,scatter.x));
         float d=age*age*(.72+.69*scatter.y);
         vec3 motion=vec3(scatter.z*(.93+.54*axis.z)+axis.x*.57,
@@ -219,7 +221,7 @@ export function flower(scene,map) {
     for(const [i,{tuft,angle,drift,axis,delay}] of free.entries()) {
       if(i===0) tuft.children.at(-1).material.opacity=(returning && !release) ? .64 : .09;
       const left=i===0 && !release;
-      const age=Math.max(0,t-2.21-delay*(1-gesture*.75));
+      const age=Math.max(0,t-2.21-delay*(1-gesture*.75)*(1-.94*Math.max(0,axis.dot(contact.value))));
       const distance=left ? 0 : age*age*(.64+gesture*.75);
       tuft.visible=t<4.43;
       if(!tuft.visible) continue;
@@ -237,7 +239,9 @@ export function flower(scene,map) {
     }
     return !release && free[0].tuft.visible;
   }
-  move.wind=(strength=0,dir=1)=>{
+  move.wind=(strength=0,dir=1,point)=>{
+    if(point) contact.value.copy(point).sub(group.position).normalize();
+    if(!strength) contact.value.setScalar(0);
     gesture=T.MathUtils.clamp(strength,0,1);
     heading=dir;
   };

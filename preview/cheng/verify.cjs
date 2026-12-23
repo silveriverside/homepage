@@ -31,7 +31,12 @@ async function compareWaves(browser,base){
         if(touch) await page.mouse.move(262+i*14,235+24*Math.sin(i*.44));
         await step(8+(i+1)/24);
       }
-      if(touch) await page.mouse.up();
+      if(touch) {
+        await page.mouse.up();
+        const before=await step(8.76);
+        await page.mouse.click(301,258);
+        assert.equal((await step(8.77)).stroke,before.stroke,'轻点不应抹掉水上的笔迹');
+      }
       await page.screenshot({path:path.resolve(__dirname,'../../shots/'+(touch?'主动拂水':'静候来波')+'.png')});
       let data;
       for(let i=1;i<=12;i++) data=await step(8.75+i/4);
@@ -100,6 +105,15 @@ async function verify() {
       }
     }
     await goto(base,'at=0');
+    await page.mouse.click(8,6);
+    await until('time',.12);
+    assert.equal((await data()).kept,'true');
+    assert.ok(+(await data()).time<2.2);
+    await page.mouse.down();
+    await until('time',2.3);
+    await page.mouse.up();
+    assert.equal((await data()).kept,'false');
+    await goto(base,'at=0');
     await page.mouse.move(350,198);
     await page.mouse.down();
     await page.mouse.move(168,124,{steps:4});
@@ -118,6 +132,14 @@ async function verify() {
       assert.equal(await page.locator('#pause').textContent(),'暂停');
     }
     console.log('后山定帧可从按钮与画面继续');
+    await goto(base,'line=rooms&at=19.4&embed=1');
+    assert.ok(await page.locator('#note').isHidden());
+    await page.mouse.click(382,191);
+    assert.ok(await page.locator('#note').isVisible());
+    await page.fill('input','山坡');
+    await page.keyboard.press('Enter');
+    await until('time',19.6);
+    assert.ok(await page.locator('#note').isHidden());
     await goto(base,'line=rooms&at=19.4');
     await page.fill('input','山坡');
     await click('#note button');
@@ -138,6 +160,10 @@ async function verify() {
     await until('view','light');
     for(const [at,sign] of [[28.1,-1],[28.63,1]]) {
       await goto(base,'line=rooms&at='+at);
+      await page.mouse.click(8,6);
+      await page.waitForTimeout(240);
+      assert.equal(+(await data()).time,at);
+      assert.equal(+(await data()).side,0);
       await page.mouse.click(385,225);
       await until('time',at+.95);
       assert.equal(+(await data()).side,sign);
