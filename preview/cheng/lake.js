@@ -131,7 +131,35 @@ function wilderness(scene,lite) {
 
 // 小波来自同一张高度场。浪峰过阈值后，短暂放大成能包住整座家的水体。
 // 顶部先破，水脚向外奔，几何深度自然露出原地的屋脊、窗和门。
-const displacement=noise+`
+const surgeSurface=noise+`
+vec3 surgeAt(vec3 pos,float t,float time,float bias){
+  vec2 p=pos.xz;
+  float rise=smoothstep(.0,2.09,t), fall=smoothstep(2.41,4.44,t);
+  float surge=rise*(1.-fall*fall);
+  vec2 q=p-vec2(bias*(1.-.87*rise)-.4,-1.1);
+  float eddy=fbm(q*.35-time*vec2(.42,.18))-.48;
+  float radius=length(q/vec2(1.,.82));
+  float edge=radius+1.93*eddy+.42*sin(q.x*1.7+t*2.)+.26*cos(q.y*3.+q.x);
+  // 高处的水先向外甩成一圈薄唇，背风侧先破。合浪的重心也决定破口的位置。
+  vec2 dir=q/max(.1,length(q));
+  float lean=clamp(.29*bias-.32,-.82,.62);
+  float angle=atan(dir.y,dir.x+.00001);
+  float sheet=5.1+rise*4.7+fall*5.2;
+  float fringe=sin(5.*angle+1.4*t)+.42*cos(9.*angle-.8*t)+1.24*eddy;
+  float crest=exp(-pow(abs((edge-sheet+2.)*1.17),2.));
+  float crown=1.-smoothstep(.39*sheet,sheet+2.77,edge);
+  float tear=smoothstep(2.36,3.89,t+lean*q.x*.14+.54*eddy+.11*fringe);
+  float low=exp(-abs(edge-(sheet+1.14))*.81);
+  float skirt=low*(1.13+fringe*.45);
+  float wall=surge*(1.-tear*.82)*(crown*(13.18+eddy*2.8+.34*q.x*lean)
+    +crest*(2.94+1.7*fringe)*smoothstep(0.,.98,rise));
+  pos.xz+=surge*dir*crest*(1.22+.4*fringe);
+  pos.x+=wall*lean*.21;
+  pos.z+=wall*.117;
+  pos.y+=wall+skirt*surge*1.87;
+  return pos;
+}`;
+const displacement=surgeSurface+`
 uniform sampler2D field;
 uniform float emergence,time,bias;
 varying vec3 world;
@@ -141,18 +169,11 @@ void main(){
   float t=emergence;
   vec2 coord=(p-vec2(0.,4.))*3./97.+.5;
   float ripple=texture2D(field,coord).r-128./255.;
-  float rise=smoothstep(.0,2.23,t), fall=smoothstep(2.59,4.47,t);
-  float surge=rise*(1.-fall*fall);
-  vec2 q=p-vec2(bias*(1.-.87*rise)-.4,-1.1);
-  float eddy=fbm(q*.35-time*vec2(.42,.18))-.48;
-  float radius=length(q/vec2(1.,.82));
-  float edge=radius+1.93*eddy+.42*sin(q.x*1.7+t*2.)+.26*cos(q.y*3.+q.x);
-  float crown=1.-smoothstep(3.8*rise,6.5+rise*8.2+3.*fall,edge);
-  float skirt=exp(-abs(edge-(4.+rise*7.+fall*5.5))*.64);
-  float wall=crown*surge*(16.4+3.*eddy+1.4*sin(q.x*.55+t*1.6)+.4*cos(q.y*1.61));
+  pos.xyz=surgeAt(pos.xyz,t,time,bias);
+  float radius=length((p-vec2(-.4,-1.1))/vec2(1.,.82));
   float wake=radius-8.-max(0.,t-3.3)*5.;
   float ring=smoothstep(3.3,4.4,t)*(1.-smoothstep(4.5,6.5,t));
-  pos.y+=wall+skirt*surge*1.87+ripple*.37+ring*sin(wake*2.)*exp(-abs(wake)*.31)*.74;
+  pos.y+=ripple*.37+ring*sin(wake*2.)*exp(-abs(wake)*.31)*.74;
   world=pos.xyz;
   gl_Position=projectionMatrix*viewMatrix*pos;
 }`;
@@ -217,15 +238,20 @@ void main(){
     float rim=pow(1.-abs(dot(norm,view)),2.);
     vec2 track=vec2(p.x+.29*p.y,y+time*5.);
     float run=fbm(track*vec2(2.95,.25)+a*.78);
-    float foam=smoothstep(.58,.82,run+.25*rim);
+    float froth=fbm(p*1.13+vec2(y*.63+time,time*1.12));
+    float curl=smoothstep(6.2,14.,y)*smoothstep(.39,.72,froth+rim*.41);
+    float foam=smoothstep(.66,.86,run+.23*rim);
     float stripe=pow(max(.0,1.-abs(run-.54)*9.),3.);
     vec2 lens=vec2(norm.x*.056+(run-.5)*.095,norm.y*.035)+offset;
     vec3 room=texture2D(through,clamp(uv+lens*(1.-.82*smoothstep(2.,3.83,emergence)),.001,.999)).rgb;
     float visible=smoothstep(1.18,2.46,emergence);
-    vec3 veil=mix(vec3(.018,.105,.145),vec3(.064,.32,.37),run);
+    vec3 veil=mix(vec3(.005,.058,.104),vec3(.027,.202,.244),run);
+    float glimmer=smoothstep(.62,.91,abs(dot(norm,normalize(vec3(.35,.51,.84)))));
+    veil+=glimmer*glimmer*vec3(.16,.231,.247)*(.37+froth);
     veil+=ref*.26+vec3(.23,.42,.45)*(.74*rim+.66*foam+.23*stripe);
     veil+=vec3(1.,.71,.39)*(.52*foam+.22*stripe)*smoothstep(1.,14.,y);
     veil=mix(veil,room*vec3(.83,1.06,1.21),visible*(.74-.23*rim-.42*foam));
+    veil=mix(veil,vec3(.79,.94,.98),curl*.68);
     col=mix(col,veil,smoothstep(.03,.62,y));
   }
   col+=vec3(.26,.5,.54)*shine+vec3(.96,.75,.38)*impact*.38*max(0.,a+b*1.4);
@@ -234,7 +260,7 @@ void main(){
 }`;
 
 // 水线破开的一刻，每粒水珠只向上一次。喷出的水随后回落到原来的水面。
-function droplets(scene,emergence) {
+function droplets(scene,{emergence,bias,time}) {
   const rng=random(612);
   const spray=new T.BufferGeometry();
   const p=[],timing=[];
@@ -246,28 +272,47 @@ function droplets(scene,emergence) {
       timing.push(at+span*rng(),1.13+3.92*rng()**2,a);
     }
   }
+  // 取水膜在该粒水珠离开一刻的曲面坐标，分束向外抛，和底下的浪共用重心。
+  for(let i=0;i<57;i++){
+    const a=i*2.39996,at=1.21+1.47*rng(),r=6.46+1.46*rng();
+    for(let j=0;j<52;j++){
+      const u=a+(rng()-.5)*.141;
+      p.push(-.4+Math.cos(u)*r,1.,-1.1+Math.sin(u)*r*.82);
+      timing.push(at+rng()*.191,1.71+3.37*rng(),u);
+    }
+  }
   spray.setAttribute('position',new T.Float32BufferAttribute(p,3));
   spray.setAttribute('timing',new T.Float32BufferAttribute(timing,3));
   const material=new T.ShaderMaterial({
     transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-    uniforms:{emergence,highlight:{value:haloTexture()}},
-    vertexShader:`
+    uniforms:{emergence,bias,time,highlight:{value:haloTexture()}},
+    vertexShader:surgeSurface+`
       attribute vec3 timing;
-      uniform float emergence;
+      uniform float emergence,time,bias;
       varying float foam;
+      varying float upper;
       void main(){
         float t=max(0.,emergence-timing.x);
         vec3 pos=position+vec3(cos(timing.z)*.97,timing.y-4.91*t,sin(timing.z)*1.32)*t;
         foam=smoothstep(.02,.17,pos.y)*smoothstep(.0,.09,t);
+        upper=step(.5,position.y);
+        if(upper>.5){
+          vec3 base=surgeAt(vec3(position.x,0.,position.z),timing.x,time-t,bias);
+          vec2 speed=vec2(cos(timing.z),sin(timing.z))*(1.9+timing.y*.92);
+          pos=base+t*vec3(speed.x,timing.y-4.91*t,speed.y);
+          foam=.49*smoothstep(.0,.07,t)*smoothstep(4.,9.,base.y)*(1.-smoothstep(.3,1.01,t));
+        }
         vec4 mv=modelViewMatrix*vec4(pos,1.);
-        gl_PointSize=clamp(176./(-mv.z),1.,12.);
+        gl_PointSize=clamp(mix(176.,30.+timing.y*5.,upper)/(-mv.z),1.,12.);
         gl_Position=projectionMatrix*mv;
       }
     `,fragmentShader:`
       uniform sampler2D highlight;
       varying float foam;
+      varying float upper;
       void main(){
-        gl_FragColor=vec4(1.,.89,.61,texture2D(highlight,gl_PointCoord).a*foam);
+        float drop=texture2D(highlight,gl_PointCoord).a;
+        gl_FragColor=vec4(mix(vec3(1.,.89,.61),vec3(.6,.87,1.),upper),pow(drop,1.-.32*upper)*foam);
       }
     `
   });
@@ -302,7 +347,7 @@ export function lake(scene, renderer, camera, house, model,lite) {
   scene.add(air,surface);
   wilderness(scene,lite);
   const wind=reeds(scene);
-  const spray=droplets(scene,uniforms.emergence);
+  const spray=droplets(scene,uniforms);
 
   let shadowReady=false;
   function render(time,progress,glimpse,push,openedAt) {
