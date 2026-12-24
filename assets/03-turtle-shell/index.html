@@ -1,0 +1,1395 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>龟甲 · 烧甲裂纹</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh;touch-action:none}
+#scrim{position:fixed;left:0;right:0;bottom:0;height:26vh;pointer-events:none;background:linear-gradient(to top,rgba(3,2,1,.88) 0%,rgba(3,2,1,.60) 36%,rgba(3,2,1,0) 100%)}
+#bar{position:fixed;left:50%;bottom:max(14px,3.2vh);transform:translateX(-50%);width:min(86vw,460px);display:flex;flex-direction:column;align-items:center;gap:7px}
+#chips{display:flex;gap:6px;flex-wrap:nowrap;justify-content:center;align-items:baseline;min-height:28px}
+#chips span.lab{padding:2px 2px 2px 0;color:rgba(214,184,132,.5);font:13px/1.9 "Kaiti SC","STKaiti","KaiTi","楷体","AR PL UKai CN","Noto Serif CJK SC","Songti SC",serif;letter-spacing:.2em;white-space:nowrap}
+#chips button{padding:2px 10px;background:none;border:none;border-bottom:1px solid rgba(214,184,132,.26);color:rgba(232,214,176,.78);font:15px/1.5 "Kaiti SC","STKaiti","KaiTi","楷体","AR PL UKai CN","Noto Serif CJK SC","Songti SC",serif;letter-spacing:.14em;cursor:pointer;white-space:nowrap;transition:color .25s,border-color .25s}
+#chips button:hover{border-color:rgba(214,184,132,.75);color:#f1e2bd}
+#chips button.on{border-color:rgba(232,200,140,.95);color:#f6e8c4}
+#ask{width:100%;box-sizing:border-box;padding:5px 8px 6px;background:none;border:none;border-bottom:1px solid rgba(214,184,132,.42);color:#e2cfa8;font:18px/1.4 "Kaiti SC","STKaiti","KaiTi","楷体","AR PL UKai CN","Noto Serif CJK SC","Songti SC",serif;letter-spacing:.18em;text-align:center;outline:none}
+#ask:focus{border-bottom-color:rgba(232,200,140,.9)}
+#ask::placeholder{color:rgba(214,184,132,.62)}
+@media (pointer:coarse){#chips button{padding:9px 14px;font-size:16px}}
+@media (max-height:480px){#bar{bottom:8px;gap:4px}#ask{padding:2px 8px 3px;font-size:16px}#scrim{height:36vh}}
+#hud{position:fixed;left:14px;bottom:12px;font:12px/1.6 ui-monospace,Menlo,Consolas,monospace;color:#9a8a72;opacity:.5;white-space:pre;pointer-events:none;user-select:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" class="hud"></div>
+<div id="scrim"></div>
+<div id="bar"><div id="chips"></div><input id="ask" type="text" maxlength="60" autocomplete="off" spellcheck="false" aria-label="所问何事"></div>
+<script>
+'use strict';
+(function(){
+// ───────── 入口与参数 ─────────
+const Q = new URLSearchParams(location.search);
+const SHOT = Q.get('shot');
+const canvas = document.getElementById('c');
+const hud = document.getElementById('hud');
+const gl = canvas.getContext('webgl2', {antialias:false, alpha:false, depth:false, stencil:false, powerPreference:'high-performance', preserveDrawingBuffer: !!SHOT});
+if (!gl) { hud.textContent = '这个页面需要 WebGL2。'; return; }
+const HDR = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+gl.getExtension('OES_texture_float_linear');
+let LOW = Q.get('q') === 'low';
+let scale = +(Q.get('scale') || 1);   // 渲染分辨率缩放（自动降级用；?scale=0.7 可手动指定）
+const SHOW_FPS = Q.get('fps') === '1';
+const NOGRADE = Q.get('nodegrade') === '1';   // 调试：关掉自动降级
+const IFMT = HDR ? gl.RGBA16F : gl.RGBA8;
+
+// ───────── 小工具 ─────────
+const clamp = (x,a,b) => Math.min(b, Math.max(a, x));
+const lerp = (a,b,t) => a + (b-a)*t;
+const smooth = (a,b,x) => { const t = clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); };
+const ease = (g) => 1 - Math.pow(1-clamp(g,0,1), 2.2);
+const v3 = {
+  sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],
+  dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
+  cross:(a,b)=>[a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]],
+  norm:(a)=>{ const l=Math.hypot(a[0],a[1],a[2])||1; return [a[0]/l,a[1]/l,a[2]/l]; },
+};
+const M4 = {
+  mul(a,b){ const o=new Float32Array(16); for(let c=0;c<4;c++) for(let r=0;r<4;r++){ let s=0; for(let k=0;k<4;k++) s+=a[k*4+r]*b[c*4+k]; o[c*4+r]=s; } return o; },
+  persp(fovy, asp, n, f){ const t=1/Math.tan(fovy/2), o=new Float32Array(16); o[0]=t/asp; o[5]=t; o[10]=(f+n)/(n-f); o[11]=-1; o[14]=2*f*n/(n-f); return o; },
+  lookAt(e,c,u){ const z=v3.norm(v3.sub(e,c)), x=v3.norm(v3.cross(u,z)), y=v3.cross(z,x);
+    return new Float32Array([x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0, -v3.dot(x,e),-v3.dot(y,e),-v3.dot(z,e),1]); },
+  // 平移 · 绕 Y · 绕 X · 绕 Z
+  trs(t, yaw, rx, rz){
+    const cy=Math.cos(yaw), sy=Math.sin(yaw), cx=Math.cos(rx), sx=Math.sin(rx), cz=Math.cos(rz), sz=Math.sin(rz);
+    const Ry=[cy,0,-sy,0, 0,1,0,0, sy,0,cy,0, 0,0,0,1];
+    const Rx=[1,0,0,0, 0,cx,sx,0, 0,-sx,cx,0, 0,0,0,1];
+    const Rz=[cz,sz,0,0, -sz,cz,0,0, 0,0,1,0, 0,0,0,1];
+    const T=[1,0,0,0, 0,1,0,0, 0,0,1,0, t[0],t[1],t[2],1];
+    return M4.mul(T, M4.mul(Ry, M4.mul(Rx, Rz)));
+  },
+};
+function compile(type, src){
+  const s=gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)){ console.error(gl.getShaderInfoLog(s)); throw new Error('shader'); }
+  return s;
+}
+function program(vs, fs){
+  const p=gl.createProgram(); gl.attachShader(p, compile(gl.VERTEX_SHADER, vs)); gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+  if(!gl.getProgramParameter(p, gl.LINK_STATUS)){ console.error(gl.getProgramInfoLog(p)); throw new Error('link'); }
+  const u={}; const n=gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for(let i=0;i<n;i++){ const info=gl.getActiveUniform(p,i); u[info.name.replace(/\[0\]$/,'')]=gl.getUniformLocation(p, info.name); }
+  return {p, u};
+}
+function mesh(pos, nor, idx){
+  const vao=gl.createVertexArray(); gl.bindVertexArray(vao);
+  const b1=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b1); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pos),gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+  const b2=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b2); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(nor),gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1,3,gl.FLOAT,false,0,0);
+  const b3=gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,b3); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(idx),gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+  return {vao, count: idx.length, bufs:[b1,b2,b3]};
+}
+function freeMesh(m){ if(!m) return; gl.deleteVertexArray(m.vao); for (const b of m.bufs) gl.deleteBuffer(b); }
+function quadMesh(xy){
+  const vao=gl.createVertexArray(); gl.bindVertexArray(vao);
+  const b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(xy),gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  const ib=gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array([0,1,2,0,2,3]),gl.STATIC_DRAW);
+  gl.bindVertexArray(null); return {vao, count:6};
+}
+
+// ───────── 场景常量 ─────────
+const CANDLE = [-0.82, 0, -0.30];           // 蜡烛位置
+const WAX_H = 0.86, WAX_R = 0.105;
+const FLAME_H = 0.27;
+const FLAME_BASE = [CANDLE[0], WAX_H + 0.035, CANDLE[2]];
+const FLAME_TIP = [CANDLE[0], WAX_H + 0.035 + FLAME_H*0.86, CANDLE[2]];
+const LIGHT_POS = [CANDLE[0], WAX_H + 0.14, CANDLE[2]];
+const HEAT_PT = [CANDLE[0], FLAME_TIP[1] - 0.02, CANDLE[2]];             // 火苗烧到壳体上的位置：焰尖正好舔着钻凿，钻凿在火苗上方看得见
+const Z_HELD = CANDLE[2] - 0.19;            // 举起时壳体所在的竖直面：在蜡烛后面一指宽，火苗够得着背面
+const REST = [0.20, 0.012, -0.05], REST_YAW = 1.20;   // 静置位置；长轴朝向镜头
+const THICK = 0.042;
+
+// ───────── 这一片甲的参数（每片略不同）─────────
+let S = null;
+function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function makeShell(seed){
+  const r=mulberry32(seed>>>0), o={seed: seed>>>0};
+  o.PL=0.965+0.035*r(); o.PW=0.565+0.065*r();                       // 半长、半宽
+  o.notchF=0.035+0.040*r(); o.notchB=0.10+0.08*r();                  // 前缘、后缘的缺口
+  o.bulge=0.07+0.06*r(); o.bridge=0.17+0.05*r();                     // 两侧鼓出、甲桥上翘的高度
+  o.seams=[-0.56,-0.24,0.16,0.46,0.72].map(x=>x+(r()-0.5)*0.06);     // 五道横缝的位置
+  for(let i=1;i<5;i++) if (o.seams[i]-o.seams[i-1]<0.22) o.seams[i]=o.seams[i-1]+0.22;
+  if (o.seams[4]>0.80) o.seams[4]=0.80;
+  o.zb=0.45+0.04*r(); o.N=20+Math.floor(r()*5);                       // 中央盾片区半宽、缘盾片数
+  o.ring=0.060+0.050*r(); o.areola=0.45+0.30*r();                    // 生长纹、盾片中心的深浅
+  const t=r();
+  o.tint = t<0.33 ? [1.04,1.00,0.93] : (t<0.66 ? [0.97,0.985,1.00] : [1.03,0.975,0.97]);   // 骨色：偏黄 / 偏灰 / 偏粉
+  o.zaoLen=0.095+0.020*r(); o.zuanR=0.032+0.006*r();                 // 凿的长（半轴）、钻的半径
+  o.hollows=[];
+  for (const x of [-0.40,-0.04,0.31,0.59]) for (const sgn of [1,-1]) o.hollows.push({ x: x+(r()-0.5)*0.06, z: sgn*(0.20+(r()-0.5)*0.024), sgn });
+  o.maxZ=o.PW*(1+o.bulge);
+  o.domeY=REST[1]+o.bridge;                                          // 背面朝上时壳体原点的高度：甲桥着地
+  return o;
+}
+
+// ───────── 几何：龟腹甲（浅盘状，两侧甲桥上翘）─────────
+function angDiff(a,b){ let d=a-b; while(d>Math.PI) d-=2*Math.PI; while(d<-Math.PI) d+=2*Math.PI; return d; }
+function outlineR(t){
+  const d0=Math.abs(angDiff(t,0)), d1=Math.abs(angDiff(t,Math.PI));
+  return (1-S.notchF*Math.exp(-d0*d0/0.0121))*(1-S.notchB*Math.exp(-d1*d1/0.0256));   // 前缘浅缺口、后缘较深缺口
+}
+function outline(t){
+  const c=Math.cos(t), s=Math.sin(t), r=outlineR(t);
+  return [S.PL*c*r, S.PW*(1+S.bulge*(1-c*c))*s*r];
+}
+function plateY(x,z){
+  const xn=clamp(x/S.PL,-1,1), wf=S.PW*(1+S.bulge*(1-xn*xn)), zn=z/Math.max(wf,1e-3);
+  const rr=Math.hypot(xn,zn), rho=Math.min(1,rr), side=Math.abs(zn)/Math.max(rr,1e-4);
+  return S.bridge*Math.pow(smooth(0.68,1.0,rho),1.5)*Math.pow(side,1.4) + 0.035*smooth(0.75,1.0,rho)*(1-side) + 0.035*(1-rho*rho);
+}
+function buildPlate(){
+  const NS=60, NT=200, pos=[], nor=[], bpos=[], bnor=[], idx=[], bidx=[];
+  for(let i=0;i<=NS;i++){
+    const s=i/NS, th=THICK*(1-0.75*smooth(0.88,1.0,s));
+    for(let j=0;j<=NT;j++){
+      const t=j/NT*2*Math.PI, o=outline(t), x=o[0]*s, z=o[1]*s, y=plateY(x,z);
+      const e=2e-3, gx=(plateY(x+e,z)-plateY(x-e,z))/(2*e), gz=(plateY(x,z+e)-plateY(x,z-e))/(2*e);
+      const l=Math.hypot(gx,1,gz), nx=-gx/l, ny=1/l, nz=-gz/l;
+      pos.push(x,y,z); nor.push(nx,ny,nz);
+      bpos.push(x-nx*th, y-ny*th, z-nz*th); bnor.push(-nx,-ny,-nz);
+    }
+  }
+  for(let i=0;i<NS;i++) for(let j=0;j<NT;j++){
+    const a=i*(NT+1)+j, b=a+1, c=a+(NT+1), d=c+1;
+    idx.push(a,c,b, b,c,d); bidx.push(a,b,c, b,d,c);
+  }
+  return {front: mesh(pos,nor,idx), back: mesh(bpos,bnor,bidx)};
+}
+function buildCandle(){
+  const N=40, M=14, pos=[], nor=[], idx=[];
+  for(let i=0;i<=M;i++){
+    const h=i/M, y=h*WAX_H, r=WAX_R*(1+0.03*Math.sin(h*3.0));
+    for(let j=0;j<=N;j++){ const a=j/N*2*Math.PI, c=Math.cos(a), s=Math.sin(a); pos.push(CANDLE[0]+c*r, y, CANDLE[2]+s*r); nor.push(c,0,s); }
+  }
+  for(let i=0;i<M;i++) for(let j=0;j<N;j++){ const a=i*(N+1)+j, b=a+1, c=a+(N+1), d=c+1; idx.push(a,b,c, b,d,c); }
+  const base=pos.length/3;
+  pos.push(CANDLE[0], WAX_H-0.018, CANDLE[2]); nor.push(0,1,0);
+  for(let j=0;j<=N;j++){ const a=j/N*2*Math.PI; pos.push(CANDLE[0]+Math.cos(a)*WAX_R, WAX_H, CANDLE[2]+Math.sin(a)*WAX_R); nor.push(0,1,0); }
+  for(let j=0;j<N;j++) idx.push(base, base+2+j, base+1+j);
+  return mesh(pos,nor,idx);
+}
+function buildWick(){
+  const N=8, pos=[], nor=[], idx=[], y0=WAX_H-0.018, y1=WAX_H+0.04, r=0.007;
+  for(let i=0;i<2;i++){ const y=i?y1:y0; for(let j=0;j<=N;j++){ const a=j/N*2*Math.PI; pos.push(CANDLE[0]+Math.cos(a)*r, y, CANDLE[2]+Math.sin(a)*r); nor.push(Math.cos(a),0,Math.sin(a)); } }
+  for(let j=0;j<N;j++){ const a=j, b=j+1, c=j+N+1, d=c+1; idx.push(a,b,c, b,d,c); }
+  return mesh(pos,nor,idx);
+}
+const G = {
+  plateFront: null, plateBack: null,
+  table: mesh([-8,0,-8, 8,0,-8, 8,0,8, -8,0,8],[0,1,0, 0,1,0, 0,1,0, 0,1,0],[0,1,2, 0,2,3]),
+  wax: buildCandle(),
+  wick: buildWick(),
+  flame: quadMesh([-1,0, 1,0, 1,1, -1,1]),
+  quad: quadMesh([-1,-1, 1,-1, 1,1, -1,1]),
+};
+function rebuildPlate(){
+  freeMesh(G.plateFront); freeMesh(G.plateBack);
+  const pl=buildPlate(); G.plateFront=pl.front; G.plateBack=pl.back;
+}
+
+// ───────── 着色器 ─────────
+const VS_LIT = `#version 300 es
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNor;
+uniform mat4 uModel, uViewProj;
+out vec3 vWorld, vNormal, vLocal;
+void main(){
+  vec4 w = uModel*vec4(aPos,1.0);
+  vWorld = w.xyz; vLocal = aPos; vNormal = mat3(uModel)*aNor;
+  gl_Position = uViewProj*w;
+}`;
+
+const FS_LIT = `#version 300 es
+precision highp float;
+in vec3 vWorld, vNormal, vLocal;
+out vec4 o;
+uniform int uMat;
+uniform mat4 uModel;
+uniform vec3 uCam, uLightPos, uLightCol, uFillDir, uFillCol, uPlateCtr;
+uniform vec3 uPlateX, uPlateY, uPlateZ;      // 壳体局部三轴在世界里的方向
+uniform vec2 uDim;                           // 壳体的半长、半宽
+uniform float uSeams[5];
+uniform vec4 uScute;                         // 中央盾片区半宽、缘盾片数、生长纹强度、盾片中心深浅
+uniform vec4 uShape;                         // 半长、半宽、前缘缺口、后缘缺口
+uniform float uBulge;
+uniform vec3 uTint;
+uniform float uTime, uWaxH, uSpot, uCrackGlow;
+uniform vec2 uHeatPt;
+uniform sampler2D uCrack, uHollow, uInscr;
+uniform vec4 uHot[12];
+
+float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+  return mix(mix(h21(i),h21(i+vec2(1.0,0.0)),f.x), mix(h21(i+vec2(0.0,1.0)),h21(i+vec2(1.0,1.0)),f.x), f.y); }
+float fbm(vec2 p){ float a=0.5, s=0.0; for(int i=0;i<4;i++){ s+=a*vn(p); p=p*2.03+17.1; a*=0.5; } return s; }
+
+// 轮廓的归一化半径（与 JS 的 outline 一致）
+float outlineR(float t){
+  float d0=abs(t), d1=abs(abs(t)-3.14159265);
+  return (1.0-uShape.z*exp(-d0*d0/0.0121))*(1.0-uShape.w*exp(-d1*d1/0.0256));
+}
+// 甲面纹样：x=到最近盾缝的距离, y=生长纹相位, z=盾片随机数, w=是否中央区域
+vec4 scute(vec2 p){
+  float ax=p.x, az=abs(p.y);
+  float zm=0.011*(abs(fract(ax*26.0)-0.5)*2.0-0.5);          // 千里路：锯齿状中缝
+  float az2=max(az-zm, 0.0);
+  float zb=uScute.x*(1.0-0.08*ax*ax);
+  float zr=az/uScute.x;
+  float arc=0.035*zr*zr;                                     // 横缝向两端弯
+  float wob=0.004*sin(az*86.0+ax*9.0)+0.002*sin(az*173.0+1.7);
+  if (az2<zb && abs(ax)<0.93) {
+    float e[5]=float[5](uSeams[0],uSeams[1],uSeams[2],uSeams[3],uSeams[4]);
+    int k=0; float lo=-1.0;
+    for(int i=0;i<5;i++){ float ei=e[i]+wob-arc; if(ax>ei){ k=i+1; lo=ei; } }
+    float hi=(k<5)? e[k]+wob-arc : 1.0;
+    float cx=0.5*(lo+hi), hx=0.5*(hi-lo), cz=0.5*zb, hz=0.5*zb;
+    vec2 q=vec2(abs(ax-cx)/hx, abs(az2-cz)/hz);
+    float d=pow(pow(q.x,4.0)+pow(q.y,4.0),0.25);
+    return vec4((1.0-d)*min(hx,hz), d*7.0+h21(vec2(float(k),sign(p.y)))*0.3, h21(vec2(float(k)*1.7+0.3, sign(p.y)*3.1+2.0)), 1.0);
+  }
+  float zn=az/(uShape.y*(1.0+uBulge*(1.0-ax*ax)));
+  float t=atan(zn,ax);
+  float ct=cos(t);
+  float R=outlineR(t)*length(vec2(ct,(1.0+uBulge*(1.0-ct*ct))*sin(t)));
+  float w=length(vec2(ax,zn))/max(R,1e-3);
+  float N=uScute.y, dt=6.2831853/N;
+  float m=floor(t/dt+0.5*N);
+  float tc=(m+0.5)*dt-3.14159265;
+  float da=abs(t-tc)*w*uShape.y;
+  float dOut=(1.0-w)*uShape.y;
+  float dIn=max(min(az-zb, 0.93-abs(ax)), 0.0);
+  return vec4(min(min(da,dOut),dIn), (1.0-w)*9.0+h21(vec2(m,7.0))*0.3, h21(vec2(m*2.3+1.1,9.7)), 0.0);
+}
+float relief(vec2 p){
+  vec4 sc=scute(p);
+  float seam=1.0-smoothstep(0.0,0.012,sc.x);
+  float ring=1.0-smoothstep(0.02,0.16,abs(fract(sc.y)-0.5));
+  return -seam + 0.07*ring;
+}
+
+// 正面（外侧）：盾片、生长纹、兆纹、卜辞
+vec3 shadePlateFront(vec3 P, vec3 N, vec3 V){
+  vec2 p=vLocal.xz;
+  vec4 sc=scute(p);
+  float seam=1.0-smoothstep(0.0015,0.009,sc.x);
+  float ring=1.0-smoothstep(0.02,0.16,abs(fract(sc.y)-0.5));
+  float areola=sc.w*(1.0-smoothstep(0.05,0.55,sc.y/7.0));
+  vec3 bone=mix(vec3(0.82,0.77,0.66), vec3(0.56,0.47,0.33), areola*uScute.w+sc.z*0.25);
+  bone*=uTint;
+  bone*=1.0-uScute.z*ring*(0.55+0.45*sc.z);
+  bone*=0.84+0.30*fbm(p*5.0+3.0*sc.z);
+  bone*=0.94+0.12*vn(p*70.0);
+  bone*=0.97+0.06*sin(atan(p.y,p.x)*140.0+sc.z*40.0);
+  bone=mix(bone, vec3(0.20,0.15,0.10), seam*0.8);
+  float e=0.004;
+  vec3 g=vec3(relief(p+vec2(e,0.0))-relief(p-vec2(e,0.0)), 0.0, relief(p+vec2(0.0,e))-relief(p-vec2(0.0,e)))/(2.0*e);
+  vec3 gw=mat3(uModel)*g;
+  N=normalize(N-(gw-N*dot(gw,N))*0.020);
+  // 裂纹贴图：R=裂缝, G=焦痕, B=崩口
+  vec2 uv=vec2((p.x+1.0)*0.5, (p.y+0.7)/1.4);
+  vec3 ck=texture(uCrack, uv).rgb;
+  // 裂缝是凹槽：边缘一侧受光、一侧背光
+  float te=1.5/2048.0;
+  vec3 cg=vec3(texture(uCrack, uv+vec2(te,0.0)).r-texture(uCrack, uv-vec2(te,0.0)).r, 0.0, texture(uCrack, uv+vec2(0.0,te)).r-texture(uCrack, uv-vec2(0.0,te)).r)*vec3(2.0,1.0,1.4);
+  vec3 cgw=mat3(uModel)*cg;
+  N=normalize(N+(cgw-N*dot(cgw,N))*0.55);
+  vec3 hm=texture(uHollow, uv).rgb;                 // 背面的钻凿：R=凿（薄） G=钻（更薄）
+  float hol=clamp(hm.r*0.55+hm.g*0.85, 0.0, 1.0);
+  bone*=1.0-0.13*hol;
+  float core=clamp(ck.r,0.0,1.0), scorch=clamp(ck.g,0.0,1.0), halo=clamp(ck.b,0.0,1.0);
+  bone=mix(bone, bone*vec3(0.48,0.34,0.22), scorch*0.85);
+  bone*=1.0-0.32*halo;
+  bone=mix(bone, vec3(0.012,0.010,0.008), core);
+  vec4 it=texture(uInscr, uv);                                // 刻辞：R=刻痕 G=远侧一道受光边
+  float insc=clamp(it.r,0.0,1.0);
+  float rim=clamp(it.g-it.r,0.0,1.0);
+  bone=mix(bone, vec3(0.045,0.032,0.022), clamp(insc*1.4,0.0,1.0)*0.92);
+  // 光
+  vec3 Lv=uLightPos-P; float d=length(Lv); vec3 L=Lv/d;
+  float att=1.0/(1.0+1.7*d*d);
+  float ndl=dot(N,L);
+  float diff=max((ndl+0.22)/1.22,0.0);
+  float fill=max(dot(N,uFillDir),0.0);
+  vec3 direct=uLightCol*att*diff;
+  vec3 col=bone*(direct + uFillCol*fill + vec3(0.006,0.007,0.010));
+  col+=rim*direct*0.07;
+  vec3 H=normalize(L+V);
+  col+=uLightCol*att*pow(max(dot(N,H),0.0),42.0)*0.16;
+  // 透光：火在甲的背面
+  float back=max(-ndl,0.0);
+  float thin=(0.45+0.55*smoothstep(0.0,0.05,sc.x))*(1.0+1.9*hol)*(1.0+0.8*insc);
+  float dhL=length(P-uLightPos);
+  float conc=exp(-dhL*dhL/0.20);
+  col+=bone*vec3(1.0,0.42,0.14)*uLightCol*att*pow(back,1.4)*thin*(0.10+0.90*conc)*0.85;
+  col+=vec3(1.0,0.55,0.22)*uLightCol*att*back*pow(conc,5.0)*0.30;
+  // 余烬
+  vec3 em=vec3(0.0);
+  for(int i=0;i<12;i++){                                      // 前 8 个是钻凿处的余烬，后 4 个是裂纹尖端
+    vec4 h=uHot[i]; if(h.z<=0.002) continue;
+    vec2 dd=(uv-h.xy)*vec2(2.0,1.4); float d2=dot(dd,dd);
+    if(i<8) em+=vec3(1.0,0.27,0.045)*h.z*(exp(-d2/0.0060)*1.6+exp(-d2/0.030)*0.5);
+    else em+=vec3(1.0,0.32,0.06)*h.z*exp(-d2/(h.w*h.w));
+  }
+  col+=em*(1.6+4.0*core+0.9*bone);
+  col+=vec3(1.0,0.50,0.17)*core*uLightCol*att*back*(0.35+0.65*conc)*5.0;
+  return col;
+}
+
+// 背面（内侧）：钻凿的灼穴、灼痕；贯穿的裂纹在这里也是一道暗线
+vec3 shadePlateBack(vec3 P, vec3 N, vec3 V){
+  vec2 p=vLocal.xz;
+  vec2 uv=vec2((p.x+1.0)*0.5, (p.y+0.7)/1.4);
+  vec3 hm=texture(uHollow, uv).rgb;                           // R=凿（枣核形长槽） G=钻（圆窝）
+  float depth=clamp(hm.r*0.55+hm.g*0.85, 0.0, 1.0);
+  vec4 sc=scute(p);
+  float seam=1.0-smoothstep(0.0015,0.009,sc.x);
+  vec3 ck=texture(uCrack, uv).rgb;
+  float core=clamp(ck.r,0.0,1.0), scorch=clamp(ck.g,0.0,1.0);
+  vec3 bone=vec3(0.54,0.46,0.34)*(0.80+0.40*fbm(p*4.0+9.0))*uTint;
+  bone*=0.95+0.10*vn(p*64.0);
+  bone=mix(bone, bone*0.52, seam*0.7);
+  bone=mix(bone, bone*vec3(0.40,0.29,0.20), scorch*0.85);
+  bone*=1.0-0.55*depth;
+  bone=mix(bone, vec3(0.012,0.010,0.008), core*0.9);
+  // 钻凿是凹坑：边缘一侧受光、一侧背光
+  float te=1.5/1024.0;
+  vec4 hx4=texture(uHollow, uv+vec2(te,0.0))-texture(uHollow, uv-vec2(te,0.0));
+  vec4 hz4=texture(uHollow, uv+vec2(0.0,te))-texture(uHollow, uv-vec2(0.0,te));
+  vec3 hg=vec3(hx4.r*0.55+hx4.g*0.85, 0.0, hz4.r*0.55+hz4.g*0.85)*vec3(2.0,1.0,1.4);
+  vec3 hgw=mat3(uModel)*hg;
+  N=normalize(N+(hgw-N*dot(hgw,N))*1.1);
+  // 光
+  vec3 Lv=uLightPos-P; float d=length(Lv); vec3 L=Lv/d;
+  float att=1.0/(1.0+1.7*d*d);
+  float ndl=dot(N,L);
+  float diff=max((ndl+0.18)/1.18,0.0);
+  float fill=max(dot(N,uFillDir),0.0);
+  vec3 col=bone*(uLightCol*att*diff + uFillCol*fill + vec3(0.006,0.007,0.010));
+  vec3 H=normalize(L+V);
+  col+=uLightCol*att*pow(max(dot(N,H),0.0),26.0)*0.05;
+  // 余烬：烧着的那处钻凿变成橙红。壳体被火苗照得很亮，叠加上去会被冲淡，所以这里是「换成」而不是「加上」
+  float em=0.0;
+  for(int i=0;i<8;i++){
+    vec4 h=uHot[i]; if(h.z<=0.002) continue;
+    vec2 dd=(uv-h.xy)*vec2(2.0,1.4); float d2=dot(dd,dd);
+    em+=h.z*(exp(-d2/0.0060)+0.35*exp(-d2/0.030))*(0.6+0.8*depth);
+  }
+  col=mix(col, vec3(3.2,0.36,0.04)*(0.75+0.5*em), clamp(em,0.0,1.0)*0.92);
+  // 火苗舔到的地方：一片暖光，跟着火苗走，让访客看得见火在烧哪儿
+  float sd=length(p-uHeatPt);
+  col=mix(col, vec3(2.6,0.55,0.10), clamp(uSpot*(exp(-sd*sd/0.0030)+0.55*exp(-sd*sd/0.050)),0.0,1.0)*0.60);
+  // 刚裂开的兆：裂缝先是烧红的，再暗下去
+  col=mix(col, vec3(4.2,1.50,0.25), core*clamp(uCrackGlow*1.4,0.0,1.0)*0.95);
+  return col;
+}
+
+float plateShadow(vec3 P, vec3 L){
+  float dn=dot(L,uPlateY); if (abs(dn)<1e-4) return 0.0;
+  float t=dot(uPlateCtr-P,uPlateY)/dn;
+  if (t<=0.0 || t>=length(uLightPos-P)) return 0.0;      // 壳体不在光源和这一点之间
+  vec3 h=P+L*t-uPlateCtr;
+  float e=length(vec2(dot(h,uPlateX)/uDim.x, dot(h,uPlateZ)/uDim.y));
+  float soft=0.06+0.30*t;
+  return 1.0-smoothstep(1.0-soft, 1.0+soft, e);
+}
+
+vec3 shadeTable(vec3 P, vec3 N, vec3 V){
+  vec2 q=P.xz;
+  float g1=fbm(vec2(q.x*0.9+2.0*fbm(q*0.6), q.y*11.0));
+  float g2=vn(vec2(q.x*3.0, q.y*60.0));
+  vec3 wood=mix(vec3(0.040,0.027,0.019), vec3(0.100,0.064,0.040), g1*0.8+g2*0.2);
+  vec3 Lv=uLightPos-P; float d=length(Lv); vec3 L=Lv/d;
+  float att=1.0/(1.0+1.5*d*d);
+  float sh=plateShadow(P,L);
+  float ndl=max(L.y,0.0);
+  vec3 col=wood*(uLightCol*att*ndl*(1.0-0.92*sh) + uFillCol*0.5*(1.0-0.6*sh) + vec3(0.004,0.005,0.007));
+  vec3 H=normalize(L+V);
+  col+=uLightCol*att*pow(max(H.y,0.0),70.0)*0.045*(1.0-sh);
+  return col*smoothstep(7.0,2.0,length(q));
+}
+
+vec3 shadeWax(vec3 P, vec3 N, vec3 V){
+  vec3 base=vec3(0.92,0.86,0.72);
+  vec3 Lv=uLightPos-P; float d=length(Lv); vec3 L=Lv/d;
+  float att=1.0/(1.0+2.2*d*d);
+  float ndl=dot(N,L);
+  float wrap=max((ndl+0.75)/1.75,0.0);
+  float h=clamp(P.y/uWaxH,0.0,1.0);
+  vec3 col=base*(uLightCol*att*wrap*0.85 + vec3(0.006,0.007,0.010));
+  col+=vec3(1.0,0.46,0.15)*pow(h,3.5)*0.50;
+  return col;
+}
+
+void main(){
+  vec3 N=normalize(vNormal);
+  vec3 V=normalize(uCam-vWorld);
+  vec3 col;
+  if(uMat==0) col=shadePlateFront(vWorld,N,V);
+  else if(uMat==1) col=shadePlateBack(vWorld,N,V);
+  else if(uMat==2) col=shadeTable(vWorld,N,V);
+  else if(uMat==3) col=shadeWax(vWorld,N,V);
+  else col=vec3(0.012,0.010,0.008);
+  o=vec4(col, length(uCam-vWorld));
+}`;
+
+const VS_FLAME = `#version 300 es
+layout(location=0) in vec2 aPos;
+uniform mat4 uViewProj;
+uniform vec3 uCenter, uRight;
+uniform vec2 uSize;
+uniform float uLeanZ;
+out vec2 vUv;
+void main(){
+  vUv = vec2(aPos.x*0.5+0.5, aPos.y);
+  vec3 w = uCenter + vec3(uRight.x,0.0,uRight.z)*aPos.x*uSize.x + vec3(0.0,1.0,0.0)*aPos.y*uSize.y;
+  w.z -= uLeanZ*aPos.y*aPos.y;                       // 火苗朝壳体那边探过去
+  gl_Position = uViewProj*vec4(w,1.0);
+}`;
+
+const FS_FLAME = `#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 o;
+uniform float uTime, uLean, uGain;
+float h11(float p){ p=fract(p*0.1031); p*=p+33.33; p*=p+p; return fract(p); }
+float n1(float x){ float i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f); return mix(h11(i),h11(i+1.0),f); }
+void main(){
+  vec2 p = vec2((vUv.x-0.5)*2.0, vUv.y);
+  float fl = n1(uTime*7.0)*0.6 + n1(uTime*13.0+3.0)*0.4;
+  p.x += (uLean + (fl-0.5)*0.12)*p.y*p.y;
+  float w = 0.68*pow(clamp(p.y,0.0,1.0),0.42)*pow(clamp(1.0-p.y,0.0,1.0),0.55);
+  float d = abs(p.x)/max(w,1e-3);
+  float body = smoothstep(1.0,0.15,d)*smoothstep(0.0,0.05,p.y)*smoothstep(1.0,0.80,p.y);
+  vec3 c = mix(vec3(1.0,0.36,0.06), vec3(1.0,0.80,0.36), smoothstep(0.95,0.1,d));
+  c = mix(c, vec3(0.20,0.36,1.0), smoothstep(0.30,0.0,p.y)*smoothstep(1.0,0.2,d)*0.85);
+  c = mix(c, vec3(1.0,0.96,0.82), smoothstep(0.6,0.0,d)*smoothstep(0.05,0.3,p.y)*0.85);
+  o = vec4(c*body*uGain*(0.9+0.2*fl), 0.0);
+}`;
+
+const VS_QUAD = `#version 300 es
+layout(location=0) in vec2 aPos;
+out vec2 vUv;
+void main(){ vUv=aPos*0.5+0.5; gl_Position=vec4(aPos,0.0,1.0); }`;
+
+const FS_BRIGHT = `#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 o;
+uniform sampler2D uTex; uniform float uThresh;
+void main(){
+  vec3 c = texture(uTex, vUv).rgb;
+  float l = max(c.r, max(c.g, c.b));
+  o = vec4(c*smoothstep(uThresh, uThresh*2.2, l), 1.0);
+}`;
+
+const FS_BLUR = `#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 o;
+uniform sampler2D uTex; uniform vec2 uDir;
+void main(){
+  vec3 c = texture(uTex, vUv).rgb*0.227027;
+  c += (texture(uTex, vUv+uDir*1.3846).rgb + texture(uTex, vUv-uDir*1.3846).rgb)*0.316216;
+  c += (texture(uTex, vUv+uDir*3.2308).rgb + texture(uTex, vUv-uDir*3.2308).rgb)*0.070270;
+  o = vec4(c, 1.0);
+}`;
+
+const FS_FINAL = `#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 o;
+uniform sampler2D uScene, uB1, uB2, uB3;
+uniform float uFocus, uAperture, uMaxR, uExposure, uBloom, uTime;
+uniform vec2 uPx;
+vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
+float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+void main(){
+  vec4 c0 = texture(uScene, vUv);
+  float coc = clamp(abs(c0.a-uFocus)/max(c0.a,0.1)*uAperture, 0.0, 1.0)*uMaxR;
+  vec3 acc = c0.rgb; float ws = 1.0;
+  const int TAPS = 16;
+  for(int i=0;i<TAPS;i++){
+    float r = sqrt((float(i)+0.5)/float(TAPS)), a = float(i)*2.39996323;
+    vec2 off = vec2(cos(a), sin(a))*r*coc*uPx;
+    vec4 s = texture(uScene, vUv+off);
+    float sc = clamp(abs(s.a-uFocus)/max(s.a,0.1)*uAperture, 0.0, 1.0)*uMaxR;
+    float w = clamp(sc - r*coc + 1.0, 0.0, 1.0);
+    acc += s.rgb*w; ws += w;
+  }
+  vec3 col = acc/ws;
+  vec3 bl = texture(uB1,vUv).rgb*0.5 + texture(uB2,vUv).rgb*0.3 + texture(uB3,vUv).rgb*0.2;
+  col += bl*uBloom;
+  col *= uExposure;
+  col = aces(col);
+  col = pow(col, vec3(1.0/2.2));
+  vec2 q = vUv-0.5;
+  col *= 1.0 - 0.85*dot(q,q);
+  col += (hash(gl_FragCoord.xy + fract(uTime)*91.7)-0.5)*0.022;
+  o = vec4(col, 1.0);
+}`;
+
+const P = {
+  lit: program(VS_LIT, FS_LIT),
+  flame: program(VS_FLAME, FS_FLAME),
+  bright: program(VS_QUAD, FS_BRIGHT),
+  blur: program(VS_QUAD, FS_BLUR),
+  final: program(VS_QUAD, FS_FINAL),
+};
+// ───────── 状态 ─────────
+// rx：绕长轴的翻转。0 = 正面朝上，π = 背面朝上，-π/2（= 3π/2）= 举着、背面朝外
+const plate = { pos: REST.slice(), vel:[0,0,0], yaw: REST_YAW, rx: Math.PI, rz:0, tiltX:0, tiltZ:0, held:false, heldK:0, hover:0, heat:0, airborne:false, flip:true, grabFlip:true, rockT:0, jolt:0, spot:0, spotX:0, spotZ:0 };
+let lastCrackAt=-1e9, lastCrackHeng=false;      // 最近一次裂开的时间、是不是同一处再烧的横裂
+const grab = { lx:0, lz:0 };              // 拎着壳体时捏住的是甲面上的哪一点
+let press = null, retX = true, retY = 0, flipAnim = null;
+const ptr = { x:-1, y:-1, seen:false };
+const cam = { eye:[0.30,2.90,2.90], target:[-0.20,0.42,0.0], nTarget:[-0.20,0.42,0.0], hTarget:[-0.82,1.08,Z_HELD], cTarget:[0,0,0], close:0, held:0, fov:30*Math.PI/180, fwd:[0,0,-1], right:[1,0,0], up:[0,1,0], aspect:1 };
+let time = 0, paused = false, flameLean = 0, flameSquash = 0, flameLeanZ = 0, W = 2, H = 2;
+
+// ───────── 裂纹：画在一张 Canvas 上，再作为贴图 ─────────
+const CK = LOW ? 1024 : 2048;
+let deferUpload = false;            // 出图时先攒着，最后一次性上传
+const ckCanvas = document.createElement('canvas'); ckCanvas.width = ckCanvas.height = CK;
+const ck = ckCanvas.getContext('2d');
+const ckTex = gl.createTexture();
+const cracks = [];
+function initCrackTex(){
+  ck.globalCompositeOperation='source-over'; ck.fillStyle='#000'; ck.fillRect(0,0,CK,CK);
+  gl.bindTexture(gl.TEXTURE_2D, ckTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, ckCanvas);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.generateMipmap(gl.TEXTURE_2D);
+}
+function uploadCrack(){
+  gl.bindTexture(gl.TEXTURE_2D, ckTex);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, ckCanvas);
+  gl.generateMipmap(gl.TEXTURE_2D);
+}
+const toPx = (x,z) => [(x+1.0)*0.5*CK, (z+0.7)/1.4*CK];
+// ───────── 钻凿（背面的灼穴）：裂纹只能从这里开始 ─────────
+const ZAO_WID = 0.017, ZUAN_OFF = 0.042;     // 凿的半宽；钻在靠千里路一侧、紧挨着凿
+const hollows = [];                 // 四区八处；甲首甲尾、甲桥、千里路上不钻
+const HK = 1024;
+const hollowTex = gl.createTexture();
+const toPxK = (x,z) => [(x+1.0)*0.5*HK, (z+0.7)/1.4*HK];
+function initHollowTex(){
+  // 直接在 CPU 上算：R=凿（枣核形长槽，薄） G=钻（圆窝，更薄）；边缘用 smoothstep 柔化
+  const data = new Uint8Array(HK*HK*4), K = HK/2.0, KY = HK/1.4;      // 贴图横向 2.0、纵向 1.4 个单位
+  const stamp = (cx, cz, a, b, chan, amp) => {
+    const px=toPxK(cx,cz)[0], py=toPxK(cx,cz)[1];
+    const rx=Math.ceil(a*K*1.25), ry=Math.ceil(b*KY*1.25);
+    const x0=Math.max(0,Math.floor(px-rx)), x1=Math.min(HK-1,Math.ceil(px+rx));
+    const y0=Math.max(0,Math.floor(py-ry)), y1=Math.min(HK-1,Math.ceil(py+ry));
+    for (let y=y0;y<=y1;y++) for (let x=x0;x<=x1;x++){
+      const d=Math.hypot((x+0.5-px)/(a*K), (y+0.5-py)/(b*KY));
+      const m=smooth(1.2,0.75,d)*amp; if (m<=0) continue;
+      const i=(y*HK+x)*4+chan; data[i]=Math.min(255, data[i]+m*255);
+    }
+  };
+  for (const h of hollows){
+    stamp(h.x, h.z, S.zaoLen, ZAO_WID, 0, 0.62);                 // 凿：长轴顺着甲的长轴
+    stamp(h.x, h.z-h.sgn*ZUAN_OFF, S.zuanR, S.zuanR, 1, 0.9);    // 钻：在靠千里路的一侧
+  }
+  for (let i=3;i<data.length;i+=4) data[i]=255;
+  gl.bindTexture(gl.TEXTURE_2D, hollowTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, HK, HK, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.generateMipmap(gl.TEXTURE_2D);
+}
+function applyShell(s){
+  S=s;
+  rebuildPlate();
+  hollows.length=0;
+  for (const h of S.hollows) hollows.push({ x:h.x, z:h.z, sgn:h.sgn, used:0, heat:0, tHeat:0, armed:true });
+  initHollowTex();
+  cam.nTarget[1]=0.42+(S.domeY-REST[1]);
+  if (!plate.held && !flipAnim) plate.pos=[REST[0], S.domeY, REST[2]];
+}
+
+const STEP = 0.006;
+// 离最近盾缝的距离与切向（与着色器里的布局一致）
+function seamInfo(x,z){
+  const ax=x, az=Math.abs(z), zb=S.zb*(1-0.08*ax*ax);
+  const wob=0.004*Math.sin(az*86+ax*9)+0.002*Math.sin(az*173+1.7);
+  let d=1e9, tx=1, tz=0;
+  if (az<zb && Math.abs(ax)<0.93){
+    if (az<d){ d=az; tx=1; tz=0; }
+    for (const s of S.seams){ const dd=Math.abs(ax-(s+wob)); if (dd<d){ d=dd; tx=0; tz=1; } }
+    const db=zb-az; if (db<d){ d=db; tx=1; tz=0; }
+  } else {
+    const db=az-zb; if (db<d){ d=db; tx=1; tz=0; }
+    const de=0.93-Math.abs(ax); if (de<d){ d=de; tx=0; tz=1; }
+  }
+  return {d, tx, tz};
+}
+function growPath(x, z, ang, len, w0, w1, f0, f1, jag, curve, hair){
+  jag = jag===undefined ? 0.6 : jag; curve = curve || 0; hair = hair || 0;
+  let px=x, pz=z, bias=0; const n=Math.max(2, Math.round(len/STEP)), segs=[];
+  for(let i=0;i<n;i++){
+    bias *= 0.90;
+    const a = ang + bias + curve*(i/n) + (Math.random()-0.5)*jag;
+    const nx=px+Math.cos(a)*STEP, nz=pz+Math.sin(a)*STEP;
+    if (Math.abs(nx)>S.PL*0.94 || Math.abs(nz)>S.maxZ*0.87) break;
+    segs.push({x0:px,z0:pz,x1:nx,z1:nz, w:lerp(w0,w1,i/n)*(0.78+0.44*Math.random()), f:lerp(f0,f1,(i+1)/n)});
+    px=nx; pz=nz;
+    if (jag<0.4) continue;
+    const si=seamInfo(nx,nz);
+    if (si.d<0.012 && Math.random()<0.35){       // 碰到盾缝：偶尔沿缝走几步
+      const along=Math.atan2(si.tz,si.tx)+(Math.random()<0.5?0:Math.PI);
+      let diff=along-(ang+bias); while(diff>Math.PI) diff-=2*Math.PI; while(diff<-Math.PI) diff+=2*Math.PI;
+      bias += diff*0.7;
+    }
+  }
+  // 细小的发丝裂：从主裂上岔出去
+  for(let k=0;k<hair && segs.length>3;k++){
+    const s=segs[1+Math.floor(Math.random()*(segs.length-2))];
+    const a=Math.atan2(s.z1-s.z0,s.x1-s.x0)+(Math.random()<0.5?1:-1)*(0.45+Math.random()*0.75);
+    const hn=Math.max(2,Math.round((0.008+Math.random()*0.016)/STEP)), hw=s.w*(0.14+0.10*Math.random()), f0=Math.min(0.97,s.f+0.02);
+    let hx=s.x1, hz=s.z1;
+    for(let j=0;j<hn;j++){
+      const a2=a+(Math.random()-0.5)*0.7, qx=hx+Math.cos(a2)*STEP, qz=hz+Math.sin(a2)*STEP;
+      if (Math.abs(qx)>S.PL*0.94 || Math.abs(qz)>S.maxZ*0.87) break;
+      segs.push({x0:hx,z0:hz,x1:qx,z1:qz, w:hw*(1-0.7*j/hn), f:Math.min(1,f0+0.10*(j+1)/hn), hair:1});
+      hx=qx; hz=qz;
+    }
+  }
+  return segs;
+}
+// 一处钻凿被灼透：正面出「卜」形兆纹。兆干顺着凿的长轴，兆枝指向钻（千里路一侧）
+function crackAtHollow(h, opts){
+  opts = opts || {};
+  if (h.used>=2 || cracks.length>=48) return null;
+  const second = h.used===1;
+  const tH = h.tHeat;
+  const kind = second ? 'heng' : (tH<1.0 ? 'wa' : (tH>2.2 ? 'yu' : 'zhong'));   // 烧得急：瓦兆（粗而曲）；烧得久：玉兆（直而细）
+  const jag = kind==='yu' ? 0.26 : (kind==='wa' ? 0.95 : 0.6);
+  const wm = kind==='yu' ? 0.62 : (kind==='wa' ? 1.55 : 1.0);
+  const curve = kind==='wa' ? (Math.random()<0.5?1:-1)*0.5 : 0.0;
+  const c={segs:[], g:0, dur:0.5+Math.random()*0.3, done:false, heat:1, sounded:0, ox:h.x, oz:h.z, kind, hollow:h};
+  if (!second){
+    const half=0.075+Math.random()*0.03, a0=(Math.random()-0.5)*0.12;
+    c.segs=c.segs.concat(growPath(h.x,h.z,a0,half,wm,wm*0.3,0.0,0.45,jag,curve,1));
+    c.segs=c.segs.concat(growPath(h.x,h.z,Math.PI+a0,half,wm,wm*0.3,0.0,0.45,jag,curve,1));
+    const bl=0.055+Math.random()*0.025;
+    c.segs=c.segs.concat(growPath(h.x,h.z,-h.sgn*Math.PI/2+(Math.random()-0.5)*0.2,bl,wm*0.7,wm*0.2,0.42,1.0,jag*0.8,0,Math.random()<0.5?1:0));
+  } else {
+    const half=0.05+Math.random()*0.025, zc=h.z-h.sgn*ZUAN_OFF;   // 同一处再烧：横裂，与第一道交叉
+    c.ox=h.x; c.oz=zc;
+    c.segs=c.segs.concat(growPath(h.x,zc,Math.PI/2,half,wm*0.8,wm*0.25,0.0,0.6,jag,0,1));
+    c.segs=c.segs.concat(growPath(h.x,zc,-Math.PI/2,half,wm*0.8,wm*0.25,0.0,0.6,jag,0,1));
+    c.segs=c.segs.concat(growPath(h.x,zc,Math.PI,0.035+Math.random()*0.02,wm*0.5,wm*0.15,0.55,1.0,jag,0));
+  }
+  c.segs.sort((a,b)=>a.f-b.f);
+  if (opts.instant){ c.g=1; c.done=true; c.heat=opts.heat||0; }
+  cracks.push(c);
+  if (second && !opts.ins) c.ins=null;                 // 同一处再烧出来的横裂不另刻辞
+  else { if (!pendingWen) rollWen();                   // 上一道兆没写完就接着灼：用默认的问法
+    c.ins = opts.ins || { wen: pendingWen, zhan:'', yan:'', gz: ganzhi(today()), n: cracks.length }; }
+  if (!opts.ins && !opts.silent && !second){
+    c.unread=true;                                     // 兆在正面：翻过来才看得见
+    pendingWen=''; setRead(c, Infinity); refreshAsk();
+  }
+  if (!deferUpload){ redrawCracks(); uploadCrack(); redrawInscr(); uploadInscr(); }
+  if (!opts.silent){ crackSound(1.0); lastCrackAt=time; lastCrackHeng=second; save(); }
+  return c;
+}
+
+function redrawCracks(){
+  const K=CK/2.0, kw=CK/2048.0;
+  ck.globalCompositeOperation='source-over'; ck.fillStyle='#000'; ck.fillRect(0,0,CK,CK);
+  ck.globalCompositeOperation='lighter'; ck.lineCap='round'; ck.lineJoin='round';
+  for (const c of cracks){                 // 焦痕（G）
+    const [x,y]=toPx(c.ox,c.oz), r=0.105*K;
+    const gr=ck.createRadialGradient(x,y,0,x,y,r);
+    gr.addColorStop(0,'rgba(0,255,0,0.80)'); gr.addColorStop(0.45,'rgba(0,255,0,0.38)'); gr.addColorStop(1,'rgba(0,255,0,0)');
+    ck.fillStyle=gr; ck.beginPath(); ck.arc(x,y,r,0,6.2832); ck.fill();
+  }
+  for (const c of cracks){
+    const g=c.done?1:ease(c.g);
+    for (const s of c.segs){
+      if (s.f>g) break;
+      const [x0,y0]=toPx(s.x0,s.z0), [x1,y1]=toPx(s.x1,s.z1);
+      ck.strokeStyle='rgb(255,0,0)'; ck.lineWidth=Math.max(1.2,s.w*9.5*kw);
+      ck.beginPath(); ck.moveTo(x0,y0); ck.lineTo(x1,y1); ck.stroke();
+      ck.strokeStyle=s.hair?'rgba(0,0,255,0.28)':'rgba(0,0,255,0.5)'; ck.lineWidth=s.w*(s.hair?22.0:30.0)*kw;
+      ck.beginPath(); ck.moveTo(x0,y0); ck.lineTo(x1,y1); ck.stroke();
+    }
+  }
+}
+function hotList(){                       // 前 8 个：每处钻凿的余烬；后 4 个：裂纹尖端
+  const out=new Float32Array(48);
+  for(let i=0;i<8;i++){ const h=hollows[i]; out[i*4]=(h.x+1)*0.5; out[i*4+1]=(h.z+0.7)/1.4; out[i*4+2]=h.heat; }
+  const tips=[];
+  for (const c of cracks){
+    if (c.heat<0.01) continue;
+    let i=Math.min(c.segs.length-1, Math.max(1,Math.floor(ease(c.g)*c.segs.length))-1);
+    while (i>0 && c.segs[i].hair) i--;
+    const s=c.segs[i];
+    tips.push([(s.x1+1)*0.5,(s.z1+0.7)/1.4, c.done?c.heat*0.6:1.0, 0.030]);
+  }
+  tips.sort((a,b)=>b[2]-a[2]);
+  for(let i=0;i<Math.min(4,tips.length);i++) out.set(tips[i], (8+i)*4);
+  return out;
+}
+
+// ───────── 卜辞：刻在兆旁（行款参考出土甲骨）─────────
+const IK = 2048;
+const inCanvas = document.createElement('canvas'); inCanvas.width = inCanvas.height = IK;
+const ik = inCanvas.getContext('2d');
+const inscrTex = gl.createTexture();
+const FONT = '"Kaiti SC","STKaiti","KaiTi","楷体","AR PL UKai CN","AR PL KaitiM GB","Noto Serif CJK SC","Source Han Serif SC","Songti SC","SimSun",serif';
+const GAN = '甲乙丙丁戊己庚辛壬癸', ZHI = '子丑寅卯辰巳午未申酉戌亥', NUM = '一二三四五六七八九十';
+const toPxI = (x,z) => [(x+1.0)*0.5*IK, (z+0.7)/1.4*IK];
+function ganzhi(d){                       // 2000-01-01 是戊午日（序 54）
+  const days=Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(2000,0,1))/86400000);
+  const n=((54+days)%60+60)%60; return GAN[n%10]+ZHI[n%12];
+}
+function today(){ const s=Q.get('day'); if (s){ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s); if (m) return new Date(+m[1], +m[2]-1, +m[3]); } return new Date(); }
+function numChar(n){ return n<=10 ? NUM[n-1] : (n<20 ? '十'+NUM[n-11] : NUM[Math.floor(n/10)-1]+'十'+(n%10?NUM[n%10-1]:'')); }
+function initInscrTex(){
+  ik.fillStyle='#000'; ik.fillRect(0,0,IK,IK);
+  gl.bindTexture(gl.TEXTURE_2D, inscrTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, inCanvas);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.generateMipmap(gl.TEXTURE_2D);
+}
+function uploadInscr(){
+  gl.bindTexture(gl.TEXTURE_2D, inscrTex);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, inCanvas);
+  gl.generateMipmap(gl.TEXTURE_2D);
+}
+// 前辞（干支 + 贞人）、命辞（所问）、占辞（所占）、验辞（所验）
+function inscrText(c){
+  const s=c.ins; let t=s.gz+'卜客贞'+s.wen;
+  if (s.zhan) t+='客占曰'+s.zhan;
+  if (s.yan) t+=s.yan;
+  return t;
+}
+// 行款：右边的兆枝向左、卜辞右行；左边的兆枝向右、卜辞左行——从兆干外侧起，列向外排，每列自甲首向甲尾
+function redrawInscr(){
+  const K=IK/2.0;
+  ik.globalCompositeOperation='source-over'; ik.fillStyle='#000'; ik.fillRect(0,0,IK,IK);
+  ik.textAlign='center'; ik.textBaseline='middle';
+  // 先在远侧（背光的一面）画一道绿，再画红：绿减红就是刻痕受光的那一道边
+  const carve=(ch, off)=>{ ik.fillStyle='rgb(0,255,0)'; ik.strokeStyle='rgb(0,255,0)'; ik.fillText(ch,off,0); ik.strokeText(ch,off,0);
+    ik.fillStyle='rgb(255,0,0)'; ik.strokeStyle='rgb(255,0,0)'; ik.fillText(ch,0,0); ik.strokeText(ch,0,0); };
+  for (const c of cracks){
+    if (!c.ins) continue;
+    const h=c.hollow, sgn=h.sgn;
+    { const [px,py]=toPxI(h.x+0.118, h.z);                          // 兆序：刻在兆干上端
+      ik.save(); ik.translate(px,py); ik.rotate(Math.PI/2);
+      ik.font=(0.030*K).toFixed(1)+'px '+FONT; ik.lineWidth=Math.max(1.5,0.030*K*0.06); ik.lineJoin='round';
+      carve(numChar(c.ins.n), 0.030*K*0.085); ik.restore(); }
+    if (c.kind==='heng') continue;                                  // 同一处再烧的横裂不另刻辞
+    const chars=Array.from(inscrText(c));
+    const colLen=0.26, maxCols=5;
+    let size=0.042, perCol=Math.max(1,Math.floor(colLen/size)), cols=Math.ceil(chars.length/perCol);
+    while (cols>maxCols && size>0.026){ size-=0.002; perCol=Math.max(1,Math.floor(colLen/size)); cols=Math.ceil(chars.length/perCol); }
+    const n=Math.min(chars.length, perCol*maxCols), colW=size*1.08, x0=h.x+(perCol-1)*size*0.5;
+    ik.font=(size*K*0.92).toFixed(1)+'px '+FONT; ik.lineWidth=Math.max(1.5,size*K*0.055); ik.lineJoin='round';
+    for (let i=0;i<n;i++){
+      const col=Math.floor(i/perCol), row=i%perCol;
+      const [px,py]=toPxI(x0-row*size, h.z+sgn*(0.040+col*colW));
+      ik.save(); ik.translate(px,py); ik.rotate(Math.PI/2); carve(chars[i], size*K*0.92*0.085); ik.restore();
+    }
+  }
+}
+
+// ───────── 输入：所问 / 所占 / 所验（本地保存）─────────
+const ask = document.getElementById('ask');
+const chips = document.getElementById('chips');
+const bar = document.getElementById('bar'), scrim = document.getElementById('scrim');
+const PLACEHOLDER = { wen:'所问何事（可不填）', zhan:'所占', yan:'所验' };
+const PRESETS = ['世界','我'];                      // 两个固定的问题
+const POOL = ['旬亡祸','明日其雨','我受年','王往田亡灾','求年于河','归人至否','往来亡灾','有祟否','得否','亡尤'];   // 随机问法（卜辞里的常见命辞）
+const VERDICTS = ['吉','凶','亡尤','有祟'];          // 常见的断语
+let mode='wen', target=null, pendingWen='', shownWen=null;
+function rollWen(){ let q; do { q = POOL[Math.floor(Math.random()*POOL.length)]; } while (q===pendingWen && POOL.length>1); pendingWen=q; }
+const spent = () => hollows.length>0 && hollows.every(h=>h.used>=2);
+// 输入框里直接写着「所问」——已经有一句默认的问法，不打字也能灼
+function refreshAsk(){
+  if (mode==='wen'){
+    if (document.activeElement!==ask || ask.value===shownWen || ask.value===''){ ask.value=pendingWen; shownWen=pendingWen; }
+    ask.placeholder = (plate.flip && !plate.held && !flipAnim && cracks.some(c=>c.unread)) ? '轻点翻面' : PLACEHOLDER.wen;   // 文字只留这四个字，其余靠壳体自己示意
+  } else { ask.value=''; shownWen=null; ask.placeholder=PLACEHOLDER[mode]; }
+}
+function buildChips(){
+  chips.textContent='';
+  const add=(label, fn, on)=>{ const b=document.createElement('button'); b.type='button'; b.textContent=label; if (on) b.className='on';
+    b.addEventListener('mousedown', (ev)=>ev.preventDefault());          // 不抢输入框的焦点
+    b.addEventListener('click', ()=>{ ensureAudio(); fn(); }); chips.appendChild(b); };
+  if (mode==='wen'){
+    const lab=document.createElement('span'); lab.className='lab'; lab.textContent='所问'; chips.appendChild(lab);
+    for (const q of PRESETS) add(q, ()=>{ pendingWen=q; setMode('wen'); save(); }, pendingWen===q);
+    add('↻', ()=>{ rollWen(); setMode('wen'); save(); });
+    if (spent()) add('换一片甲', ()=>newShell());
+  } else if (mode==='zhan' && target){
+    for (const v of VERDICTS) add(v, ()=>{ target.ins.zhan=v; commitInscr(target); setMode('yan', target); });
+  }
+}
+function setMode(m, c){ mode=m; target=c||null; if (m==='wen' && !pendingWen) rollWen(); refreshAsk(); buildChips(); measureBar(); }
+const LSKEY = 'turtle-shell-v1';
+function save(){
+  if (SHOT) return;
+  try {
+    const data = { seed: S.seed, pending: pendingWen, cracks: cracks.map(c=>({ k: hollows.indexOf(c.hollow), kind:c.kind, ox:c.ox, oz:c.oz, ins:c.ins, unread:c.unread?1:0, segs:c.segs.map(s=>[+s.x0.toFixed(4),+s.z0.toFixed(4),+s.x1.toFixed(4),+s.z1.toFixed(4),+s.w.toFixed(3),+s.f.toFixed(3),s.hair?1:0]) })) };
+    localStorage.setItem(LSKEY, JSON.stringify(data));
+  } catch(e){}
+}
+function load(d){
+  if (SHOT || !d) return;
+  pendingWen=d.pending||'';
+  const list = d.cracks || (d.ins||[]).map(q=>({ k:q.k, kind:q.kind, ox:q.ox, oz:q.oz, ins:{wen:q.wen, zhan:q.zhan, yan:q.yan, gz:q.gz, n:q.n}, segs:q.segs }));   // 兼容旧格式
+  for (const q of list){
+    const h=hollows[q.k]; if (!h) continue;
+    cracks.push({ segs:q.segs.map(a=>({x0:a[0],z0:a[1],x1:a[2],z1:a[3],w:a[4],f:a[5],hair:a[6]})), g:1, done:true, heat:0, sounded:0, ox:q.ox, oz:q.oz, kind:q.kind, hollow:h, ins:q.ins||null, unread:!!q.unread });
+    h.used=Math.max(h.used, q.kind==='heng'?2:1);
+  }
+}
+// 翻到正面：有还没看过的兆，就先看那一道
+function onReveal(){
+  if (plate.flip) return;
+  const un=cracks.filter(c=>c.ins && c.unread); if (!un.length) return;
+  const c=un[un.length-1];
+  if (!c.ins.zhan) setMode('zhan', c); else if (!c.ins.yan) setMode('yan', c); else setMode('wen');
+  setRead(c, 0.35);
+}
+function initialMode(){
+  for (const c of cracks) if (c.ins && (!c.ins.zhan || !c.ins.yan)) c.unread=true;      // 上次没写完的，回来翻过来接着写
+  setMode('wen');
+}
+function newShell(){
+  applyShell(makeShell((Math.random()*0x7fffffff)|0));
+  cracks.length=0; pendingWen=''; readTarget=null;
+  redrawCracks(); uploadCrack(); redrawInscr(); uploadInscr();
+  flipAnim={ t:0, from: plate.rx, to: plate.rx, y0: plate.pos[1], y1: plate.pos[1], hop: 0.22 };
+  setMode('wen'); save();
+}
+function carveSound(){ if (!actx) return; for (let i=0;i<4;i++) setTimeout(()=>crackSound(0.10+0.05*Math.random()), i*70); }
+function commitInscr(c){ c.unread=false; redrawInscr(); uploadInscr(); carveSound(); save(); }
+ask.addEventListener('focus', ()=>{ if (mode==='wen') ask.select(); });       // 一打字就替换掉默认的问法
+ask.addEventListener('keydown', (ev)=>{
+  if (ev.key!=='Enter') return;
+  const v=ask.value.trim();
+  ensureAudio();
+  if (mode==='wen'){ if (v) pendingWen=v; else rollWen(); ask.blur(); setMode('wen'); save(); }
+  else if (mode==='zhan' && target){ if (!v) return; ask.value=''; target.ins.zhan=v; commitInscr(target); setMode('yan', target); }
+  else if (mode==='yan' && target){ if (!v) return; ask.value=''; target.ins.yan=v; commitInscr(target); setMode('wen'); readTarget=null; }
+});
+canvas.addEventListener('mousedown', (ev)=>{ ev.preventDefault(); });   // 点画布不抢走输入焦点
+
+// ───────── 声音（Web Audio 合成；听感未验证）─────────
+let actx=null, master=null, noiseBuf=null, hissGain=null;
+function ensureAudio(){
+  if (actx){ if (actx.state==='suspended') actx.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  try {
+    actx=new AC(); master=actx.createGain(); master.gain.value=0.6; master.connect(actx.destination);
+    noiseBuf=actx.createBuffer(1, actx.sampleRate*2, actx.sampleRate);
+    const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+    const src=actx.createBufferSource(); src.buffer=noiseBuf; src.loop=true;
+    const hp=actx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=3800;
+    hissGain=actx.createGain(); hissGain.gain.value=0;
+    src.connect(hp); hp.connect(hissGain); hissGain.connect(master); src.start();
+  } catch(e){ actx=null; }
+}
+function crackSound(k){
+  if (!actx) return; const t=actx.currentTime;
+  const n=actx.createBufferSource(); n.buffer=noiseBuf;
+  const bp=actx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=2600+Math.random()*3200; bp.Q.value=1.4;
+  const g=actx.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.55*k,t+0.0015); g.gain.exponentialRampToValueAtTime(0.0001,t+0.03+Math.random()*0.035);
+  n.connect(bp); bp.connect(g); g.connect(master); n.start(t, Math.random()*1.5, 0.09);
+  const os=actx.createOscillator(); os.type='sine'; os.frequency.value=980+Math.random()*620;
+  const g2=actx.createGain(); g2.gain.setValueAtTime(0.0001,t); g2.gain.exponentialRampToValueAtTime(0.10*k,t+0.002); g2.gain.exponentialRampToValueAtTime(0.0001,t+0.11);
+  os.connect(g2); g2.connect(master); os.start(t); os.stop(t+0.13);
+}
+function thudSound(k){
+  if (!actx) return; const t=actx.currentTime; k = k===undefined ? 1 : k;
+  const os=actx.createOscillator(); os.type='sine'; os.frequency.setValueAtTime(150,t); os.frequency.exponentialRampToValueAtTime(70,t+0.12);
+  const g=actx.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.22*k,t+0.004); g.gain.exponentialRampToValueAtTime(0.0001,t+0.16);
+  os.connect(g); g.connect(master); os.start(t); os.stop(t+0.18);
+}
+
+// ───────── 姿态、相机与拾取 ─────────
+let readTarget=null, readAt=0, readUntil=0;   // 观兆：镜头推近到这一道兆和它的卜辞
+function setRead(c, delay){ readTarget=c; readAt=time+delay; readUntil=readAt+30; }
+let shiftY=0;                                 // 画面整体上移（NDC），给底部的输入条让位
+let WIDE_ZOOM=1.12;                           // 远景略拉远一点；矮窗口再拉远一些（输入条占的地方比例大）
+function measureBar(){
+  const r=bar.getBoundingClientRect();
+  shiftY = r.height>0 ? clamp((innerHeight-r.top)/innerHeight, 0, 0.35) : 0;
+}
+function buildVP(){
+  const view=M4.lookAt(cam.eye,cam.target,[0,1,0]), proj=M4.persp(cam.fov,cam.aspect,0.1,40.0);
+  proj[9]=-shiftY;
+  return M4.mul(proj,view);
+}
+function plateBasis(){                       // 壳体局部三轴在世界里的方向
+  const m=M4.trs(plate.pos, plate.yaw, plate.rx+plate.tiltX, plate.rz+plate.tiltZ);
+  return { m, X:[m[0],m[1],m[2]], Y:[m[4],m[5],m[6]], Z:[m[8],m[9],m[10]] };
+}
+function toLocal(p){ const B=plateBasis(), v=v3.sub(p, plate.pos); return [v3.dot(v,B.X), v3.dot(v,B.Y), v3.dot(v,B.Z)]; }
+function crackAtLocal(lx, lz){               // 甲面坐标落在哪道兆上
+  let best=null, bd=0.13;
+  for (const cr of cracks){ const d=Math.hypot(lx-cr.ox, lz-cr.oz); if (d<bd){ bd=d; best=cr; } }
+  return best;
+}
+function updateCamera(dt){
+  const k=Math.min(1, dt*2.2), ky=Math.min(1, dt*4.5);
+  const restY=(plate.flip ? S.domeY : REST[1]) + 0.022*plate.hover;
+  const nx=-0.20+(plate.pos[0]-REST[0])*0.40, ny=0.42+(restY-REST[1]), nz=(plate.pos[2]-REST[2])*0.30;
+  cam.nTarget[0]+=(nx-cam.nTarget[0])*k; cam.nTarget[1]+=(ny-cam.nTarget[1])*ky; cam.nTarget[2]+=(nz-cam.nTarget[2])*k;
+  const want=(readTarget && !plate.held && !plate.airborne && !plate.flip && !flipAnim && time>=readAt)?1:0;
+  if (want){
+    const h=readTarget.hollow, B=plateBasis(), lx=h.x+h.sgn*0.06, lz=h.z+h.sgn*0.09, y=plateY(lx,lz);   // 兆与卜辞之间
+    const wx=plate.pos[0]+B.X[0]*lx+B.Y[0]*y+B.Z[0]*lz, wy=plate.pos[1]+B.X[1]*lx+B.Y[1]*y+B.Z[1]*lz, wz=plate.pos[2]+B.X[2]*lx+B.Y[2]*y+B.Z[2]*lz;
+    const kc=Math.min(1, dt*1.6);
+    if (cam.close<0.02){ cam.cTarget[0]=wx; cam.cTarget[1]=wy; cam.cTarget[2]=wz; }
+    cam.cTarget[0]+=(wx-cam.cTarget[0])*kc; cam.cTarget[1]+=(wy-cam.cTarget[1])*kc; cam.cTarget[2]+=(wz-cam.cTarget[2])*kc;
+  }
+  cam.close+=(want-cam.close)*Math.min(1, dt*(want?1.3:2.4));
+  cam.held+=((plate.held?1:0)-cam.held)*Math.min(1, dt*2.4);
+  const hx=-0.82+(plate.pos[0]+0.82)*0.45;
+  cam.hTarget[0]+=(hx-cam.hTarget[0])*Math.min(1, dt*4);
+  const he=cam.held*cam.held*(3-2*cam.held), ce=cam.close*cam.close*(3-2*cam.close);
+  // 三个机位：静置（斜俯视）/ 举着（降到正面平视，壳体立在火苗后面）/ 观兆（从甲尾方向正对）
+  const asp=W/H, fW=clamp(1.30/asp,1,2.4)*WIDE_ZOOM, fC=clamp(0.95/asp,1,1.8), fH=clamp(1.0/asp,1,2.3);
+  const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t];
+  const wE=[cam.nTarget[0]+0.5*fW, cam.nTarget[1]+2.48*fW, cam.nTarget[2]+2.9*fW];
+  const hE=[cam.hTarget[0]+0.25*fH, cam.hTarget[1]+1.10*fH, cam.hTarget[2]+3.9*fH];
+  const cE=[cam.cTarget[0]-0.32*fC, cam.cTarget[1]+1.00*fC, cam.cTarget[2]+0.82*fC];
+  cam.target=mix(mix(cam.nTarget, cam.hTarget, he), cam.cTarget, ce);
+  cam.eye=mix(mix(wE, hE, he), cE, ce);
+  cam.fwd=v3.norm(v3.sub(cam.target, cam.eye));
+  cam.right=v3.norm(v3.cross(cam.fwd,[0,1,0]));
+  cam.up=v3.cross(cam.right, cam.fwd);
+  cam.aspect=W/H;
+}
+
+function project(x,y,z){                     // 世界坐标 → 屏幕 CSS 像素
+  updateCamera(0);
+  const m=buildVP(), w=m[3]*x+m[7]*y+m[11]*z+m[15], cx=(m[0]*x+m[4]*y+m[8]*z+m[12])/w, cy=(m[1]*x+m[5]*y+m[9]*z+m[13])/w;
+  const r=canvas.getBoundingClientRect();
+  return [r.left+(cx*0.5+0.5)*r.width, r.top+(0.5-cy*0.5)*r.height];
+}
+function ptrRay(){ return ptrRayAt(ptr.x, ptr.y); }
+function ptrRayAt(px,py){
+  const r=canvas.getBoundingClientRect();
+  const nx=((px-r.left)/r.width)*2-1, ny=1-((py-r.top)/r.height)*2-shiftY, th=Math.tan(cam.fov/2);
+  const d=[cam.fwd[0]+cam.right[0]*nx*th*cam.aspect+cam.up[0]*ny*th, cam.fwd[1]+cam.right[1]*nx*th*cam.aspect+cam.up[1]*ny*th, cam.fwd[2]+cam.right[2]*nx*th*cam.aspect+cam.up[2]*ny*th];
+  return {o:cam.eye, d:v3.norm(d)};
+}
+function rayPlaneZ(ray,z){ if (Math.abs(ray.d[2])<1e-5) return null; const t=(z-ray.o[2])/ray.d[2]; if (t<=0) return null; return [ray.o[0]+ray.d[0]*t, ray.o[1]+ray.d[1]*t, z]; }
+function plateHit(ray){                     // 射线与甲面相交（迭代几次，把甲桥的翘起算进去）；返回甲面坐标
+  const B=plateBasis(), dn=v3.dot(ray.d, B.Y); if (Math.abs(dn)<1e-4) return null;
+  const back = dn>0;                        // 射线顺着局部 +Y 走 → 先碰到的是背面
+  let lx=0, lz=0;
+  for (let i=0;i<3;i++){
+    const y = back ? -(plateY(lx,lz)-THICK) : plateY(lx,lz);
+    const P=[plate.pos[0]+B.X[0]*lx+B.Y[0]*y+B.Z[0]*lz, plate.pos[1]+B.X[1]*lx+B.Y[1]*y+B.Z[1]*lz, plate.pos[2]+B.X[2]*lx+B.Y[2]*y+B.Z[2]*lz];
+    const t=v3.dot(v3.sub(P,ray.o), B.Y)/dn; if (t<=0) return null;
+    const v=v3.sub([ray.o[0]+ray.d[0]*t, ray.o[1]+ray.d[1]*t, ray.o[2]+ray.d[2]*t], plate.pos);
+    lx=v3.dot(v,B.X); lz=v3.dot(v,B.Z);
+  }
+  if ((lx/S.PL)*(lx/S.PL)+(lz/S.maxZ)*(lz/S.maxZ) >= 1) return null;
+  return {lx, lz, back};
+}
+
+// ───────── 输入 ─────────
+function setPtr(ev){ ptr.x=ev.clientX; ptr.y=ev.clientY; ptr.seen=true; }
+function startGrab(hit){                     // 拎起来：捏住甲面上的这一点，把背面转向火苗
+  grab.lx=hit.lx; grab.lz=hit.lz; plate.grabFlip=plate.flip;
+  plate.held=true; plate.airborne=false; readTarget=null;
+}
+function startFlip(){                        // 轻点龟甲：翻面
+  if (flipAnim || plate.held || plate.airborne) return;
+  flipAnim={ t:0, from: plate.rx, to: plate.flip ? 0 : Math.PI, y0: plate.pos[1], y1: plate.flip ? REST[1] : S.domeY };
+  plate.flip=!plate.flip;
+  if (plate.flip) readTarget=null;
+  refreshAsk();
+}
+canvas.addEventListener('pointerdown', (ev)=>{
+  setPtr(ev); ensureAudio();
+  if (plate.held || flipAnim || plate.airborne) return;
+  const hit=plateHit(ptrRay()); if (!hit) return;
+  try{ canvas.setPointerCapture(ev.pointerId); }catch(e){}
+  const cr = hit.back ? null : crackAtLocal(hit.lx, hit.lz);     // 背面朝上时没有兆可点
+  press={x:ev.clientX, y:ev.clientY, t:performance.now(), hit, crack:cr};   // 先不动：拖动是拎起，轻点是翻面 / 凑近看
+});
+canvas.addEventListener('pointermove', (ev)=>{
+  setPtr(ev);
+  if (press && !plate.held && Math.hypot(ev.clientX-press.x, ev.clientY-press.y)>6) startGrab(press.hit);
+});
+function release(){
+  if (press && !plate.held && performance.now()-press.t<450){
+    if (press.crack) setRead(press.crack, 0);      // 轻点一道兆：凑近看
+    else startFlip();                               // 轻点龟甲：翻面
+  }
+  press=null;
+  if (plate.held){ plate.held=false; plate.airborne=true; plate.flip=true; retX=false; retY=plate.pos[1]; refreshAsk(); }
+}
+canvas.addEventListener('pointerup', release);
+canvas.addEventListener('pointercancel', release);
+canvas.addEventListener('pointerleave', ()=>{ if (!plate.held) ptr.seen=false; });
+
+// ───────── 每帧更新 ─────────
+function update(dt){
+  // 观兆：看完、拿起或过了半分钟就退回
+  if (readTarget && !plate.held && time>readUntil && !(mode!=='wen' && target===readTarget)) readTarget=null;
+  const ray=ptr.seen?ptrRay():null;
+  plate.heldK+=((plate.held?1:0)-plate.heldK)*Math.min(1,dt*3.5);
+  let hoverCrack=null;
+
+  if (flipAnim){                            // 翻面：绕长轴转半圈，中间要跳起来才不穿桌面
+    const f=flipAnim; f.t=Math.min(1,f.t+dt/0.85);
+    const s=f.t, e=s*s*(3-2*s);
+    plate.rx=f.from+(f.to-f.from)*e; plate.yaw=REST_YAW; plate.rz=0; plate.tiltX=0; plate.tiltZ=0; plate.vel=[0,0,0];
+    plate.pos[0]=REST[0]; plate.pos[2]=REST[2];
+    plate.pos[1]=f.y0+(f.y1-f.y0)*e+(f.hop||(S.maxZ+0.05))*Math.sin(Math.PI*s);
+    if (s>=1){ plate.rx=f.to; plate.pos[1]=f.y1; flipAnim=null; thudSound(); onReveal(); refreshAsk(); }
+  } else {
+    if (!plate.held){
+      const hit=ray?plateHit(ray):null;
+      plate.hover+=((hit?1:0)-plate.hover)*Math.min(1,dt*6);
+      if (hit && !hit.back) hoverCrack=crackAtLocal(hit.lx, hit.lz);
+    }
+    const restY=(plate.flip ? S.domeY : REST[1]) + 0.022*plate.hover;
+    const xClear=CANDLE[0]+WAX_R+0.14+S.PL;        // 壳体整片都在蜡烛右边时的中心位置
+    let target, ty, trx, kr, k, kc;
+    if (plate.held && ray){
+      // 举着：壳体立在火苗后面那个竖直面上，被捏住的那一点跟着光标（局部 x → 世界 x，局部 z → 世界 y）
+      const hp=rayPlaneZ(ray, Z_HELD);
+      target = hp ? [clamp(hp[0]-grab.lx,-1.80,0.40), clamp(hp[1]-grab.lz,S.maxZ+0.06,1.80), Z_HELD] : plate.pos.slice();
+      ty=0; trx=plate.grabFlip ? 1.5*Math.PI : -0.5*Math.PI; kr=5.5; k=95; kc=15;
+      // 还没退到火苗后面、或者还没转正：先在蜡烛右边转过来，不从蜡烛上方掠过去
+      const settled = plate.pos[2] <= Z_HELD+0.05 && Math.abs(plate.yaw) < 0.02 && Math.abs(plate.rx-trx) < 0.03 && Math.abs(plate.tiltX) < 0.03 && Math.abs(plate.tiltZ) < 0.03;
+      if (!settled){ target[0]=Math.max(target[0], xClear); target[1]=Math.max(target[1], S.maxZ+0.10); }
+    } else {
+      target=[REST[0], restY, REST[2]]; ty=REST_YAW; trx=plate.flip ? (plate.rx>=0 ? Math.PI : -Math.PI) : 0; kr=4; k=36; kc=9;
+      // 放回：先在火苗后面平移到蜡烛右边，再转平、落下
+      if (plate.airborne && !retX){
+        target=[xClear, Math.max(retY,0.95), Z_HELD]; ty=0; trx=plate.rx>=0 ? 1.5*Math.PI : -0.5*Math.PI; kr=5;
+        if (plate.pos[0] > xClear-0.05) retX=true;
+      }
+      if (!plate.airborne && plate.flip && !flipAnim && cracks.some(c=>c.unread)){
+        // 背面朝上、还有没看过的兆：近侧这条边反复翘起来，像在等人把它翻过去
+        const t0=plate.rockT; plate.rockT=(plate.rockT+dt)%2.6;
+        const t=plate.rockT;
+        const a = t<0.55 ? smooth(0,0.55,t) : (t<0.8 ? 1 : (t<1.0 ? 1-Math.pow((t-0.8)/0.2,2) : (t<1.3 ? 0.12*Math.sin((t-1.0)/0.3*Math.PI)*(1-(t-1.0)/0.3) : 0)));
+        plate.tiltX=-0.20*a; target[1]+=S.maxZ*Math.sin(0.20*a);
+        if (t0<1.0 && t>=1.0) thudSound(0.35);
+      } else {
+        plate.rockT=0;
+        // 鼠标停在壳体上：朝火苗那边微微翘起
+        const lean=(plate.flip?-1:1)*0.05*plate.hover;
+        plate.tiltX+=(lean-plate.tiltX)*Math.min(1,dt*8); target[1]+=S.maxZ*Math.sin(Math.abs(lean));
+      }
+    }
+    const settleY=restY+S.maxZ*Math.sin(0.05*plate.hover);        // 落桌后的高度（悬停时近火苗一侧翘起）
+    for(let i=0;i<3;i++){ plate.vel[i]+=((target[i]-plate.pos[i])*k-plate.vel[i]*kc)*dt; plate.pos[i]+=plate.vel[i]*dt; }
+    // 倾斜只在拎着、离开桌面时才有；贴近桌面时放平，免得一角扎进桌里
+    // 立在火苗后面时几乎不晃：壳体离蜡烛只有一指宽，晃大了会穿过去
+    const lift=smooth(0.05,0.45,plate.pos[1]-restY), gain=plate.held?0.10:0.04, lim=(plate.held||plate.airborne)?0.03:0.20;
+    const tz=clamp(-plate.vel[0]*gain,-lim,lim)*lift;
+    plate.tiltZ+=(tz-plate.tiltZ)*Math.min(1,dt*8);
+    if (plate.held){
+      if (plate.jolt>0){ plate.jolt=Math.max(0,plate.jolt-dt); plate.tiltX=0.03*Math.sin(plate.jolt*80)*(plate.jolt/0.25); }   // 裂开的一瞬轻震
+      else plate.tiltX+=(clamp(plate.vel[1]*gain,-lim,lim)*lift-plate.tiltX)*Math.min(1,dt*8);
+    }
+    const floor=restY+S.maxZ*Math.abs(Math.sin(plate.rx-trx))+S.PL*Math.abs(Math.sin(plate.tiltZ))+S.maxZ*Math.abs(Math.sin(plate.tiltX));
+    if (!plate.held && plate.pos[1]<floor){ plate.pos[1]=floor; if (plate.vel[1]<0) plate.vel[1]=0; }
+    plate.yaw+=(ty-plate.yaw)*Math.min(1,dt*kr); plate.rx+=(trx-plate.rx)*Math.min(1,dt*kr); plate.rz+=(0-plate.rz)*Math.min(1,dt*kr);
+    if (plate.airborne && !plate.held && plate.pos[1]<settleY+0.012 && Math.abs(Math.sin(plate.rx-trx))<0.12){
+      plate.airborne=false; thudSound(); if (plate.rx<0) plate.rx+=2*Math.PI;
+      refreshAsk();
+    }
+  }
+
+  // 受热：火苗够得着背面时，离哪一处钻凿最近就烧哪一处；越近越快
+  const hl=toLocal(HEAT_PT), side=v3.dot(v3.sub(HEAT_PT,plate.pos), plateBasis().Y);     // side<0：火在背面一侧
+  const over=plate.held && !flipAnim && side<0 && Math.abs(plate.pos[2]-Z_HELD)<0.14;
+  let hot=null, best=1e9;
+  if (over){ for (const h of hollows){ const d=Math.hypot(hl[0]-h.x, hl[2]-(h.z-h.sgn*0.012)); if (d<best){ best=d; hot=h; } } }
+  const under=over && (hl[0]/S.PL)**2+(hl[2]/S.maxZ)**2<1;                 // 火苗在壳体的轮廓之内
+  const prox=hot?smooth(0.22,0.07,best):0;                                  // 0.22 以内那一处开始发红
+  if (hot && best>0.15) hot.armed=true;                                     // 得先移开再回来，才算「再烧一次」
+  const heating=!!hot && prox>0 && hot.armed && hot.used<2;
+  // 火苗舔到甲面的地方亮一片暖光；还没烧过的钻凿轻轻呼吸，提示「可以烧这里」
+  const reach = over ? smooth(0.14, 0.04, Math.abs(plate.pos[2]-Z_HELD)) : 0;
+  plate.spot += (reach-plate.spot)*Math.min(1,dt*8); plate.spotX=hl[0]; plate.spotZ=hl[2];
+  for (const h of hollows){
+    const invite = (over && h.used<2) ? 0.06*(0.55+0.45*Math.sin(time*2.6+h.x*9.0+h.sgn)) : 0;
+    if (h!==hot || !heating) h.heat=Math.max(invite, h.heat-dt*0.7);
+  }
+  if (heating){
+    hot.heat=Math.min(1.25, hot.heat+dt*1.15*prox*(hot.used?0.62:1)); hot.tHeat+=dt;
+    if (hot.heat>=1.0){ crackAtHollow(hot); hot.used++; hot.heat=0.90; hot.tHeat=0; hot.armed=false; plate.jolt=0.25; }
+  } else if (hot && hot.used<2 && prox>0){
+    hot.heat=Math.max(hot.heat, 0.35*prox);                                 // 还没对准：那一处先发红
+  }
+  plate.heat=0; for (const h of hollows) if (h.heat>plate.heat) plate.heat=h.heat;
+  if (hissGain) hissGain.gain.value=plate.heat*0.045;
+
+  // 火焰：壳体罩在火苗后面时，火舌朝它探过去；烧到钻凿时被压扁
+  flameLean+=(0-flameLean)*Math.min(1,dt*4);
+  flameLeanZ+=((under?0.16:0)-flameLeanZ)*Math.min(1,dt*5);
+  flameSquash+=((heating?1:0)-flameSquash)*Math.min(1,dt*6);
+  // 裂纹生长
+  let dirty=false;
+  for (const c of cracks){
+    if (!c.done){
+      c.g+=dt/c.dur; if (c.g>=1){ c.g=1; c.done=true; }
+      dirty=true;
+      const nNow=Math.floor(ease(c.g)*c.segs.length);
+      if (nNow-c.sounded>=3){ crackSound(0.22+0.5*(1-c.g)); c.sounded=nNow; }
+    }
+    c.heat*=Math.exp(-dt/(c.done?0.9:4.0));
+  }
+  if (dirty){ redrawCracks(); uploadCrack(); }
+  canvas.style.cursor = plate.held ? 'grabbing' : (hoverCrack ? 'zoom-in' : (plate.hover>0.5 ? 'grab' : 'default'));
+}
+// ───────── 渲染目标 ─────────
+let T = null;
+function makeTarget(w,h){
+  const tex=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.texImage2D(gl.TEXTURE_2D,0,IFMT,w,h,0,gl.RGBA, HDR?gl.HALF_FLOAT:gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  const fbo=gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
+  return {tex,fbo,w,h};
+}
+function delTarget(t){ if(!t) return; if (t.tex) gl.deleteTexture(t.tex); if (t.fbo) gl.deleteFramebuffer(t.fbo); if (t.depth) gl.deleteRenderbuffer(t.depth); if (t.c) gl.deleteRenderbuffer(t.c); if (t.d) gl.deleteRenderbuffer(t.d); }
+function buildTargets(){
+  if (T){ delTarget(T.resolve); delTarget(T.ms); for (const pr of T.b){ delTarget(pr[0]); delTarget(pr[1]); } }
+  T={b:[]};
+  T.resolve=makeTarget(W,H);
+  const samples=LOW?0:Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
+  if (samples>1){
+    const c=gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER,c); gl.renderbufferStorageMultisample(gl.RENDERBUFFER,samples,IFMT,W,H);
+    const d=gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER,d); gl.renderbufferStorageMultisample(gl.RENDERBUFFER,samples,gl.DEPTH_COMPONENT24,W,H);
+    const f=gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,f);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,c);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,d);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE) T.ms={fbo:f,c,d};
+    else { gl.deleteFramebuffer(f); gl.deleteRenderbuffer(c); gl.deleteRenderbuffer(d); }
+  }
+  if (!T.ms){
+    const d=gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER,d); gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,W,H);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,T.resolve.fbo); gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,d);
+    T.resolve.depth=d;
+  }
+  for(let i=1;i<=3;i++){ const w=Math.max(2,W>>i), h=Math.max(2,H>>i); T.b.push([makeTarget(w,h), makeTarget(w,h)]); }
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+}
+function resize(){
+  measureBar();
+  WIDE_ZOOM=1.12+0.22*clamp((520-innerHeight)/260,0,1);
+  const dpr=Math.min(window.devicePixelRatio||1, LOW?1:2)*scale;
+  const w=Math.max(2,Math.floor(innerWidth*dpr)), h=Math.max(2,Math.floor(innerHeight*dpr));
+  if (w===W && h===H && T) return;
+  W=w; H=h; canvas.width=W; canvas.height=H; buildTargets();
+}
+
+// ───────── 绘制 ─────────
+function drawMesh(m, model, mat){
+  gl.uniformMatrix4fv(P.lit.u.uModel,false,model); gl.uniform1i(P.lit.u.uMat,mat);
+  gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_INT,0);
+}
+function render(){
+  updateCamera(0);
+  const vp=buildVP();
+  const flick=0.86+0.10*Math.sin(time*11.3)+0.06*Math.sin(time*23.7+1.3)+0.04*Math.sin(time*5.1+0.7);
+  const I=5.6*flick*(1-0.30*plate.heldK);                   // 壳体凑到火苗跟前时收一点光，免得整片过曝
+  gl.bindFramebuffer(gl.FRAMEBUFFER, T.ms?T.ms.fbo:T.resolve.fbo);
+  gl.viewport(0,0,W,H); gl.depthMask(true); gl.clearColor(0,0,0,20); gl.clearDepth(1);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+  gl.useProgram(P.lit.p);
+  const u=P.lit.u;
+  gl.uniformMatrix4fv(u.uViewProj,false,vp);
+  gl.uniform3fv(u.uCam,cam.eye); gl.uniform3fv(u.uLightPos,LIGHT_POS);
+  gl.uniform3f(u.uLightCol,1.0*I,0.56*I,0.24*I);
+  const fk=plate.heldK;                                    // 拎起来时补一点中性的环境光，免得甲面一片死黑（冷色只留给静置时的暗部）
+  gl.uniform3f(u.uFillDir,0.25,0.85,0.46); gl.uniform3f(u.uFillCol,0.030+0.045*fk,0.036+0.040*fk,0.052+0.030*fk);
+  gl.uniform1f(u.uTime,time); gl.uniform1f(u.uWaxH,WAX_H);
+  let crackGlow=0; for (const c of cracks) if (c.heat>crackGlow) crackGlow=c.heat;
+  gl.uniform2f(u.uHeatPt,plate.spotX,plate.spotZ); gl.uniform1f(u.uSpot,plate.spot); gl.uniform1f(u.uCrackGlow,crackGlow);
+  const B=plateBasis();
+  gl.uniform3f(u.uPlateCtr, plate.pos[0]+B.Y[0]*0.02, plate.pos[1]+B.Y[1]*0.02, plate.pos[2]+B.Y[2]*0.02);
+  gl.uniform3fv(u.uPlateX,B.X); gl.uniform3fv(u.uPlateY,B.Y); gl.uniform3fv(u.uPlateZ,B.Z);
+  gl.uniform2f(u.uDim,S.PL,S.maxZ);
+  gl.uniform1fv(u.uSeams,S.seams); gl.uniform4f(u.uScute,S.zb,S.N,S.ring,S.areola);
+  gl.uniform4f(u.uShape,S.PL,S.PW,S.notchF,S.notchB); gl.uniform1f(u.uBulge,S.bulge); gl.uniform3fv(u.uTint,S.tint);
+  gl.uniform4fv(u.uHot,hotList());
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,ckTex); gl.uniform1i(u.uCrack,0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,hollowTex); gl.uniform1i(u.uHollow,1);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,inscrTex); gl.uniform1i(u.uInscr,2);
+  gl.activeTexture(gl.TEXTURE0);
+  const ident=M4.trs([0,0,0],0,0,0);
+  drawMesh(G.table,ident,2); drawMesh(G.wax,ident,3); drawMesh(G.wick,ident,4);
+  drawMesh(G.plateFront,B.m,0); drawMesh(G.plateBack,B.m,1);
+  // 火焰（加色，不写深度）
+  gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE,gl.ONE,gl.ZERO,gl.ONE); gl.depthMask(false);
+  gl.useProgram(P.flame.p);
+  gl.uniformMatrix4fv(P.flame.u.uViewProj,false,vp);
+  gl.uniform3fv(P.flame.u.uCenter,FLAME_BASE); gl.uniform3fv(P.flame.u.uRight,cam.right);
+  gl.uniform2f(P.flame.u.uSize, 0.085*(1+0.5*flameSquash), FLAME_H*(1-0.45*flameSquash));
+  gl.uniform1f(P.flame.u.uTime,time); gl.uniform1f(P.flame.u.uLean,flameLean); gl.uniform1f(P.flame.u.uLeanZ,flameLeanZ); gl.uniform1f(P.flame.u.uGain,4.5);
+  gl.bindVertexArray(G.flame.vao); gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,0);
+  gl.depthMask(true); gl.disable(gl.BLEND);
+  if (T.ms){ gl.bindFramebuffer(gl.READ_FRAMEBUFFER,T.ms.fbo); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,T.resolve.fbo); gl.blitFramebuffer(0,0,W,H,0,0,W,H,gl.COLOR_BUFFER_BIT,gl.NEAREST); }
+  // 泛光：亮部 → 三级模糊
+  gl.disable(gl.DEPTH_TEST);
+  gl.bindVertexArray(G.quad.vao);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,T.b[0][0].fbo); gl.viewport(0,0,T.b[0][0].w,T.b[0][0].h);
+  gl.useProgram(P.bright.p); gl.bindTexture(gl.TEXTURE_2D,T.resolve.tex); gl.uniform1i(P.bright.u.uTex,0); gl.uniform1f(P.bright.u.uThresh,1.0);
+  gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,0);
+  gl.useProgram(P.blur.p); gl.uniform1i(P.blur.u.uTex,0);
+  for(let i=0;i<3;i++){
+    const a=T.b[i][0], b=T.b[i][1];
+    if (i>0){ gl.bindFramebuffer(gl.FRAMEBUFFER,a.fbo); gl.viewport(0,0,a.w,a.h); gl.bindTexture(gl.TEXTURE_2D,T.b[i-1][0].tex); gl.uniform2f(P.blur.u.uDir,1.0/a.w,0.0); gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,0); }
+    gl.bindFramebuffer(gl.FRAMEBUFFER,b.fbo); gl.viewport(0,0,b.w,b.h); gl.bindTexture(gl.TEXTURE_2D,a.tex); gl.uniform2f(P.blur.u.uDir,1.0/a.w,0.0); gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,a.fbo); gl.bindTexture(gl.TEXTURE_2D,b.tex); gl.uniform2f(P.blur.u.uDir,0.0,1.0/a.h); gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,0);
+  }
+  // 合成：景深 + 泛光 + 色调映射 + 暗角 + 颗粒
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null); gl.viewport(0,0,W,H);
+  gl.useProgram(P.final.p);
+  gl.bindTexture(gl.TEXTURE_2D,T.resolve.tex); gl.uniform1i(P.final.u.uScene,0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,T.b[0][0].tex); gl.uniform1i(P.final.u.uB1,1);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,T.b[1][0].tex); gl.uniform1i(P.final.u.uB2,2);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D,T.b[2][0].tex); gl.uniform1i(P.final.u.uB3,3);
+  // 景深：远景整片甲都清楚（只虚化远处桌面），举着时对焦在壳体那个面上，近景才收窄到被看的那一道兆
+  const ce=cam.close*cam.close*(3-2*cam.close), he=cam.held*cam.held*(3-2*cam.held);
+  const fP=Math.hypot(cam.eye[0]-plate.pos[0], cam.eye[1]-plate.pos[1], cam.eye[2]-plate.pos[2]);
+  const fH=Math.hypot(cam.eye[0]-cam.hTarget[0], cam.eye[1]-cam.hTarget[1], cam.eye[2]-cam.hTarget[2]);
+  const fR=Math.hypot(cam.eye[0]-cam.cTarget[0], cam.eye[1]-cam.cTarget[1], cam.eye[2]-cam.cTarget[2]);
+  gl.uniform1f(P.final.u.uFocus, lerp(lerp(fP,fH,he),fR,ce));
+  gl.uniform1f(P.final.u.uAperture, lerp(2.6,11.0,ce));
+  gl.uniform1f(P.final.u.uMaxR, lerp(LOW?3.0:6.0, LOW?5.0:9.0, ce)*H/1080.0);
+  gl.uniform1f(P.final.u.uExposure, 1.15); gl.uniform1f(P.final.u.uBloom, 0.45); gl.uniform1f(P.final.u.uTime, time);
+  gl.uniform2f(P.final.u.uPx, 1.0/W, 1.0/H);
+  gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,0);
+  gl.activeTexture(gl.TEXTURE0);
+}
+
+// ───────── 出图用的固定状态（?shot=rest|front|heat|glow|cracks|read）─────────
+function holdPose(k){                       // 第 k 处钻凿正对火苗时，壳体的位置（举着的姿态）
+  const h=hollows[k]; return [HEAT_PT[0]-h.x, HEAT_PT[1]-(h.z-h.sgn*0.012), Z_HELD];
+}
+function burn(k, opts){ const h=hollows[k]; const c=crackAtHollow(h, opts); if (c) h.used++; return c; }
+function setupShot(name){
+  deferUpload=true;
+  const I=(wen,zhan,yan)=>({ instant:true, silent:true, ins:{ wen, zhan, yan, gz:'甲子', n:0 } });
+  if (name==='heat' || name==='glow'){
+    const k=name==='heat'?4:6, h=hollows[k];
+    plate.pos=holdPose(k); plate.yaw=0; plate.rx=1.5*Math.PI; plate.rz=0; plate.held=true; plate.grabFlip=true; plate.heldK=1; cam.held=1;
+    h.heat = name==='heat' ? 0.92 : 0.45;
+    cam.hTarget=[-0.82+(plate.pos[0]+0.82)*0.45, 1.08, Z_HELD]; cam.close=0;
+    if (name==='heat'){ burn(1,I('旬亡祸','吉','')); burn(3,I('明日其雨','','')); burn(7,I('王往田亡灾','亡尤','')); }
+    else { burn(0,I('我受年','大吉','允吉')); burn(2,I('妇好娩嘉','吉','')); burn(5,I('伐羌','有祟','五日丁酉允有来艰自西')); burn(6,Object.assign(I('其雨','',''),{heat:1.0})); }
+  } else if (name==='front' || name==='cracks' || name==='read'){
+    plate.flip=false; plate.rx=0; plate.pos=[REST[0], REST[1], REST[2]];
+    if (name!=='front'){
+      const L=[['旬亡祸','吉',''],['明日其雨','',''],['我受年','大吉','允吉'],['妇好娩嘉','吉',''],['王往田亡灾','亡尤',''],['伐羌','有祟','五日丁酉允有来艰自西'],['求年于河','',''],['其雨','不吉','']];
+      L.forEach((t,k)=>burn(k,I(t[0],t[1],t[2])));
+    }
+  }
+  cracks.forEach((c,i)=>{ if (c.ins){ c.ins.n=i+1; c.unread=false; } });
+  if (name==='read'){                      // 观兆近景
+    const h=hollows[5], B=plateBasis(), lx=h.x+h.sgn*0.06, lz=h.z+h.sgn*0.09, y=plateY(lx,lz);
+    cam.nTarget=[-0.20,0.42,0.0]; cam.close=1;
+    cam.cTarget=[plate.pos[0]+B.X[0]*lx+B.Z[0]*lz, plate.pos[1]+y, plate.pos[2]+B.X[2]*lx+B.Z[2]*lz];
+    setMode('zhan', cracks[5]);
+  }
+  redrawCracks(); uploadCrack(); redrawInscr(); uploadInscr(); deferUpload=false;
+}
+
+
+// ───────── 主循环与调试接口 ─────────
+let last=performance.now(), fpsAcc=0, fpsN=0, seenFrames=0, slowFrames=0, frozen=false;
+// 帧时间持续过长就降一级：先关 MSAA，再降渲染分辨率
+function degrade(){
+  if (!LOW) LOW=true; else if (scale>0.55) scale*=0.7; else return;
+  W=0; resize();
+}
+function frame(now){
+  const raw=(now-last)/1000, dt=Math.min(0.05, Math.max(0,raw)); last=now;
+  seenFrames++;
+  if (!NOGRADE && seenFrames>3){ if (raw>0.12) slowFrames++; if (slowFrames>=6){ degrade(); seenFrames=0; slowFrames=0; } }
+  if (!paused){ time+=dt; update(dt); }
+  if (!frozen) render();
+  if (SHOW_FPS){ fpsAcc+=dt; fpsN++; if (fpsAcc>0.5){ hud.textContent=(fpsN/fpsAcc).toFixed(0)+' fps'; fpsAcc=0; fpsN=0; } }
+  requestAnimationFrame(frame);
+}
+let saved=null;
+try { saved=JSON.parse(localStorage.getItem(LSKEY)||'null'); } catch(e){}
+applyShell(makeShell(Q.get('seed') ? (+Q.get('seed')>>>0) : (saved && saved.seed!==undefined ? saved.seed : (Math.random()*0x7fffffff)|0)));
+initCrackTex();
+initInscrTex();
+load(saved);
+redrawCracks(); uploadCrack();
+redrawInscr(); uploadInscr();
+if (SHOT && Q.get('ui')!=='1'){ bar.style.display='none'; scrim.style.display='none'; }
+initialMode();
+resize();
+window.addEventListener('resize', resize);
+let renderMs = 0;
+if (SHOT){ setupShot(SHOT); paused=true; time=3.0; const t0=performance.now(); render(); gl.finish(); { const px=new Uint8Array(4); gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px); } renderMs=performance.now()-t0; }
+window.__shell = {
+  ready: true,
+  state: () => ({ t: time, pos: plate.pos.slice(), yaw: plate.yaw, rx: plate.rx, tiltX: plate.tiltX, spot: plate.spot, flip: plate.flip, held: plate.held, airborne: plate.airborne, heat: plate.heat, cracks: cracks.length, unread: cracks.filter(c=>c.unread).length, read: !!readTarget, close: cam.close, camHeld: cam.held, shiftY, seed: S.seed, shell: {PL:S.PL, PW:S.PW, maxZ:S.maxZ, bulge:S.bulge, seams:S.seams.slice(), N:S.N, tint:S.tint.slice()}, W, H, hdr: HDR, msaa: !!T.ms, renderMs: Math.round(renderMs) }),
+  camInfo: () => ({eye: cam.eye.slice(), target: cam.target.slice(), fwd: cam.fwd.slice(), right: cam.right.slice(), up: cam.up.slice(), fov: cam.fov, aspect: cam.aspect, shiftY}),
+  localOf: (x,y,z) => toLocal([x,y,z]),
+  grabInfo: () => ({lx: grab.lx, lz: grab.lz}),
+  crackList: () => cracks.map(c=>({ox:c.ox, oz:c.oz, kind:c.kind, ins:!!c.ins, unread:!!c.unread})),
+  glow: () => cracks.reduce((m,c)=>Math.max(m,c.heat),0),
+  renderOnce: () => render(),
+  pause: (b) => { paused = (b===undefined) ? true : !!b; },
+  step: (dt) => { time += dt; update(dt); updateCamera(dt); },
+  crack: (k) => { const h=hollows[k]; const c=crackAtHollow(h); if (c) h.used++; return !!c; },
+  // 要让第 k 处钻凿（或壳体中心）正好在火上，光标该在哪：被捏住的那一点在光标下
+  hollowTarget: (k) => { const p=holdPose(k); return project(p[0]+grab.lx, p[1]+grab.lz, Z_HELD); },
+  flameHand: () => project(HEAT_PT[0]+grab.lx, HEAT_PT[1]+grab.lz, Z_HELD),
+  hollows: () => hollows.map(h => ({x:h.x, z:h.z, used:h.used, heat:h.heat})),
+  inscriptions: () => cracks.filter(c=>c.ins).map(c=>({k:hollows.indexOf(c.hollow), text:inscrText(c), n:c.ins.n, kind:c.kind})),
+  mode: () => ({mode, pending: pendingWen, value: ask.value, placeholder: ask.placeholder}),
+  ganzhi: () => ganzhi(today()),
+  flip: () => startFlip(),
+  newShell: () => newShell(),
+  freeze: (b) => { frozen = (b===undefined) ? true : !!b; },
+  screenOf: (x,y,z) => project(x,y,z),
+  platePoint: (lx,lz,back) => { const B=plateBasis(), y=back ? -(plateY(lx,lz)-THICK) : plateY(lx,lz); return [plate.pos[0]+B.X[0]*lx+B.Y[0]*y+B.Z[0]*lz, plate.pos[1]+B.X[1]*lx+B.Y[1]*y+B.Z[1]*lz, plate.pos[2]+B.X[2]*lx+B.Y[2]*y+B.Z[2]*lz]; },
+  onPlate: (x,y,z) => { const l=toLocal([x,y,z]); return (l[0]/S.PL)**2+(l[2]/S.maxZ)**2<1; },
+  release: () => release(),
+};
+// 嵌入模式（被主页引用时）：隐藏调试面板、离开视口自动暂停。壳体要靠拖拽来举，所以触屏上不让纵向滚动
+if (Q.get('embed') === '1') {
+  hud.style.display = 'none';
+  if ('IntersectionObserver' in window) new IntersectionObserver(es => es.forEach(e => window.__shell.pause(!e.isIntersecting)), {threshold: 0.02}).observe(canvas);
+}
+if (!SHOT) requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
