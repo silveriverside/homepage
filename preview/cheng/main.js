@@ -333,8 +333,10 @@ function firstAct() {
     if(!e.isPrimary || e.button!==0) return;
     canvas.setPointerCapture(e.pointerId);
     if(inside) {
-      if(!interior?.touch(elapsed,aim(e))) return;
+      const touched=interior?.touch(elapsed,aim(e));
+      if(!touched) return;
       const act=canvas.dataset.view;
+      if(touched==='reactive') { resume(); return; }
       if(act==='film'){
         openedLetter=true;
         note.hidden=false;

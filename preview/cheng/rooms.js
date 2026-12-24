@@ -2,6 +2,7 @@ import * as T from 'three';
 import { V, TAU, Batch, smooth, random, haloTexture, lamp } from './geometry.js';
 import { wolf } from './chapel.js';
 import { coins } from './coins.js';
+import { cabinetArtifact } from './artifact.js';
 import { outlook } from './outlook.js';
 
 const brass=0xe4a84e, dark=0x20151d, oak=0x824426, edge=0xc08049, paper=0xfee5af;
@@ -161,41 +162,23 @@ function cabinet(root,map,rng) {
   for(const s of [-1,1]) box.box(oak,s*.39,1.69,-.51,.057,.33,1.07);
   const drawer=new T.Group();
   box.mesh(drawer,material,false);
+  drawer.name='legacy-drawer';
   root.add(drawer);
-  const ring=new T.Group();
-  const orbits=new Batch();
-  for(let i=0;i<4;i++){
-    const r=.66+i*.056;
-    orbits.add(circle(r,.013),brass,V(),V(1,1,1),new T.Quaternion().setFromEuler(new T.Euler(i*.58,i*.77,.4)));
-  }
-  for(let j=0;j<48;j++){
-    const a=TAU*j/48;
-    orbits.beam(brass,V(.69*Math.cos(a),.69*Math.sin(a),0),V(.79*Math.cos(a),.79*Math.sin(a),0),.005);
-  }
-  orbits.mesh(ring,material,false);
-  ring.position.set(-1.51,1.91,.33);
-  root.add(ring);
-  litLines.rock(0xffcb69,-1.51,1.91,.33,.134,.134,.134);
-  lamp(root,map,V(-1.51,1.91,.5),1.74,.93);
   const lantern=new T.PointLight(0xffb952,3.1,5);
   lantern.position.set(-1.26,2,.73);
   root.add(lantern);
   const marble=new T.Mesh(new T.SphereGeometry(.238,36,16),new T.MeshStandardMaterial({
     roughness:.17,color:0x1a7f89,emissive:0x075c64,metalness:.16
   }));
+  marble.name='legacy-marble';
   root.add(marble);
   const shine=lamp(root,map,V(),1.32,.71,0x76eeff);
   const q=new T.Quaternion().setFromEuler(new T.Euler(Math.PI/2,0,0));
-  for(let i=0;i<4;i++) segment.add(circle(.41+i*.083,.012),brass,V(1.39,1.056,.37),V(1,1,1),q);
-  for(let i=0;i<24;i++){
-    const a=i*TAU/24;
-    segment.beam(brass,V(1.39+.411*Math.sin(a),1.056,.37+.411*Math.cos(a)),V(1.39+.68*Math.sin(a),1.056,.37+.68*Math.cos(a)),.012);
-  }
   segment.mesh(root,material,false);
-  litLines.mesh(root,lit,false);
   return (t,camera)=>{
     const k=smooth(.88,2.68,t),flight=smooth(2.04,4.04,t);
-    ring.rotation.set(.4,t*.37,1.18);
+    const cabinetFocus=smooth(0,1,t);
+    lantern.intensity=3.1*(1-cabinetFocus*.9);
     drawer.position.z=-1.16+k*1.18;
     marble.position.set(.05,1.81+flight*.68,-1.48+k*1.17+flight*.67);
     shine.position.copy(marble.position).z+=.193;
@@ -348,8 +331,16 @@ export function rooms(camera,canvas,stroke,pick) {
     new T.Quaternion().setFromAxisAngle(V(1,0,0),Math.PI/2));
   motifs.mesh(groups[4],material,false);
   let side=0;
+  const cabinetScene=cabinet(groups[2],map,rng);
+  const artifact=cabinetArtifact(groups[2],map,material,lit);
   const setup=[childhood(groups[0],map),study(groups[1],map,rng),
-    cabinet(groups[2],map,rng),theatre(groups[3],map,rng),
+    (t,camera)=>{
+      cabinetScene(t,camera);
+      const a=artifact.update(t);
+      canvas.dataset.artifactShell=a.shell;
+      canvas.dataset.artifactField=a.field;
+      canvas.dataset.artifactCracks=a.cracks.toFixed(2);
+    },theatre(groups[3],map,rng),
     t=>{
       const bearing=stroke.bearings();
       side=coinsInRoom.update(t,bearing,pick);
@@ -389,12 +380,13 @@ export function rooms(camera,canvas,stroke,pick) {
     update,
     side:()=>side,
     landed:()=>24+coinsInRoom.landed(),
-    reset:()=>{side=0;coinsInRoom.reset();},
+    reset:()=>{side=0;coinsInRoom.reset();artifact.reset();},
     touch(time,ray){
       const hits=(x,y,z,w,h,d)=>ray.intersectsBox(new T.Box3().setFromCenterAndSize(V(x,y,z),V(w,h,d)));
       if(time<5) return hits(0,2.2,-1.72,3.16,4.44,.32);
       if(time<11.2) return hits(0,1.2,.46,2,.37,1.22);
       if(time<16.6) {
+        if(artifact.touch(ray)) return 'reactive';
         const t=time-11.2,k=smooth(.88,2.68,t),f=smooth(2.04,4.04,t);
         return hits(0,1.74,-1.16+k*1.18,.86,.5,.38) ||
           (f>0 && ray.intersectsSphere(new T.Sphere(V(.05,1.81+f*.68,-1.48+k*1.17+f*.67),.245)));

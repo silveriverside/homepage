@@ -141,6 +141,17 @@ async function verify() {
     await until('time',19.6);
     assert.ok(await page.locator('#note').isHidden());
     await goto(base,'line=rooms&at=19.4');
+    await goto(base,'line=rooms&at=14.1&embed=1');
+    assert.equal((await data()).artifactShell,'false');
+    assert.equal((await data()).artifactField,'false');
+    await page.mouse.click(390,228);
+    await until('artifactShell','true');
+    await until('artifactCracks',.5);
+    await page.mouse.click(550,160);
+    await until('artifactField','true');
+    await shot('奇物柜样板');
+    console.log('奇物柜龟甲与量子场触碰反馈通过');
+    await goto(base,'line=rooms&at=19.4');
     await page.fill('input','山坡');
     await click('#note button');
     await page.waitForFunction(()=>document.querySelector('#number').textContent==='1.143688');
