@@ -15,10 +15,21 @@ function build(output = path.join(root,'shots','窗与镜.html')) {
     const source = read('preview/cheng/'+name).replaceAll("from './","from 'cheng/");
     imports['cheng/'+name]=encode(source);
   }
+  const embedAsset = (name, query) => read(name).replace(
+    /const Q = new URLSearchParams\(location\.search\);/,
+    `const Q = new URLSearchParams(${JSON.stringify(query)});`
+  );
+  const b64 = source => Buffer.from(source,'utf8').toString('base64');
+  const assets = {
+    turtle: b64(embedAsset('assets/03-turtle-shell/index.html','embed=1')),
+    quantum: b64(embedAsset('assets/04-quantum-field/index.html','ui=1'))
+  };
+  const assetScript = `<script>const __chengDecode=s=>decodeURIComponent([...atob(s)].map(c=>'%'+c.charCodeAt(0).toString(16).padStart(2,'0')).join(''));window.__CHENG_ASSETS={turtle:__chengDecode('${assets.turtle}'),quantum:__chengDecode('${assets.quantum}')};</script>`;
   const html = read('preview/cheng/index.html')
     .replace(/<script type="importmap">[\s\S]+?<\/script>/,
       '<script type="importmap">'+JSON.stringify({imports})+'</script>')
     .replace("import('./main.js')","import('cheng/main.js')")
+    .replace('</head>',`${assetScript}</head>`)
     .replace('</head>','<!--\n'+read('vendor/three/LICENSE')+'\n-->\n</head>');
   fs.mkdirSync(path.dirname(output),{recursive:true});
   fs.writeFileSync(output,html.replace('<body>','<body data-tour>'));

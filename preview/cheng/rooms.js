@@ -2,7 +2,6 @@ import * as T from 'three';
 import { V, TAU, Batch, smooth, random, haloTexture, lamp } from './geometry.js';
 import { wolf } from './chapel.js';
 import { coins } from './coins.js';
-import { cabinetArtifact } from './artifact.js';
 import { outlook } from './outlook.js';
 
 const brass=0xe4a84e, dark=0x20151d, oak=0x824426, edge=0xc08049, paper=0xfee5af;
@@ -167,22 +166,27 @@ function cabinet(root,map,rng) {
   const lantern=new T.PointLight(0xffb952,3.1,5);
   lantern.position.set(-1.26,2,.73);
   root.add(lantern);
-  const marble=new T.Mesh(new T.SphereGeometry(.238,36,16),new T.MeshStandardMaterial({
-    roughness:.17,color:0x1a7f89,emissive:0x075c64,metalness:.16
+  const portal=new T.Group();
+  const portalFace=new T.Mesh(new T.CircleGeometry(.14,32),new T.MeshStandardMaterial({
+    color:0x0a2034,emissive:0x124d73,emissiveIntensity:.65,roughness:.38,metalness:.18
   }));
-  marble.name='legacy-marble';
-  root.add(marble);
-  const shine=lamp(root,map,V(),1.32,.71,0x76eeff);
-  const q=new T.Quaternion().setFromEuler(new T.Euler(Math.PI/2,0,0));
+  portalFace.position.set(1.08,1.81,-1.48); portal.add(portalFace);
+  const portalRing=new T.Mesh(new T.RingGeometry(.145,.17,32),new T.MeshStandardMaterial({
+    color:0x5a86a1,emissive:0x173d56,emissiveIntensity:.45,roughness:.42,metalness:.55
+  }));
+  portalRing.position.set(1.08,1.81,-1.475); portal.add(portalRing);
+  const portalLight=lamp(root,map,V(1.08,1.81,-1.42),.34,.16,0x6ca9ff);
+  root.add(portal);
   segment.mesh(root,material,false);
   return (t,camera)=>{
     const k=smooth(.88,2.68,t),flight=smooth(2.04,4.04,t);
     const cabinetFocus=smooth(0,1,t);
     lantern.intensity=3.1*(1-cabinetFocus*.9);
     drawer.position.z=-1.16+k*1.18;
-    marble.position.set(.05,1.81+flight*.68,-1.48+k*1.17+flight*.67);
-    shine.position.copy(marble.position).z+=.193;
-    shine.material.opacity=.55*flight;
+    portal.position.set(0,flight*.68,k*1.17+flight*.67);
+    portal.visible=flight>.12;
+    portalLight.position.set(1.08,1.81+flight*.68,-1.29+k*1.17+flight*.67);
+    portalLight.material.opacity=.12+.20*flight;
     camera.position.set(.41,2.8,4.03).lerp(V(.25,2.44,1.56),smooth(3.55,5.38,t));
     camera.lookAt(0,1.94+flight*.42,0);
     camera.fov=46;
@@ -332,14 +336,12 @@ export function rooms(camera,canvas,stroke,pick) {
   motifs.mesh(groups[4],material,false);
   let side=0;
   const cabinetScene=cabinet(groups[2],map,rng);
-  const artifact=cabinetArtifact(groups[2],map,material,lit);
   const setup=[childhood(groups[0],map),study(groups[1],map,rng),
     (t,camera)=>{
       cabinetScene(t,camera);
-      const a=artifact.update(t);
-      canvas.dataset.artifactShell=a.shell;
-      canvas.dataset.artifactField=a.field;
-      canvas.dataset.artifactCracks=a.cracks.toFixed(2);
+      canvas.dataset.artifactShell='false';
+      canvas.dataset.artifactField='false';
+      canvas.dataset.artifactCracks='0.00';
     },theatre(groups[3],map,rng),
     t=>{
       const bearing=stroke.bearings();
@@ -380,16 +382,16 @@ export function rooms(camera,canvas,stroke,pick) {
     update,
     side:()=>side,
     landed:()=>24+coinsInRoom.landed(),
-    reset:()=>{side=0;coinsInRoom.reset();artifact.reset();},
+    reset:()=>{side=0;coinsInRoom.reset();},
     touch(time,ray){
       const hits=(x,y,z,w,h,d)=>ray.intersectsBox(new T.Box3().setFromCenterAndSize(V(x,y,z),V(w,h,d)));
       if(time<5) return hits(0,2.2,-1.72,3.16,4.44,.32);
       if(time<11.2) return hits(0,1.2,.46,2,.37,1.22);
       if(time<16.6) {
-        if(artifact.touch(ray)) return 'reactive';
         const t=time-11.2,k=smooth(.88,2.68,t),f=smooth(2.04,4.04,t);
-        return hits(0,1.74,-1.16+k*1.18,.86,.5,.38) ||
-          (f>0 && ray.intersectsSphere(new T.Sphere(V(.05,1.81+f*.68,-1.48+k*1.17+f*.67),.245)));
+        if(hits(0,1.74,-1.16+k*1.18,.86,.5,.38)) return 'asset:turtle';
+        if(f>0 && ray.intersectsSphere(new T.Sphere(V(1.08,1.81+f*.68,-1.48+k*1.17+f*.67),.245))) return 'asset:quantum';
+        return false;
       }
       if(time<24) return time>=17.54 && time<=23.83 && hits(0,2.54,-1.55,2.96,2.82,.04);
       return coinsInRoom.touch(time-times[4],ray);

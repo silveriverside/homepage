@@ -32,7 +32,9 @@ const stroke=echo(), worlds=[...ui.querySelectorAll('[data-world]')];
 const change=ui.querySelector('#change'),pause=ui.querySelector('#pause');
 const insideButton=ui.querySelector('#inside'),next=ui.querySelector('#next');
 const note=document.querySelector('#note'),message=note.querySelector('input'),number=note.querySelector('output');
+const assetLayer=document.querySelector('#asset-layer'), assetFrame=document.querySelector('#asset-frame'), assetBack=document.querySelector('#asset-back');
 let openedLetter=false,writing=false,stamp=0,side=0;
+let assetActive=false;
 const homepageLabel=canvas.getAttribute('aria-label');
 let elapsed=frozen ? Math.max(at,0) : 0;
 let active=!frozen,started=active,previous,idle,held=false,manual=false,returning=false,released=false;
@@ -232,6 +234,35 @@ function resume() {
     requestAnimationFrame(draw);
   }
 }
+function closeAsset(){
+  if(!assetActive) return;
+  assetActive=false;
+  assetLayer.classList.remove('ready');
+  setTimeout(()=>{
+    if(assetActive) return;
+    assetLayer.hidden=true;
+    assetLayer.setAttribute('aria-hidden','true');
+    assetFrame.removeAttribute('srcdoc');
+    assetFrame.src='about:blank';
+    ui.hidden=query.get('embed')==='1';
+    resume();
+  },680);
+}
+function openAsset(kind){
+  const local=window.__CHENG_ASSETS?.[kind];
+  const src=kind==='turtle' ? '../../assets/03-turtle-shell/index.html?embed=1' : '../../assets/04-quantum-field/index.html?ui=1';
+  assetActive=true;
+  active=false;
+  assetFrame.title=kind==='turtle' ? '龟甲占卜' : '量子场';
+  if(local){ assetFrame.removeAttribute('src'); assetFrame.srcdoc=local; }
+  else { assetFrame.removeAttribute('srcdoc'); assetFrame.src=src; }
+  assetLayer.hidden=false;
+  assetLayer.setAttribute('aria-hidden','false');
+  requestAnimationFrame(()=>assetLayer.classList.add('ready'));
+  assetBack.focus({preventScroll:true});
+}
+assetBack.onclick=closeAsset;
+document.addEventListener('keydown',e=>{ if(e.key==='Escape' && assetActive){ e.preventDefault(); closeAsset(); } });
 replay.onclick=()=>{ if(!death){returning=released=false;} switchTo(death,inside); };
 window.addEventListener('resize',()=>{ resize(); if(!active) draw(performance.now()); });
 window.addEventListener('pointermove',wake);
@@ -335,6 +366,7 @@ function firstAct() {
     if(inside) {
       const touched=interior?.touch(elapsed,aim(e));
       if(!touched) return;
+      if(touched==='asset:turtle' || touched==='asset:quantum') { openAsset(touched.slice(6)); return; }
       const act=canvas.dataset.view;
       if(touched==='reactive') { resume(); return; }
       if(act==='film'){
