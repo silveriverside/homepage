@@ -1,0 +1,88 @@
+// 固定步长推进二维浅水波。网格中心落在 (0, 4)，波速约 6 个场景单位/秒。
+// 边缘的镜像采样给出回波。两道断续的浅滩会让波前从缺口向外散开。
+export const cells=97;
+const rate=32, count=cells*cells, dx=1/3;
+const index=(x,z)=>Math.round(x/dx+48)+cells*Math.round((z-4)/dx+48);
+const events=[
+  [6.82,0,10.3,.81], [6.98,-14,3,1.21],[7.45,14,-3,1.29],
+  [8.28,-3,-11,1.41],[8.44,12,9,1.77],[8.66,-13,7,1.89],
+  [9.87,0,18,1.7],[10.1,13,-2,2.4],[10.38,-14,2,2.6],
+  [11.36,-1,-10,2.9],[11.94,12,4,2.6]
+];
+export function basin(){
+  const shore=new Uint8Array(count);
+  const h=new Float32Array(count),v=new Float32Array(count);
+  const image=new Uint8Array(count*4);
+  let until,tick,crest,strength,center,bias,energy;
+  for(let j=0;j<cells;j++) for(let i=0;i<cells;i++){
+    const x=(i-48)*dx,z=(j-48)*dx+4;
+    shore[i+j*cells]=i===0 || i===cells-1 || j===0 || j===cells-1 ||
+      (Math.abs(z-5.1-.12*x)<.32 && Math.abs(x)>2.3 && Math.abs(x)<8.1) ||
+      (Math.abs(x+8.2+.22*z)<.28 && z>-.7 && z<3.1);
+  }
+  function clear(){
+    h.fill(0);v.fill(0);
+    until=23;tick=6*rate;crest=Infinity;strength=center=bias=energy=0;
+  }
+  clear();
+  function impulse(x,z,amount,r=1.6){
+    until=Math.max(until,tick/rate+6);
+    const mid=index(x,z);
+    if(Math.abs(x)>15.8 || Math.abs(z-4)>15.8) return;
+    const width=Math.ceil(2.4*r);
+    for(let j=-width;j<=width;j++) for(let i=-width;i<=width;i++){
+      const k=mid+i+j*cells;
+      if(!shore[k] && Math.abs(k%cells-mid%cells)<=width) {
+        const d=(i*i+j*j)/(r*r);
+        v[k]+=amount*(1-d)*Math.exp(-d);
+      }
+    }
+  }
+  function step(){
+    const t=++tick/rate;
+    for(const [time,x,z,a] of events)
+      if(tick===Math.round(time*rate) && t<crest) impulse(x,z,a,3.1);
+    for(let j=cells;j<count-cells;j++){
+      if(shore[j]) continue;
+      const c=h[j];
+      const lap=(shore[j-1]?c:h[j-1])+(shore[j+1]?c:h[j+1])+
+        (shore[j-cells]?c:h[j-cells])+(shore[j+cells]?c:h[j+cells])-4*c;
+      v[j]=v[j]*.985+.312*lap;
+    }
+    for(let j=0;j<count;j++) h[j]+=v[j];
+    // 只看家附近正在叠高的正波。用短时累积和加权重心驱动大浪的位置及形状。
+    if(t<crest) {
+      let mass=0,moment=0;
+      for(let z=-9;z<=9;z++) for(let x=-14;x<=14;x++){
+        const a=Math.max(0,h[index(x*dx,z*dx+1)]);
+        mass+=a*a;moment+=a*a*x*dx;
+      }
+      energy=energy*.91+mass*.09;
+      center=center*.91+moment*.09;
+      if(t>8.6 && energy>5.65){
+        crest=t;bias=center/energy;strength=energy;
+      }
+    }
+  }
+  function advance(t){
+    // 审片时允许直接定位。远景闲置时不追算已经衰减完的波。
+    while(tick<Math.floor(Math.min(t,until)*rate)) step();
+    if(t>until) clearIdle(t);
+    pack();
+    return {crest,bias,strength,energy};
+  }
+  function clearIdle(t){
+    tick=Math.floor(t*rate);h.fill(0);v.fill(0);
+  }
+  const channel=a=>Math.min(255,Math.max(0,128+Math.round(155*a)));
+  function pack(){
+    if(!image[0]) image.fill(128);
+    for(let j=cells;j<count-cells;j++){
+      image[4*j]=channel(h[j]);
+      image[4*j+1]=channel(h[j+1]-h[j-1]);
+      image[4*j+2]=channel(h[j+cells]-h[j-cells]);
+      image[4*j+3]=255;
+    }
+  }
+  return {advance,clear,impulse,image};
+}
