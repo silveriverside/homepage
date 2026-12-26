@@ -1,200 +1,196 @@
-import * as THREE from 'three';
-import { buildWorld } from './world/index.js?v=20261219-3';
-import { buildPath } from './path.js?v=20261219-3';
-import { buildGrass } from './world/grass.js?v=20261219-3';
-import { createPipeline } from './render/pipeline.js?v=20261219-3';
-import { PRESETS, lerpRig, applyRig } from './render/rig.js?v=20261219-3';
-import { TIERS, pickTier } from './render/quality.js?v=20261219-3';
+// 主线外壳：渲染器与画质、时钟、段落调度、指针路由、审片钩子。
+// 外壳不改段落主体的渲染、状态机、镜头与交互；段落之间靠 exit / enter 交接。段落约定见 shell/sets.js。
+//
+// 地址参数：
+//   ?embed=1     嵌进别的页面：隐藏调试信息，触屏让出纵向滚动，离开视口自动暂停
+//   ?at=<秒>     定帧：不带指针输入把段落时钟推进到这一刻，画一帧后停住
+//   ?set=<id>    从指定段落开始
+//   ?q=high|medium|low  指定画质档（指定后不再自动降档）
+//   ?hud=1       显示时间、段落、画质与帧率
+import * as T from 'three';
+import { haloTexture } from './lib/geometry.js';
+import { createQuality } from './shell/quality.js';
+import { SETS } from './shell/sets.js';
 
-const q = new URLSearchParams(location.search);
-const still = q.has('still');
-const paused = still || q.has('paused');
-const embed = q.has('embed');
+const query = new URLSearchParams(location.search);
+const canvas = document.querySelector('#stage');
+const hud = document.querySelector('#hud');
+const message = document.querySelector('#message');
 
-const canvas = document.getElementById('c');
-const hud = document.getElementById('hud');
-canvas.style.touchAction = 'none';
-if (embed || still) hud.style.display = 'none';
-
-// 场景渲染进自己的 HDR 目标，默认帧缓冲不需要抗锯齿
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-const tierName = pickTier(renderer, q.get('q'));
-const tier = TIERS[tierName];
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, tier.pixelRatio));
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.info.autoReset = false;
-
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000);
-
-const world = buildWorld(scene);
-const path = buildPath(world);
-const grass = buildGrass(scene, world.atm, tier);
-// 调试用：?grass=0 关掉草，方便和没有草的版本对比
-if (q.get('grass') === '0') grass.rings.forEach((r) => { r.visible = false; });
-const pipeline = createPipeline(renderer, tier);
-world.sun.shadow.mapSize.set(tier.shadow, tier.shadow);
-
-const ctx = { ...world, renderer, pipeline, grass };
-let rigName = q.get('rig') || 'garden';
-let rig = PRESETS[rigName] || PRESETS.garden;
-if (PRESETS[q.get('rig2')]) {
-  rig = lerpRig(rig, PRESETS[q.get('rig2')], parseFloat(q.get('k') ?? '0.5'));
-  rigName = `${rigName}→${q.get('rig2')}@${q.get('k') ?? '0.5'}`;
-}
-applyRig(rig, ctx);
-
-const raycaster = new THREE.Raycaster();
-const pointer = new THREE.Vector2();
-let activeGesture = null;
-
-function updatePointer(event) {
-  const rect = canvas.getBoundingClientRect();
-  pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-  pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+function fail(text, error) {
+  if (error) console.error(error);
+  hud.hidden = true;
+  message.textContent = text;
+  message.hidden = false;
 }
 
-function lakePoint(event) {
-  updatePointer(event);
-  raycaster.setFromCamera(pointer, camera);
-  const hit = raycaster.intersectObject(world.lake.surface, false)[0];
-  return hit ? hit.point : null;
-}
+async function start() {
+  const embed = query.get('embed') === '1';
+  const at = Number(query.get('at'));
+  const frozen = query.has('at') && Number.isFinite(at) && at >= 0;
+  const showHud = query.get('hud') === '1' && !embed;
+  document.body.classList.toggle('embed', embed);
+  hud.hidden = !showHud;
 
-function endGesture(event) {
-  if (!activeGesture) return;
-  if (activeGesture.kind === 'lake') world.lake.finishStroke();
-  if (event && event.pointerId !== undefined && canvas.hasPointerCapture(event.pointerId)) {
-    canvas.releasePointerCapture(event.pointerId);
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.shadowMap.enabled = false;
+  const quality = createQuality(renderer, query);
+  const scene = new T.Scene();
+  scene.background = new T.Color(0x0c1718);
+  // 全线共用一盏太阳与一片天光：段落成为当前段时按自己的需要摆放，外壳不替段落换灯。
+  const sun = new T.DirectionalLight(0xffdab7, 3.21);
+  const sky = new T.HemisphereLight(0x9cbff5, 0x3e679b, 1.02);
+  scene.add(sun, sky);
+  const camera = new T.PerspectiveCamera(38, 1, 0.035, 310);
+  const ctx = { T, scene, camera, renderer, canvas, map: haloTexture(), quality, sun, sky };
+
+  const mounted = [];
+  let active = null, nextIndex = 0, loading = null;
+  let running = false, inView = true, last = null, raf = 0;
+
+  const stage = (window.__stage = {
+    ready: false,
+    frames: 0,
+    time: 0,
+    tier: quality.tier,
+    get set() { return active?.meta.id ?? null; },
+    info() {
+      return {
+        set: active?.meta.id ?? null,
+        time: stage.time,
+        frames: stage.frames,
+        tier: quality.tier,
+        detail: quality.detail,
+        scale: quality.scale,
+        ratio: renderer.getPixelRatio(),
+        calls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles,
+        state: active?.debug?.() ?? null,
+      };
+    },
+    // 审片与自检用：按固定步长推进段落时钟，只在最后画一帧（draw=false 时一帧也不画）。
+    advance(seconds, { fps = 30, draw = true } = {}) {
+      const dt = 1 / fps;
+      for (let s = 0; s < seconds - 1e-9; s += dt) tick(dt, false);
+      tick(0, draw);
+      return stage.time;
+    },
+  });
+
+  async function enter(index) {
+    const entry = SETS[index];
+    const mod = await entry.load();
+    const set = mod.create(ctx);
+    set.meta = mod.meta ?? { id: entry.id };
+    set.enter?.(active?.exit);
+    mounted.push(set);
+    active = set;
+    nextIndex = index + 1;
+    canvas.dataset.set = set.meta.id;
+    set.resize?.(canvas.clientWidth, canvas.clientHeight);
+    SETS[nextIndex]?.load().catch(() => {});
   }
-  activeGesture = null;
+
+  function tick(dt, draw = true) {
+    stage.time += dt;
+    for (const set of mounted) set.update(dt, { time: stage.time, active: set === active });
+    if (active?.done && !loading && nextIndex < SETS.length) {
+      loading = enter(nextIndex)
+        .catch((error) => fail('下一段没能载入。', error))
+        .finally(() => { loading = null; });
+    }
+    for (let i = mounted.length - 1; i >= 0; i--) {
+      const set = mounted[i];
+      if (set !== active && set.release?.()) {
+        set.dispose?.();
+        mounted.splice(i, 1);
+      }
+    }
+    canvas.dataset.done = active?.done ? '1' : '0';
+    if (!draw) return;
+    renderer.render(scene, camera);
+    stage.frames++;
+    canvas.dataset.time = stage.time.toFixed(3);
+    if (showHud) {
+      hud.textContent = 't=' + stage.time.toFixed(2) + '  ' + (active?.meta.id ?? '-') + '  ' + quality.tier + '×' + quality.scale
+        + '  ' + (1000 / Math.max(1, quality.average)).toFixed(0) + 'fps';
+    }
+  }
+
+  function loop(now) {
+    raf = requestAnimationFrame(loop);
+    const real = last == null ? 0 : Math.max(0, (now - last) / 1000);
+    last = now;
+    quality.frame(real);
+    tick(Math.min(0.1, real));
+  }
+  function run() {
+    if (running || frozen) return;
+    running = true;
+    last = null;
+    raf = requestAnimationFrame(loop);
+  }
+  function halt() {
+    if (!running) return;
+    running = false;
+    cancelAnimationFrame(raf);
+    last = null;
+  }
+  const visible = () => !document.hidden && inView;
+  document.addEventListener('visibilitychange', () => (visible() ? run() : halt()));
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver((entries) => {
+      inView = entries[entries.length - 1].isIntersecting;
+      visible() ? run() : halt();
+    }).observe(canvas);
+  }
+
+  function resize() {
+    const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
+    renderer.setPixelRatio(quality.ratio(w, h));
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    for (const set of mounted) set.resize?.(w, h);
+    if (!running && active) tick(0);
+  }
+  window.addEventListener('resize', resize);
+  quality.onChange((detail) => {
+    for (const set of mounted) set.detail?.(detail);
+    resize();
+  });
+
+  // 指针：外壳只做归一化与捕获，语义全在段落里。
+  function info(e) {
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(1, rect.width), h = Math.max(1, rect.height);
+    const x = e.clientX - rect.left, y = e.clientY - rect.top;
+    return { x, y, w, h, nx: (x / w) * 2 - 1, ny: 1 - (y / h) * 2, pointerType: e.pointerType, now: performance.now() };
+  }
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || e.button !== 0) return;
+    canvas.setPointerCapture(e.pointerId);
+    active?.pointer?.('down', info(e));
+  });
+  canvas.addEventListener('pointermove', (e) => { if (e.isPrimary) active?.pointer?.('move', info(e)); });
+  canvas.addEventListener('pointerup', (e) => { if (e.isPrimary) active?.pointer?.('up', info(e)); });
+  canvas.addEventListener('pointercancel', (e) => { if (e.isPrimary) active?.pointer?.('cancel', info(e)); });
+  canvas.addEventListener('pointerleave', (e) => { if (e.isPrimary) active?.pointer?.('leave', info(e)); });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener('wheel', (e) => {
+    if (active?.wheel?.(e.deltaY, info(e)) && !embed) e.preventDefault();
+  }, { passive: false });
+  window.addEventListener('keydown', (e) => { if (active?.key?.(e)) e.preventDefault(); });
+
+  resize();
+  const startIndex = Math.max(0, SETS.findIndex((s) => s.id === query.get('set')));
+  await enter(startIndex);
+  if (frozen) stage.advance(at);
+  else {
+    tick(0);
+    run();
+  }
+  stage.ready = true;
 }
 
-canvas.addEventListener('pointerdown', (event) => {
-  event.preventDefault();
-  if (activeGesture) endGesture(event);
-  if (world.dandelion.hitTest(camera, canvas, event.clientX, event.clientY)) {
-    activeGesture = { kind: 'dandelion', pointerId: event.pointerId, x: event.clientX, y: event.clientY };
-    canvas.setPointerCapture(event.pointerId);
-    world.dandelion.touch('press');
-    return;
-  }
-  const point = lakePoint(event);
-  if (!point) return;
-  activeGesture = { kind: 'lake', pointerId: event.pointerId };
-  canvas.setPointerCapture(event.pointerId);
-  world.lake.beginStroke(point);
-});
-
-canvas.addEventListener('pointermove', (event) => {
-  if (!activeGesture || event.pointerId !== activeGesture.pointerId) return;
-  event.preventDefault();
-  if (activeGesture.kind === 'dandelion') {
-    const moved = Math.hypot(event.clientX - activeGesture.x, event.clientY - activeGesture.y);
-    activeGesture.x = event.clientX;
-    activeGesture.y = event.clientY;
-    if (moved > 2) world.dandelion.touch('stroke');
-    return;
-  }
-  const point = lakePoint(event);
-  if (point) world.lake.addPoint(point);
-});
-
-canvas.addEventListener('pointerup', endGesture);
-canvas.addEventListener('pointercancel', endGesture);
-canvas.addEventListener('contextmenu', (event) => event.preventDefault());
-
-function resize() {
-  const w = canvas.clientWidth;
-  const h = canvas.clientHeight;
-  renderer.setSize(w, h, false);
-  pipeline.setSize(w, h);
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
-}
-window.addEventListener('resize', resize);
-resize();
-
-const DURATION = 26;
-let t = q.has('t') ? parseFloat(q.get('t')) : 0;
-// 风场时间：与镜头进度分开，停住镜头时草照样在动
-let windTime = q.has('wt') ? parseFloat(q.get('wt')) : 0;
-
-// 阴影相机跟着镜头关注的地方走：微距时收紧，全景时放宽到能罩住后山的大影子
-const fwd = new THREE.Vector3();
-function updateShadow() {
-  camera.getWorldDirection(fwd);
-  const d = Math.min(
-    camera.position.distanceTo(world.dandelionPos),
-    camera.position.distanceTo(world.castle.centerWorld),
-  );
-  const ext = THREE.MathUtils.clamp(Math.max(d * 0.9, camera.position.y * 3.5), 40, 260);
-  const sc = world.sun.shadow.camera;
-  sc.left = -ext;
-  sc.right = ext;
-  sc.top = ext;
-  sc.bottom = -ext;
-  sc.near = 1;
-  sc.far = 900;
-  sc.updateProjectionMatrix();
-  world.sun.target.position.copy(camera.position).addScaledVector(fwd, d);
-  world.sun.position.copy(world.sun.target.position).addScaledVector(world.sunDir, 400);
-  world.sun.target.updateMatrixWorld();
-}
-
-const clock = new THREE.Clock();
-const api = (window.__world = {
-  ready: false,
-  frames: 0,
-  tier: tierName,
-  grass,
-  setT(v) { t = v; },
-  get t() { return t; },
-  setTime(v) { windTime = v; },
-  get time() { return windTime; },
-  stage: (v) => path.stageAt(v),
-  setRig(name) {
-    rig = PRESETS[name];
-    rigName = name;
-    applyRig(rig, ctx);
-  },
-  blendRig(a, b, k) {
-    rig = lerpRig(PRESETS[a], PRESETS[b], k);
-    rigName = `${a}→${b}@${k}`;
-    applyRig(rig, ctx);
-  },
-  info: () => ({
-    tier: tierName,
-    hdr: pipeline.hdr,
-    calls: renderer.info.render.calls,
-    triangles: renderer.info.render.triangles,
-    awaken: world.story.awaken,
-    releasedSeeds: world.dandelion.released.length,
-  }),
-});
-
-function frame() {
-  const dt = clock.getDelta();
-  if (!paused) {
-    t = Math.min(1, t + dt / DURATION);
-    windTime += dt;
-  }
-  path.apply(camera, t);
-  world.update(windTime, dt, t);
-  updateShadow();
-  grass.update(camera, windTime);
-  world.sky.material.uniforms.uTime.value += dt;
-  renderer.info.reset();
-  pipeline.render(scene, camera, dt);
-  api.frames++;
-  if (!embed && !still) {
-    hud.textContent = `t=${t.toFixed(3)}  ${path.stageAt(t)}  ·  ${tierName}  ·  ${rigName}`;
-  }
-  requestAnimationFrame(frame);
-}
-
-frame();
-api.ready = true;
+start().catch((error) => fail('画面启动失败。请通过仓库的静态服务或 GitHub Pages 打开这个页面。', error));

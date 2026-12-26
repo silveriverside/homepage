@@ -1,4 +1,4 @@
-// 场景截图：node scene/dev/shot.js <url> <输出前缀> [t 列表] [宽] [高]
+// 旧骨架的截图脚本（絮的世界骨架 + 映的第一幕），保留参考：node scene/legacy/shot.js <url> <输出前缀> [t 列表] [宽] [高]
 // 需要 NODE_PATH 与 PLAYWRIGHT_BROWSERS_PATH 指向仓库里的 .tools，见 AGENTS.md。
 const { chromium } = require('playwright');
 

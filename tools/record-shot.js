@@ -112,7 +112,15 @@ function cursorRing() {
   const dt = 1000 / o.fps, total = Math.round(o.seconds * o.fps);
   const t0 = Date.now();
   await page.goto(url, { timeout: 600000 });
-  if (o.ready) await page.waitForFunction(o.ready, null, { timeout: 600000, polling: 200 });
+  // 就绪条件在 Node 这边轮询：页面里的定时器已被虚拟时钟接管，页面内的轮询永远不会触发。
+  if (o.ready) {
+    const deadline = Date.now() + 600000;
+    for (;;) {
+      if (await page.evaluate((expr) => !!eval(expr), o.ready)) break;
+      if (Date.now() > deadline) throw new Error('等待就绪超时：' + o.ready);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+  }
   if (o.steps.length) await page.evaluate(cursorRing);
   for (let i = 0; i < o.warm; i++) await page.evaluate((ms) => window.__vt.advance(ms), dt);
   console.log('warm', o.warm, ((Date.now() - t0) / 1000).toFixed(0) + 's');

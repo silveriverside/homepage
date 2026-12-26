@@ -1,0 +1,22 @@
+// 已合入主线的段落，按顺序排列。
+// 段落制：每合入一段，这里加一行、sets/ 里加一个文件夹；没合入的段落不写在这里，也不进 sets/。
+//
+// 段落模块的约定：
+//   export const meta = { id, title }
+//   export function create(ctx) → 段落实例
+//     ctx = { T（three）、scene、camera、renderer、canvas、map（柔光贴图）、quality }
+//     update(dt, env)        每帧调用；env = { time（主线时钟，秒）, active（是否是当前段落） }
+//     pointer(type, info)    指针事件：down / move / up / cancel / leave；info = { x, y, w, h, nx, ny, pointerType, now }
+//     wheel(deltaY, info)    滚轮；返回 true 表示段落用掉了它
+//     key(event)             键盘；返回 true 表示段落用掉了它
+//     resize(w, h)           画布尺寸变化
+//     detail(level)          外壳把细节级别降到 level（0 完整，1 减细节）
+//     enter(previousExit)    成为当前段落时调用，previousExit 是上一段交出来的状态
+//     done                  为真时交接给下一段；没有下一段就停在当前段，交互照常
+//     exit                  交给下一段的状态
+//     release()              已不是当前段、且可以卸载时返回 true
+//     dispose()              卸载
+//     debug()                自检与审片用的状态快照
+export const SETS = [
+  { id: 'a1-flower', load: () => import('../sets/a1-flower/index.js') },
+];
