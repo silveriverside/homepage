@@ -82,6 +82,8 @@ async function start() {
     const mod = await entry.load();
     const set = mod.create(ctx);
     set.meta = mod.meta ?? { id: entry.id };
+    // 段落要等素材（画板、贴图）到齐再开演；等不到也照常开始，最多等 8 秒。
+    if (set.ready) await Promise.race([set.ready, new Promise((resolve) => setTimeout(resolve, 8000))]);
     set.enter?.(active?.exit);
     mounted.push(set);
     active = set;

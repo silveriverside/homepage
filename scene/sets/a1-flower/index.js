@@ -25,7 +25,7 @@ export function create(ctx) {
   const { scene, camera } = ctx;
   ctx.sun.position.set(8.2, 9.4, -13);
   const flower = createFlower(ctx, CENTER);
-  const backdrop = createBackdrop(scene);
+  const backdrop = createBackdrop(ctx);
   const blades = createBlades(scene, WIND);
   const rng = random(20261227);
   const ray = new T.Raycaster(), ndc = new T.Vector2(), spot = V();
@@ -162,7 +162,7 @@ export function create(ctx) {
 
     flower.update(t, hover, contact);
     blades.update(t);
-    backdrop.update(t, 1, 0);
+    backdrop.update(t, 1, 0);   // 镜头摆好之后再摆背景
 
     // 交接：被带走的那一粒已经离开花球，访客也停手了
     if (leadAt !== null) exit.lead = flower.leadState(t);
@@ -173,6 +173,7 @@ export function create(ctx) {
     update,
     pointer: pointerEvent,
     exit,
+    ready: backdrop.ready,
     get done() { return done; },
     debug: () => ({
       t, hover, gusts, pressing: !!press, blowing: !!press?.blowing,

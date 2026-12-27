@@ -54,7 +54,10 @@ function serve(root) {
   page.on('pageerror', (e) => errs.push('[pageerror] ' + e.message.slice(0, 300)));
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errs.push('[' + m.type() + '] ' + m.text().slice(0, 300)); });
   await page.goto(url, { timeout: 600000 });
-  await page.waitForFunction(() => window.__stage && window.__stage.ready, null, { timeout: 600000, polling: 100 });
+  // 页面自己报了错就立刻退出，不要空等到超时
+  await page.waitForFunction(() => (window.__stage && window.__stage.ready) || !document.querySelector('#message').hidden, null, { timeout: 600000, polling: 100 });
+  const failed = await page.evaluate(() => (window.__stage && window.__stage.ready ? '' : document.querySelector('#message').textContent));
+  if (failed) { console.error('页面启动失败：' + failed); await browser.close(); if (server) server.srv.close(); process.exit(1); }
   const step = 1 / 30;
   let now = 0, si = 0, drag = null;
   const act = async (s) => {
