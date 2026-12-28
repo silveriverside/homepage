@@ -57,7 +57,7 @@ function serve(root) {
   // 页面自己报了错就立刻退出，不要空等到超时
   await page.waitForFunction(() => (window.__stage && window.__stage.ready) || !document.querySelector('#message').hidden, null, { timeout: 600000, polling: 100 });
   const failed = await page.evaluate(() => (window.__stage && window.__stage.ready ? '' : document.querySelector('#message').textContent));
-  if (failed) { console.error('页面启动失败：' + failed); await browser.close(); if (server) server.srv.close(); process.exit(1); }
+  if (failed) { console.error('页面启动失败：' + failed); console.error(errs.join('\n')); await browser.close(); if (server) server.srv.close(); process.exit(1); }
   const step = 1 / 30;
   let now = 0, si = 0, drag = null;
   const act = async (s) => {

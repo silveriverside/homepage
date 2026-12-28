@@ -1,8 +1,12 @@
 // 近景草叶：阵风来时先动。风的前沿按风向扫过草叶，再扫到绒球。
 // 来源：澄 preview/cheng/flower.js（codex/cheng-tide @ c6e2a25）的草叶几何；
-// 改造：整丛刚性摆动改为逐株按高度弯曲，露珠并进同一张网格跟着叶片走。
+// 改造：整丛刚性摆动改为逐株按高度弯曲，露珠并进同一张网格跟着叶片走；
+// 水面以下不画（主画面里草叶从水里长出来，倒影那一遍拍不到水下的根）；
+// 右侧那丛压低，镜头摇向湖面时不挡湖心；更右边另有一小丛高的，摇过去之后压住右角。
 import * as T from 'three';
 import { V, random } from '../../lib/geometry.js';
+
+const LOW = .62;   // 右侧那丛的高度上限
 
 export function createBlades(scene, wind) {
   const rng = random(128);
@@ -18,11 +22,7 @@ export function createBlades(scene, wind) {
     roots.push(x, .13, z);
   }
 
-  for (let j = 0; j < 94; j++) {
-    const s = j % 2 ? -1 : 1;
-    const x = -.72 + s * (.91 + rng() * 1.49), z = 24.53 + rng() * .78;
-    const h = .51 + rng() ** 3 * 1.36;
-    const w = .021 + rng() * .037, lean = .69 * rng() - .16;
+  function blade(j, x, z, h, w, lean, dew) {
     along.push(x * dir.x + z * dir.y);
     const point = (k, f) => V(x + lean * Math.max(k, 0) ** 2 + f * w * (1 - Math.max(k, 0) ** 2), .13 + h * k, z - .23 * k);
     const baseColor = new T.Color([0x12302c, 0x142728, 0x254239, 0x0b2227][j % 4]);
@@ -34,7 +34,7 @@ export function createBlades(scene, wind) {
         for (const p of [point(a, f), point(a, 0), point(b, 0), point(b, 0), point(b, f), point(a, f)]) vertex(p, tint, h, x, z);
       }
     }
-    if (j % 7 === 1) {
+    if (dew) {
       // 露珠：叶梢上一小粒亮色
       const r = .008 + rng() * .009, at = point(.87, 1);
       tint.set(j % 3 ? 0xaac0bb : 0xffca72);
@@ -45,6 +45,17 @@ export function createBlades(scene, wind) {
     }
   }
 
+  for (let j = 0; j < 94; j++) {
+    const s = j % 2 ? -1 : 1;
+    const x = -.72 + s * (.91 + rng() * 1.49), z = 24.53 + rng() * .78;
+    const h = .51 + rng() ** 3 * 1.36;
+    const w = .021 + rng() * .037, lean = .69 * rng() - .16;
+    blade(j, x, z, s > 0 ? Math.min(h, LOW) : h, w, lean, j % 7 === 1);
+  }
+  for (let j = 0; j < 9; j++) {
+    blade(j + 1, 1.95 + rng() * .7, 24.5 + rng() * .8, .95 + rng() ** 2 * .85, .024 + rng() * .03, .5 * rng() - .2, false);
+  }
+
   const geometry = new T.BufferGeometry();
   geometry.setAttribute('position', new T.Float32BufferAttribute(pts, 3));
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
@@ -52,6 +63,9 @@ export function createBlades(scene, wind) {
   geometry.setAttribute('root', new T.Float32BufferAttribute(roots, 3));
   const material = new T.ShaderMaterial({
     vertexColors: true, transparent: true, depthTest: false, depthWrite: false, side: T.DoubleSide,
+    // 水面以下不画（需要外壳打开 renderer.localClippingEnabled）
+    clipping: true,
+    clippingPlanes: [new T.Plane(new T.Vector3(0, 1, 0), 0)],
     uniforms: {
       time: { value: 0 }, fade: { value: 1 },
       gustT: { value: -1 }, gustAmp: { value: 0 }, gustSpeed: { value: 6.2 },
@@ -62,6 +76,7 @@ export function createBlades(scene, wind) {
       uniform float time, gustT, gustAmp, gustSpeed, gustFrom;
       uniform vec2 gustDir;
       varying vec3 vColor;
+      #include <clipping_planes_pars_vertex>
       void main() {
         vec3 p = position;
         // 阵风前沿到这株草之后过了多久：先冲一下，再慢慢松回来
@@ -72,11 +87,15 @@ export function createBlades(scene, wind) {
         p.xz += gustDir * (bend * flex);
         p.y -= .5 * bend * bend * flex;
         vColor = color;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
+        vec4 mvPosition = modelViewMatrix * vec4(p, 1.);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <clipping_planes_vertex>
       }`,
-    fragmentShader: `uniform float fade;
+    fragmentShader: `#include <clipping_planes_pars_fragment>
+      uniform float fade;
       varying vec3 vColor;
       void main() {
+        #include <clipping_planes_fragment>
         gl_FragColor = vec4(vColor, fade);
         #include <colorspace_fragment>
       }`,

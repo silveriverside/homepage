@@ -5,7 +5,7 @@
 //   export const meta = { id, title }
 //   export function create(ctx) → 段落实例
 //     ctx = { T（three）、scene、camera、renderer、canvas、map（柔光贴图）、quality }
-//     update(dt, env)        每帧调用；env = { time（主线时钟，秒）, active（是否是当前段落） }
+//     update(dt, env)        每帧调用；env = { time（主线时钟，秒）, active（是否是当前段落）, draw（这一帧是否出画面） }
 //     pointer(type, info)    指针事件：down / move / up / cancel / leave；info = { x, y, w, h, nx, ny, pointerType, now }
 //     wheel(deltaY, info)    滚轮；返回 true 表示段落用掉了它
 //     key(event)             键盘；返回 true 表示段落用掉了它

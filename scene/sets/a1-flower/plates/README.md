@@ -19,6 +19,10 @@
 
 > Paint an empty landscape background plate in thick oil-paint strokes, using the reference image only for palette, brushwork and level of generalization. A tall dusk view of a misty mountain basin seen from a low meadow. The sky fills the upper half: deep teal and blue-grey laid in with broad brush strokes and palette-knife scrapes, in three or four value steps. One warm accent only: a low sun glow half hidden behind the far ridge on the right, about five-sixths of the way across and two-fifths of the way down, with a soft golden halo and a few drifting specks of light dust around it. The mountains are a few generalized silhouettes with rough, brushed edges, fading into cool mist across the middle of the picture. The lower third is a dark foreground meadow in deep blue-green, darkest at the bottom corners, with a few broad strokes suggesting grass. The left-centre of the picture stays calm and mid-dark, with only soft broad strokes. The picture contains only sky, mountains, mist and the dark meadow. Visible wide brush marks, rough edges and impasto texture throughout; cool colours cover about nine-tenths of the picture, warm colour only in the sun glow. About one third of the picture in deep shadow, three fifths in middle values, a few percent in light.
 
+## 2026-12-29 起：画板只管远处
+
+湖面改成了 3D 的（见 `../water.js`），画板只提供天、远山和对岸；画板下半部分的草甸被湖面盖住，水里的倒影由湖面另算。以后重出画板时只画天、远山和对岸。
+
 ## 入库版本
 
 原图 5472×3072 与 3072×5472。入库存的是长边压到 2560 的副本（JPEG 质量 88），没有做其它处理。

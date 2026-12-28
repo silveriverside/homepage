@@ -1,7 +1,8 @@
 // 蒲公英绒球：129 粒种子，逆光。
 // 来源：澄 preview/cheng/flower.js（codex/cheng-tide @ c6e2a25）。
-// 改造：全部种子并进三张几何（绒丝、末梢、果实），每粒的释放时刻与风向放在一张浮点贴图里，
-// 顶点着色器完成「摆正 → 随风 → 按距离渐隐」；交互只改这张贴图。飞行公式在 JS 里有一份镜像，供交接与自检用。
+// 改造：全部种子并进三张几何（绒丝、末梢、果实），每粒的状态放在一张浮点贴图里，
+// 顶点着色器完成「摆正 → 离花 → 去处」；交互只改这张贴图。飞行公式在 JS 里有一份镜像，供交接与自检用。
+// 去处有四种：盘旋在湖面上空、落到水里、悬在导引点（带微光的那一粒）、随风飘走。
 import * as T from 'three';
 import { V, TAU, smooth, random, lamp } from '../../lib/geometry.js';
 
@@ -10,22 +11,26 @@ const HEAD = 105;          // 绒球内部的种子（斐波那契分布），�
 const FILAMENTS = 32;      // 每粒的冠毛丝数
 const RECEPTACLE = .1;     // 花托半径
 const ROOT = .2;           // 果实与喙相接处到花心的距离
+const WATER = .02;         // 落水的种子浮在水面多高（世界坐标）
 
 // 飞行参数：着色器与 JS 镜像共用同一组数。
-export const FLY = { ease: .55, speed: 1.55, lift: .34, sink: .05, sway: .085, near: 6, far: 10 };
+export const FLY = { ease: .55, speed: 1.05, lift: .34, sink: .05, sway: .085, near: 6, far: 10 };
+export const MODE = { hover: 0, land: 1, guide: 2, away: 3 };
 const glsl = (x) => (Number.isInteger(x) ? x.toFixed(1) : String(x));
 
 const FLIGHT = `
   uniform sampler2D seedState;
-  uniform float clock, time, hover, breeze;
-  uniform vec3 contact;
+  uniform float clock, time, hover, breeze, waterY;
+  uniform vec3 contact, guide;
   attribute vec3 axis;
   attribute float seed;
   varying float vAway;
   vec3 turn(vec3 v, vec3 k, float a) { float c = cos(a), s = sin(a); return v * c + cross(k, v) * s + k * dot(k, v) * (1. - c); }
   vec3 fly(vec3 p, out float away) {
-    vec4 st = texelFetch(seedState, ivec2(int(seed + .5), 0), 0);
-    vec4 rnd = texelFetch(seedState, ivec2(int(seed + .5), 1), 0);
+    ivec2 at = ivec2(int(seed + .5), 0);
+    vec4 st = texelFetch(seedState, at, 0);                    // 释放时刻、风向
+    vec4 rnd = texelFetch(seedState, at + ivec2(0, 1), 0);     // 两个随机数、去处、落水时刻
+    vec4 rest = texelFetch(seedState, at + ivec2(0, 2), 0);    // 去处的位置与半径
     vec3 base = axis * ${glsl(ROOT)};
     vec3 local = p - base;
     float tip = clamp(length(local) / .5, 0., 1.);
@@ -42,14 +47,31 @@ const FLIGHT = `
       float kl = length(k);
       k = kl > 1e-4 ? k / kl : vec3(1., 0., 0.);
       local = turn(local, k, acos(clamp(axis.y, -1., 1.)) * .87 * smoothstep(0., 1.2, age));
-      // 随风：先被托起，再慢慢沉；离得越远越淡
+      // 离花：先被托起，再被风带着走
       float d = age - ${glsl(FLY.ease)} * (1. - exp(-age / ${glsl(FLY.ease)}));
       vec3 drift = st.yzw * (d * ${glsl(FLY.speed)});
       drift += axis * (.06 * smoothstep(0., .3, age));
       drift.y += ${glsl(FLY.lift)} * smoothstep(0., 1.4, age) - ${glsl(FLY.sink)} * age;
       drift += vec3(sin(age * 1.9 + rnd.x * 40.), sin(age * 1.5 + rnd.y * 40.) * .6, cos(age * 1.7 + rnd.x * 31.)) * (${glsl(FLY.sway)} * smoothstep(0., 1.2, age));
+      if (rnd.z < 2.5) {
+        // 之后：盘旋在湖面上空、落到水里，或悬在导引点
+        vec3 goal;
+        if (rnd.z < .5) {
+          float th = age * (.21 + .13 * rnd.x) + rnd.y * 6.283;
+          goal = rest.xyz + vec3(cos(th) * rest.w, .22 * sin(th * 1.7 + rnd.x * 9.), sin(th) * rest.w * .62);
+        } else if (rnd.z < 1.5) {
+          goal = mix(rest.xyz, vec3(rest.x, waterY, rest.z), smoothstep(rnd.w - 2.6, rnd.w, age));
+          goal.xz += st.yzw.xz * (.04 * max(0., age - rnd.w));
+          away = 1. - smoothstep(rnd.w + 1.5, rnd.w + 5., age);
+        } else {
+          goal = guide + vec3(.22 * sin(age * .7), .1 * sin(age * 1.3), .16 * cos(age * .9));
+        }
+        drift = mix(drift, goal - base, smoothstep(1.1, 3.4, age));
+      } else {
+        // 随风飘走：离得越远越淡
+        away = 1. - smoothstep(${glsl(FLY.near)}, ${glsl(FLY.far)}, length(drift));
+      }
       local += drift;
-      away = 1. - smoothstep(${glsl(FLY.near)}, ${glsl(FLY.far)}, length(drift));
     }
     return base + local;
   }
@@ -144,20 +166,22 @@ export function createFlower(ctx, center) {
     return g;
   }
 
-  // —— 每粒的状态：第 0 行 = 释放时刻与风向，第 1 行 = 两个随机数（飘动相位） ——
-  const state = new Float32Array(SEEDS * 2 * 4);
+  // —— 每粒的状态（三行）：释放时刻与风向 / 随机数、去处、落水时刻 / 去处的位置与半径 ——
+  const ROW = SEEDS * 4;
+  const state = new Float32Array(ROW * 3);
   const t0 = new Float64Array(SEEDS).fill(Infinity);
   const gusts = Array.from({ length: SEEDS }, () => V());
   const r1 = new Float32Array(SEEDS), r2 = new Float32Array(SEEDS);
+  const modes = new Uint8Array(SEEDS).fill(MODE.away), landAges = new Float32Array(SEEDS), rests = new Float32Array(SEEDS * 4);
   const prng = random(977);
   for (let i = 0; i < SEEDS; i++) {
     state[i * 4] = 1e9;
     r1[i] = prng();
     r2[i] = prng();
-    state[(SEEDS + i) * 4] = r1[i];
-    state[(SEEDS + i) * 4 + 1] = r2[i];
+    state[ROW + i * 4] = r1[i];
+    state[ROW + i * 4 + 1] = r2[i];
   }
-  const texture = new T.DataTexture(state, SEEDS, 2, T.RGBAFormat, T.FloatType);
+  const texture = new T.DataTexture(state, SEEDS, 3, T.RGBAFormat, T.FloatType);
   texture.minFilter = texture.magFilter = T.NearestFilter;
   texture.generateMipmaps = false;
   texture.needsUpdate = true;
@@ -168,7 +192,9 @@ export function createFlower(ctx, center) {
     time: { value: 0 },
     hover: { value: 0 },
     breeze: { value: 1 },
+    waterY: { value: WATER - center.y },
     contact: { value: V(0, 1, 0) },
+    guide: { value: V() },
   };
 
   const lines = new T.LineSegments(
@@ -197,6 +223,7 @@ export function createFlower(ctx, center) {
   const lower = new T.Mesh(new T.TubeGeometry(new T.QuadraticBezierCurve3(V(-.445, -1.791, 0), V(-.92, -2.7, 0), V(-.43, -4.22, .15)), 20, .032, 9), green.clone());
   lower.material.depthTest = false;
   lower.material.depthWrite = false;
+  lower.material.clippingPlanes = [new T.Plane(new T.Vector3(0, 1, 0), 0)];   // 水面以下不画，倒影那一遍拍不到它
   lower.renderOrder = -2;
   lower.position.copy(center);
   scene.add(lower);
@@ -206,7 +233,7 @@ export function createFlower(ctx, center) {
   core.renderOrder = -1;
   head.add(core);
 
-  // —— 两粒有名字的种子：被风带走的 lead，和留在原地的 kept ——
+  // —— 两粒有名字的种子：带微光、去当导引的 lead，和留在原地的 kept ——
   function pick(dir) {
     let best = 0, top = -2;
     for (let i = 0; i < SEEDS; i++) {
@@ -225,9 +252,9 @@ export function createFlower(ctx, center) {
   function flight(i, t, out) {
     const axis = axes[i], g = gusts[i];
     const age = Math.max(0, t - t0[i]);
-    out.copy(axis).multiplyScalar(ROOT);
+    const bx = axis.x * ROOT, by = axis.y * ROOT, bz = axis.z * ROOT;
     drifted = 0;
-    if (age <= 0) return out;
+    if (age <= 0) return out.set(bx, by, bz);
     const reach = radii[i] - ROOT + .08;
     let x = axis.x * reach, y = axis.y * reach, z = axis.z * reach;
     let kx = -axis.z, kz = axis.x;
@@ -240,11 +267,35 @@ export function createFlower(ctx, center) {
     const tz = z * c + (kx * y) * s + kz * dot * (1 - c);
     const d = age - FLY.ease * (1 - Math.exp(-age / FLY.ease));
     const pop = .06 * smooth(0, .3, age), wobble = FLY.sway * smooth(0, 1.2, age);
-    const dx = g.x * d * FLY.speed + axis.x * pop + Math.sin(age * 1.9 + r1[i] * 40) * wobble;
-    const dy = g.y * d * FLY.speed + axis.y * pop + FLY.lift * smooth(0, 1.4, age) - FLY.sink * age + Math.sin(age * 1.5 + r2[i] * 40) * .6 * wobble;
-    const dz = g.z * d * FLY.speed + axis.z * pop + Math.cos(age * 1.7 + r1[i] * 31) * wobble;
+    let dx = g.x * d * FLY.speed + axis.x * pop + Math.sin(age * 1.9 + r1[i] * 40) * wobble;
+    let dy = g.y * d * FLY.speed + axis.y * pop + FLY.lift * smooth(0, 1.4, age) - FLY.sink * age + Math.sin(age * 1.5 + r2[i] * 40) * .6 * wobble;
+    let dz = g.z * d * FLY.speed + axis.z * pop + Math.cos(age * 1.7 + r1[i] * 31) * wobble;
+    const mode = modes[i];
+    if (mode < 2.5) {
+      let gx, gy, gz;
+      if (mode < .5) {
+        const th = age * (.21 + .13 * r1[i]) + r2[i] * 6.283;
+        gx = rests[i * 4] + Math.cos(th) * rests[i * 4 + 3];
+        gy = rests[i * 4 + 1] + .22 * Math.sin(th * 1.7 + r1[i] * 9);
+        gz = rests[i * 4 + 2] + Math.sin(th) * rests[i * 4 + 3] * .62;
+      } else if (mode < 1.5) {
+        const fall = smooth(landAges[i] - 2.6, landAges[i], age), afloat = .04 * Math.max(0, age - landAges[i]);
+        gx = rests[i * 4] + g.x * afloat;
+        gy = rests[i * 4 + 1] + (uniforms.waterY.value - rests[i * 4 + 1]) * fall;
+        gz = rests[i * 4 + 2] + g.z * afloat;
+      } else {
+        const at = uniforms.guide.value;
+        gx = at.x + .22 * Math.sin(age * .7);
+        gy = at.y + .1 * Math.sin(age * 1.3);
+        gz = at.z + .16 * Math.cos(age * .9);
+      }
+      const k = smooth(1.1, 3.4, age);
+      dx += (gx - bx - dx) * k;
+      dy += (gy - by - dy) * k;
+      dz += (gz - bz - dz) * k;
+    }
     drifted = Math.hypot(dx, dy, dz);
-    return out.set(out.x + tx + dx, out.y + ty + dy, out.z + tz + dz);
+    return out.set(bx + tx + dx, by + ty + dy, bz + tz + dz);
   }
 
   let now = 0, nod = 0, nodAt = -10;
@@ -257,24 +308,39 @@ export function createFlower(ctx, center) {
     radii,
     lead,
     kept,
+    modes,
     isReleased: (i) => t0[i] !== Infinity,
-    release(i, when, gust) {
+    // plan = { mode, rest（世界坐标）, radius, landAge }
+    release(i, when, gust, plan) {
       t0[i] = when;
       gusts[i].copy(gust).applyAxisAngle(Z, -head.rotation.z);
-      state[i * 4] = when;
-      state[i * 4 + 1] = gusts[i].x;
-      state[i * 4 + 2] = gusts[i].y;
-      state[i * 4 + 3] = gusts[i].z;
+      modes[i] = plan.mode;
+      landAges[i] = plan.landAge || 0;
+      const at = i * 4;
+      state[at] = when;
+      state[at + 1] = gusts[i].x;
+      state[at + 2] = gusts[i].y;
+      state[at + 3] = gusts[i].z;
+      state[ROW + at + 2] = plan.mode;
+      state[ROW + at + 3] = landAges[i];
+      if (plan.rest) {
+        rests[at] = state[ROW * 2 + at] = plan.rest.x - center.x;
+        rests[at + 1] = state[ROW * 2 + at + 1] = plan.rest.y - center.y;
+        rests[at + 2] = state[ROW * 2 + at + 2] = plan.rest.z - center.z;
+        rests[at + 3] = state[ROW * 2 + at + 3] = plan.radius || 0;
+      }
       texture.needsUpdate = true;
     },
     // 轻震一下花球（被碰到时）
     nod(amount) { nod = amount; nodAt = now; },
-    update(t, hover, contact) {
+    // guideWorld：导引点（世界坐标），带微光的那粒种子悬在它上面
+    update(t, hover, contact, guideWorld) {
       now = t;
       uniforms.clock.value = t;
       uniforms.time.value = t;
       uniforms.hover.value = hover;
       uniforms.contact.value.copy(contact).applyAxisAngle(Z, -head.rotation.z);
+      uniforms.guide.value.copy(guideWorld).sub(center);
       const since = t - nodAt;
       // 风很轻：0.14Hz、约 1.7°；悬停时再轻轻点一下头
       head.rotation.z = .03 * Math.sin(t * .88) + hover * .018 * Math.sin(t * 8.5)
@@ -283,12 +349,12 @@ export function createFlower(ctx, center) {
       if (t0[lead] !== Infinity) {
         flight(lead, t, scratch);
         leadGlow.position.copy(head.localToWorld(scratch));
-        // 离开花球之后才带一点光，让下一段的镜头容易认出它；不能像镜头光斑
-        leadGlow.material.opacity = .3 * smooth(.6, 1.5, t - t0[lead]) * (1 - smooth(FLY.near, FLY.far, drifted));
-        leadGlow.visible = leadGlow.material.opacity > .004;
+        // 离开花球之后才带一点光；它是导引，光要一直亮着
+        leadGlow.material.opacity = .32 * smooth(.6, 1.6, t - t0[lead]);
+        leadGlow.visible = true;
       }
     },
-    // 交给下一段：被带走的那一粒此刻在哪、往哪去
+    // 交给下一段：带微光的那一粒此刻在哪、往哪去
     leadState(t) {
       if (t0[lead] === Infinity) return null;
       const position = flight(lead, t, V()).applyMatrix4(head.matrixWorld);

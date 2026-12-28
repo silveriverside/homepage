@@ -1,4 +1,4 @@
-// A1 绒球自检：真实鼠标事件 + 固定步长推进（软件渲染下也跑得动）。
+// A1 自检：真实鼠标事件 + 固定步长推进（软件渲染下也跑得动）。
 // 用法：node scene/dev/test-a1.js
 const { chromium } = require('playwright');
 const http = require('http');
@@ -15,7 +15,7 @@ function check(name, ok, detail = '') {
 }
 
 function serve() {
-  const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png' };
+  const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg' };
   return new Promise((resolve) => {
     const srv = http.createServer((req, res) => {
       const file = path.resolve(root, '.' + decodeURIComponent(req.url.split('?')[0]));
@@ -43,7 +43,7 @@ function serve() {
     await page.goto(base + url, { timeout: 600000 });
     return page;
   }
-  const ready = (page) => page.waitForFunction(() => window.__stage && window.__stage.ready, null, { timeout: 600000, polling: 100 });
+  const ready = (page) => page.waitForFunction(() => (window.__stage && window.__stage.ready) || !document.querySelector('#message').hidden, null, { timeout: 600000, polling: 100 });
   const info = (page) => page.evaluate(() => window.__stage.info());
   const state = async (page) => (await info(page)).state;
   const advance = (page, seconds, draw = false) => page.evaluate(([s, d]) => window.__stage.advance(s, { draw: d }), [seconds, draw]);
@@ -90,13 +90,13 @@ function serve() {
 
   // 4. 定帧
   {
-    const page = await open('/scene/index.html?at=3');
+    const page = await open('/scene/index.html?at=8.2');
     await ready(page);
     await page.waitForTimeout(500);
     const d = await page.evaluate(() => ({ time: document.querySelector('#stage').dataset.time, frames: window.__stage.frames }));
     const s = await state(page);
-    check('?at=3 定在 3.000 秒、不再走', d.time === '3.000' && d.frames === 1, JSON.stringify(d));
-    check('不碰时第一阵风带走 5 粒（领走的那一粒 + 4 粒）', s.released === 5 && s.lead !== null && near(s.leadAge, 0.23, 0.02), JSON.stringify(s));
+    check('?at=8.2 定在 8.200 秒、不再走', d.time === '8.200' && d.frames === 1, JSON.stringify(d));
+    check('不碰时第一阵风带走 5 粒（带微光的那一粒 + 4 粒）', s.released === 5 && s.lead !== null && s.modes[2] === 1, JSON.stringify({ released: s.released, leadAge: s.leadAge, modes: s.modes }));
     await page.close();
   }
 
@@ -114,7 +114,7 @@ function serve() {
     s = await state(page);
     check('移开指针：悬停状态退去', s.hover < 0.05, 'hover=' + s.hover.toFixed(3));
 
-    // 下面的动作都赶在第一阵风（2.4 秒）之前或之后，避免和自然阵风混在一起
+    // 下面的动作都赶在第一阵风（7 秒）之前
     await page.mouse.move(380, 230);
     await advance(page, 0.1);
     await page.mouse.down();
@@ -149,7 +149,7 @@ function serve() {
     // 一直吹到只剩留在原地的那一粒
     await page.mouse.move(350, 250);
     await page.mouse.down();
-    for (let k = 0; k < 16; k++) await advance(page, 0.5);
+    for (let k = 0; k < 26; k++) await advance(page, 0.5);
     await page.mouse.up();
     await advance(page, 0.2);
     s = await state(page);
@@ -160,27 +160,53 @@ function serve() {
     await page.close();
   }
 
-  // 6. 不碰：风带走一些，然后交接
+  // 6. 不碰：风带走一些，镜头摇向湖面，种子留在空中或落到水里
   {
     const page = await open('/scene/index.html?at=0');
     await ready(page);
-    await advance(page, 2.3);
+    await advance(page, 6.9);
     let s = await state(page);
-    check('不碰：前 2.3 秒一粒没走', s.released === 0 && s.gusts === 0, JSON.stringify({ released: s.released, gusts: s.gusts }));
-    await advance(page, 1.0);
+    check('不碰：前 6.9 秒一粒没走', s.released === 0 && s.gusts === 0 && s.pan === 0, JSON.stringify({ released: s.released, gusts: s.gusts }));
+    await advance(page, 1.3);
     s = await state(page);
-    check('不碰：3.3 秒时第一阵风已过，近草先动、绒球后剥', s.gusts === 1 && s.released === 5 && s.lead !== null, 'released=' + s.released);
-    await advance(page, 0.6);
+    check('不碰：8.2 秒时第一阵风已过，近草先动、绒球后剥，镜头开始摇', s.gusts === 1 && s.released === 5 && s.lead !== null && s.pan > 0 && s.pan < 0.5, 'released=' + s.released + ' pan=' + s.pan.toFixed(2));
+    await advance(page, 3.2);
     s = await state(page);
     const speed = s.exit ? Math.hypot(...s.exit.v) : 0;
-    check('被带走的那一粒已离开花球并交出位置与速度', s.done === true && s.exit && s.exit.p.every(Number.isFinite) && speed > 0.5 && speed < 3, 'speed=' + speed.toFixed(2));
-    await advance(page, 6);
+    check('镜头已摇向湖面；带微光的那一粒交出位置与速度', s.pan === 1 && s.done === true && s.exit && s.exit.p.every(Number.isFinite) && speed < 3, 'pan=' + s.pan + ' speed=' + speed.toFixed(2));
+    check('离开的种子有去处：盘旋、落水、导引、飘走', s.modes[0] + s.modes[1] + s.modes[2] + s.modes[3] === s.released && s.modes[0] > 0 && s.modes[1] > 0 && s.modes[2] === 1 && s.modes[3] > 0, JSON.stringify(s.modes));
+    await advance(page, 12);
     s = await state(page);
-    check('没有下一段时停在当前段，第二阵风照常来', s.gusts >= 3 && s.released > 5 && s.released < s.total - 1, 'gusts=' + s.gusts + ' released=' + s.released);
+    check('12 秒后：还有种子留在空中，已有种子落到水里荡开涟漪', s.gusts >= 4 && s.modes[0] > 0 && s.landed >= 1 && s.released > 5, 'gusts=' + s.gusts + ' modes=' + JSON.stringify(s.modes) + ' landed=' + s.landed);
+    await advance(page, 0, true);
+    await settle(page);
+    await page.screenshot({ path: path.join(shots, 'test-lake.png') });
     await page.close();
   }
 
-  // 7. 竖屏
+  // 7. 暗草里的眼睛：指针靠近就闭上，过一会儿在别处再睁开
+  {
+    const page = await open('/scene/index.html?at=0');
+    await ready(page);
+    await advance(page, 2.5);
+    let s = await state(page);
+    check('2.5 秒时眼睛睁着', s.eyes.open > 0.9 && s.eyes.shut === false, JSON.stringify(s.eyes));
+    const at = await page.evaluate(() => {
+      const c = document.querySelector('#stage');
+      return { w: c.clientWidth, h: c.clientHeight };
+    });
+    await page.mouse.move(at.w * 0.07, at.h * 0.88);
+    await advance(page, 0.4);
+    s = await state(page);
+    check('指针靠近：眼睛闭上', s.eyes.shut === true && s.eyes.open < 0.1, JSON.stringify(s.eyes));
+    await page.mouse.move(at.w * 0.5, at.h * 0.2);
+    await advance(page, 4.5);
+    s = await state(page);
+    check('指针离开一会儿：在别处再睁开', s.eyes.shut === false && s.eyes.open > 0.9 && s.eyes.spot !== 0 && s.eyes.spot <= 2, JSON.stringify(s.eyes));
+    await page.close();
+  }
+
+  // 8. 竖屏
   {
     const page = await open('/scene/index.html?at=0.5', { width: 390, height: 844 });
     await ready(page);
@@ -192,7 +218,7 @@ function serve() {
     await page.close();
   }
 
-  // 8. 旧骨架搬进 legacy/ 之后还能起来
+  // 9. 旧骨架搬进 legacy/ 之后还能起来
   {
     const page = await open('/scene/legacy/index.html', { width: 480, height: 270 });
     const ok = await page.waitForFunction(() => window.__world && window.__world.ready, null, { timeout: 300000, polling: 200 }).then(() => true, () => false);

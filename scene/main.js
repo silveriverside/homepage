@@ -34,6 +34,7 @@ async function start() {
 
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = false;
+  renderer.localClippingEnabled = true;   // 段落用材质级裁剪平面（例如水面以下不画）
   const quality = createQuality(renderer, query);
   const scene = new T.Scene();
   scene.background = new T.Color(0x0c1718);
@@ -95,7 +96,7 @@ async function start() {
 
   function tick(dt, draw = true) {
     stage.time += dt;
-    for (const set of mounted) set.update(dt, { time: stage.time, active: set === active });
+    for (const set of mounted) set.update(dt, { time: stage.time, active: set === active, draw });
     if (active?.done && !loading && nextIndex < SETS.length) {
       loading = enter(nextIndex)
         .catch((error) => fail('下一段没能载入。', error))

@@ -1,10 +1,10 @@
-// A1 的背景：一张厚涂背景画板（横、竖各一张），始终正对镜头并铺满视野；上面叠一层很淡的雾和几点光尘。
+// A1 的背景：一张厚涂背景画板（横、竖各一张），正对镜头、铺满视野；上面叠一层很淡的雾和几点光尘。
 // 画板的来源、提示词与版权说明见 plates/README.md。
-// 画板只随镜头朝向移动，不随镜头漂移——它像很远的东西；近处的草叶和绒球才会和它错开。
+// 画板放在很远的地方，只随镜头朝向移动，不随镜头位置漂移——镜像相机往下挪的那一点不会让它错位。
 import * as T from 'three';
 import { V, TAU, random } from '../../lib/geometry.js';
 
-const DISTANCE = 8.1;     // 画板离镜头多远
+const DISTANCE = 200;    // 画板离镜头多远
 const DUST = 64;
 
 // sun：太阳在图上的位置（从左、从下）；screen：太阳在画面上的位置（从左、从下）。画板被裁切时以它为锚点。
@@ -44,9 +44,19 @@ export function createBackdrop(ctx) {
 
   const material = new T.ShaderMaterial({
     transparent: true, depthWrite: false, depthTest: false, uniforms,
+    // 水面以下的部分不画：画板是远山，不该出现在水里（倒影由湖面另算）
+    clipping: true,
+    clippingPlanes: [new T.Plane(new T.Vector3(0, 1, 0), 0)],
     vertexShader: `varying vec2 vUv;
-      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-    fragmentShader: `uniform sampler2D landscape, portrait;
+      #include <clipping_planes_pars_vertex>
+      void main() {
+        vUv = uv;
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <clipping_planes_vertex>
+      }`,
+    fragmentShader: `#include <clipping_planes_pars_fragment>
+      uniform sampler2D landscape, portrait;
       uniform vec4 landFit, portFit;
       uniform float portraitMix, amount, time, again, loaded;
       uniform vec3 fallback;
@@ -58,12 +68,13 @@ export function createBackdrop(ctx) {
         return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y);
       }
       void main() {
+        #include <clipping_planes_fragment>
         vec3 c = mix(texture2D(landscape, vUv * landFit.xy + landFit.zw).rgb, texture2D(portrait, vUv * portFit.xy + portFit.zw).rgb, portraitMix);
         c = mix(fallback, c, loaded);
         // 会动的雾：很淡的一层，贴着山腰慢慢横飘
         vec2 q = vUv * vec2(4.2, 2.6) + vec2(time * .012, 0.);
         float mist = field(q + field(q * 1.7) * .6);
-        float band = smoothstep(.22, .38, vUv.y) * (1. - smoothstep(.48, .64, vUv.y));
+        float band = smoothstep(.5, .56, vUv.y) * (1. - smoothstep(.62, .7, vUv.y));
         c = mix(c, vec3(.2, .3, .34), mist * band * .2);
         gl_FragColor = vec4(c, amount);
         #include <colorspace_fragment>
@@ -109,23 +120,46 @@ export function createBackdrop(ctx) {
   dust.renderOrder = -2.5;
   scene.add(dust);
 
-  const forward = V(), point = V(), warm = new T.Color(0xffdfae);
+  const forward = V(), point = V(), sunPoint = V(), warm = new T.Color(0xffdfae);
+  let sunDirection = null;
+  let mix = 0;
+
+  // 把画板摆到某台相机正前方。倒影那一遍用镜像相机来摆，摆完再换回来。
+  function aim(cam) {
+    const half = DISTANCE * Math.tan(cam.fov * Math.PI / 360);
+    const w = 2 * half * cam.aspect, h = 2 * half;
+    cam.getWorldDirection(forward);
+    mesh.position.copy(cam.position).addScaledVector(forward, DISTANCE);
+    mesh.quaternion.copy(cam.quaternion);
+    mesh.scale.set(w, h, 1);
+    mesh.updateMatrixWorld(true);
+    // 画幅宽于高用横版画板，否则用竖版画板；两张是不同构图的画，硬切，不叠化。
+    mix = cam.aspect < 1 ? 1 : 0;
+    fit(PLATES.landscape, w / h, uniforms.landFit.value);
+    fit(PLATES.portrait, w / h, uniforms.portFit.value);
+    uniforms.portraitMix.value = mix;
+  }
+
+  // 落日在这台相机的画面上的位置（从左、从下），以及它是否在镜头前方
+  function sunScreen(cam, scratch) {
+    if (!sunDirection) {
+      const plate = mix ? PLATES.portrait : PLATES.landscape;
+      sunPoint.set((plate.sun[0] - .5) * mesh.scale.x, (plate.sun[1] - .5) * mesh.scale.y, 0).applyMatrix4(mesh.matrixWorld);
+      sunDirection = sunPoint.sub(cam.position).normalize();
+    }
+    scratch.copy(sunDirection).multiplyScalar(1e5).add(cam.position);
+    const front = scratch.clone().sub(cam.position).dot(forward) > 0;
+    scratch.project(cam);
+    return { x: scratch.x * .5 + .5, y: scratch.y * .5 + .5, front };
+  }
 
   return {
     ready,
-    // 在镜头摆好之后调用
+    aim,
+    sunScreen,
+    // 在主镜头的位置摆好之后调用
     update(time, amount = 1, again = 0) {
-      const half = DISTANCE * Math.tan(camera.fov * Math.PI / 360);
-      const w = 2 * half * camera.aspect, h = 2 * half;
-      camera.getWorldDirection(forward);
-      mesh.position.copy(camera.position).addScaledVector(forward, DISTANCE);
-      mesh.quaternion.copy(camera.quaternion);
-      mesh.scale.set(w, h, 1);
-      // 画幅宽于高用横版画板，否则用竖版画板；两张是不同构图的画，硬切，不叠化。
-      const mix = camera.aspect < 1 ? 1 : 0;
-      fit(PLATES.landscape, w / h, uniforms.landFit.value);
-      fit(PLATES.portrait, w / h, uniforms.portFit.value);
-      uniforms.portraitMix.value = mix;
+      aim(camera);
       uniforms.amount.value = amount;
       uniforms.time.value = time;
       uniforms.again.value = again;
