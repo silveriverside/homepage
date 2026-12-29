@@ -165,6 +165,7 @@ export function createWater(ctx, { backdrop, castle }) {
   const size = new T.Vector2(), forward = V(), probe = V();
   const home = castle.offset;
   const waves = basin();
+  waves.advance(3.2);   // 先把网格打包成静水：贴图刚建时全是 0，着色器会当成处处陡坡，湖面发白、倒影错位
   const field = new T.DataTexture(waves.image, cells, cells);
   field.minFilter = field.magFilter = T.LinearFilter;
   field.needsUpdate = true;

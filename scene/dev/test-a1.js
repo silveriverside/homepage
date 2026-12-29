@@ -49,6 +49,19 @@ function serve() {
   const advance = (page, seconds, draw = false) => page.evaluate(([s, d]) => window.__stage.advance(s, { draw: d }), [seconds, draw]);
   const settle = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   const near = (a, b, tolerance) => Math.abs(a - b) <= tolerance;
+  // 画一帧，取一块水面的平均亮度（0–255）。倒影错位、湖面发白时这里会很亮。
+  const waterLuma = (page, x, y, w, h) => page.evaluate(([x, y, w, h]) => {
+    window.__stage.advance(0);
+    const source = document.querySelector('#stage'), k = source.width / source.clientWidth;
+    const probe = document.createElement('canvas');
+    probe.width = w; probe.height = h;
+    const g = probe.getContext('2d');
+    g.drawImage(source, x * k, y * k, w * k, h * k, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11;
+    return sum / (d.length / 4);
+  }, [x, y, w, h]);
 
   // 1. 普通模式：自己走时钟
   {
@@ -164,7 +177,10 @@ function serve() {
   {
     const page = await open('/scene/index.html?at=0');
     await ready(page);
-    await advance(page, 6.9);
+    await advance(page, 2.5);
+    const luma = await waterLuma(page, 620, 330, 120, 60);
+    check('摇镜之前湖面是深色的，倒影没有错位', luma < 90, 'luma=' + luma.toFixed(1));
+    await advance(page, 4.4);
     let s = await state(page);
     check('不碰：前 6.9 秒一粒没走', s.released === 0 && s.gusts === 0 && s.pan === 0, JSON.stringify({ released: s.released, gusts: s.gusts }));
     await advance(page, 1.3);
