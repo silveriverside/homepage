@@ -42,8 +42,9 @@ export function createBackdrop(ctx) {
     fallback: { value: new T.Color(0x0c1718) },
   };
 
+  // 画板是最先画的不透明物体（renderOrder -10），不做深度测试：排在它后面的不透明物体（城堡）才能画在它上面
   const material = new T.ShaderMaterial({
-    transparent: true, depthWrite: false, depthTest: false, uniforms,
+    transparent: false, depthWrite: false, depthTest: false, uniforms,
     // 水面以下的部分不画：画板是远山，不该出现在水里（倒影由湖面另算）
     clipping: true,
     clippingPlanes: [new T.Plane(new T.Vector3(0, 1, 0), 0)],
@@ -81,7 +82,7 @@ export function createBackdrop(ctx) {
       }`,
   });
   const mesh = new T.Mesh(new T.PlaneGeometry(1, 1), material);
-  mesh.renderOrder = -3;
+  mesh.renderOrder = -10;
   mesh.frustumCulled = false;
   scene.add(mesh);
 

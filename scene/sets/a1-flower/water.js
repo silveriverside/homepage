@@ -40,7 +40,8 @@ void main() {
   float a = n(w + vec2(time * .1, 0.)) - .5;
   float b = n(w * 2.7 + vec2(-time * .15, time * .05)) - .5;
   float stroke = n(vec2(w.x * .33 + time * .04, w.y * 1.9) + a * 1.6) - .5;
-  vec2 offset = vec2(stroke * .014 + b * .004, a * .02 + stroke * .016);
+  // 竖向扰动要小：倒影里是整座城堡，扰动太大就只剩灯的碎光，认不出建筑
+  vec2 offset = vec2(stroke * .012 + b * .004, a * .009 + stroke * .007);
 
   // 涟漪：每圈一个向外走的环
   float ring = 0.;
@@ -61,8 +62,8 @@ void main() {
   // 倒影：横向拖几笔，再把明度收成几档
   vec2 suv = clamp(vec2(uv.x, 1. - uv.y) + offset * (.45 + graze), .001, .999);
   vec3 ref = texture2D(reflection, suv).rgb * .5
-           + texture2D(reflection, suv + vec2(.011, 0.)).rgb * .25
-           + texture2D(reflection, suv - vec2(.011, 0.)).rgb * .25;
+           + texture2D(reflection, suv + vec2(.006, 0.)).rgb * .25
+           + texture2D(reflection, suv - vec2(.006, 0.)).rgb * .25;
   ref = mix(ref, floor(ref * 6. + .5) / 6., .3);
   vec3 deep = mix(vec3(.012, .05, .078), vec3(.004, .02, .04), graze);
   vec3 col = mix(deep, ref, .64 - .2 * graze);
@@ -79,7 +80,7 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-export function createWater(ctx, { backdrop, mirage }) {
+export function createWater(ctx, { backdrop, castle }) {
   const { scene, camera, renderer } = ctx;
   const hdr = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
   const target = new T.WebGLRenderTarget(1, 1, { type: hdr ? T.HalfFloatType : T.UnsignedByteType });
@@ -144,12 +145,12 @@ export function createWater(ctx, { backdrop, mirage }) {
       twin.updateMatrixWorld(true);
       backdrop.aim(twin);
       surface.visible = false;
-      mirage.group.visible = true;
+      castle.group.visible = true;
       renderer.setRenderTarget(target);
       renderer.render(scene, twin);
       renderer.setRenderTarget(null);
       surface.visible = true;
-      mirage.group.visible = false;
+      castle.group.visible = false;
       backdrop.aim(camera);
     },
     dispose() {

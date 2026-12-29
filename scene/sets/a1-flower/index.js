@@ -8,7 +8,7 @@ import { V, smooth, random } from '../../lib/geometry.js';
 import { createFlower, SEEDS, MODE } from './flower.js';
 import { createBackdrop } from './backdrop.js';
 import { createWater } from './water.js';
-import { createMirage } from './mirage.js';
+import { createCastle } from './castle.js';
 import { createBlades } from './blades.js';
 import { createEyes } from './eyes.js';
 import { createWind } from './wind.js';
@@ -36,8 +36,8 @@ export function create(ctx) {
   ctx.sun.position.set(8.2, 9.4, -13);
   const flower = createFlower(ctx, CENTER);
   const backdrop = createBackdrop(ctx);
-  const mirage = createMirage(ctx);
-  const water = createWater(ctx, { backdrop, mirage });
+  const castle = createCastle(ctx);
+  const water = createWater(ctx, { backdrop, castle });
   const blades = createBlades(scene, WIND);
   const eyes = createEyes(ctx);
   const windStrokes = createWind(ctx, WIND);
@@ -51,7 +51,7 @@ export function create(ctx) {
   let t = 0, hoverTarget = 0, hover = 0, idle = 0, done = false, firstAt = null, panAt = null, pan = 0;
   let press = null, blowAt = 0;
   let gust = null, nextGust = FIRST_GUST, gusts = 0, leadAt = null;
-  const exit = { lead: null, kept: flower.kept, released: 0, total: SEEDS, guide: null, window: mirage.window.clone() };
+  const exit = { lead: null, kept: flower.kept, released: 0, total: SEEDS, guide: null, window: castle.window.clone() };
 
   function hit(info) {
     ndc.set(info.nx, info.ny);
@@ -206,8 +206,8 @@ export function create(ctx) {
     camera.lookAt(focus);
 
     // 导引点：倒影里那扇窗的暖光落在水面的位置，带微光的那粒种子悬在它上方
-    const k = (camera.position.y - GUIDE_HEIGHT) / (camera.position.y + mirage.window.y);
-    guide.set(mirage.window.x, -mirage.window.y, mirage.window.z).sub(camera.position).multiplyScalar(k).add(camera.position);
+    const k = (camera.position.y - GUIDE_HEIGHT) / (camera.position.y + castle.window.y);
+    guide.set(castle.window.x, -castle.window.y, castle.window.z).sub(camera.position).multiplyScalar(k).add(camera.position);
     exit.guide = guide.clone();
 
     flower.update(t, hover, contact, guide);
@@ -238,7 +238,7 @@ export function create(ctx) {
       flower.dispose();
       backdrop.dispose();
       water.dispose();
-      mirage.dispose();
+      castle.dispose();
       blades.dispose();
       eyes.dispose();
       windStrokes.dispose();
