@@ -173,18 +173,47 @@ function serve() {
     await advance(page, 3.2);
     s = await state(page);
     const speed = s.exit ? Math.hypot(...s.exit.v) : 0;
-    check('镜头已摇向湖面；带微光的那一粒交出位置与速度', s.pan === 1 && s.done === true && s.exit && s.exit.p.every(Number.isFinite) && speed < 3, 'pan=' + s.pan + ' speed=' + speed.toFixed(2));
+    check('镜头已摇向湖面；带微光的那一粒交出位置与速度', s.pan === 1 && s.done === false && s.exit && s.exit.p.every(Number.isFinite) && speed < 3, 'pan=' + s.pan + ' speed=' + speed.toFixed(2));
     check('离开的种子有去处：盘旋、落水、导引、飘走', s.modes[0] + s.modes[1] + s.modes[2] + s.modes[3] === s.released && s.modes[0] > 0 && s.modes[1] > 0 && s.modes[2] === 1 && s.modes[3] > 0, JSON.stringify(s.modes));
-    await advance(page, 12);
+    await advance(page, 5);
     s = await state(page);
-    check('12 秒后：还有种子留在空中，已有种子落到水里荡开涟漪', s.gusts >= 4 && s.modes[0] > 0 && s.landed >= 1 && s.released > 5, 'gusts=' + s.gusts + ' modes=' + JSON.stringify(s.modes) + ' landed=' + s.landed);
+    check('16 秒后：还有种子留在空中，已有种子落到水里荡开涟漪', s.gusts >= 3 && s.modes[0] > 0 && s.landed >= 1 && s.released > 5, 'gusts=' + s.gusts + ' modes=' + JSON.stringify(s.modes) + ' landed=' + s.landed);
+    check('湖面阶段已开始：画外来的波到了，尚未起水丘', s.lake !== null && s.emergence === 0 && s.energy > 0 && s.castle === false, 'energy=' + s.energy.toFixed(2));
+    await advance(page, 7);
+    s = await state(page);
+    check('不碰：水丘起来又退去，城堡留在原地', s.done === true && s.castle === true && s.emergence > 4.6, 'emergence=' + s.emergence.toFixed(2));
     await advance(page, 0, true);
     await settle(page);
-    await page.screenshot({ path: path.join(shots, 'test-lake.png') });
+    await page.screenshot({ path: path.join(shots, 'test-castle.png') });
     await page.close();
   }
 
-  // 7. 暗草里的眼睛：指针靠近就闭上，过一会儿在别处再睁开
+  // 7. 湖面交互：在倒影上画一笔
+  {
+    const page = await open('/scene/index.html?at=0');
+    await ready(page);
+    await advance(page, 12);
+    await page.mouse.move(520, 400);
+    await page.mouse.down();
+    for (let k = 1; k <= 20; k++) {
+      await page.mouse.move(520 + k * 8, 400 - k * 3);
+      await advance(page, 1 / 30);
+    }
+    await page.mouse.up();
+    await advance(page, 0.2);
+    let s = await state(page);
+    check('摇定之后在湖上画一笔：留下笔迹并激起波纹', s.stroke >= 3 && s.peak > 0.02 && s.drawing === false, 'stroke=' + s.stroke + ' peak=' + s.peak.toFixed(3));
+    const before = s.stroke;
+    await page.mouse.move(300, 420);
+    await page.mouse.down();
+    await page.mouse.up();
+    await advance(page, 0.1);
+    s = await state(page);
+    check('轻点水面：上一笔保留', s.stroke === before, 'stroke=' + s.stroke);
+    await page.close();
+  }
+
+  // 8. 暗草里的眼睛：指针靠近就闭上，过一会儿在别处再睁开
   {
     const page = await open('/scene/index.html?at=0');
     await ready(page);
@@ -206,7 +235,7 @@ function serve() {
     await page.close();
   }
 
-  // 8. 竖屏
+  // 9. 竖屏
   {
     const page = await open('/scene/index.html?at=0.5', { width: 390, height: 844 });
     await ready(page);
@@ -218,7 +247,7 @@ function serve() {
     await page.close();
   }
 
-  // 9. 旧骨架搬进 legacy/ 之后还能起来
+  // 10. 旧骨架搬进 legacy/ 之后还能起来
   {
     const page = await open('/scene/legacy/index.html', { width: 480, height: 270 });
     const ok = await page.waitForFunction(() => window.__world && window.__world.ready, null, { timeout: 300000, polling: 200 }).then(() => true, () => false);

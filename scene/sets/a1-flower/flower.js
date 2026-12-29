@@ -20,7 +20,7 @@ const glsl = (x) => (Number.isInteger(x) ? x.toFixed(1) : String(x));
 
 const FLIGHT = `
   uniform sampler2D seedState;
-  uniform float clock, time, hover, breeze, waterY;
+  uniform float clock, time, hover, breeze, waterY, lift;
   uniform vec3 contact, guide;
   attribute vec3 axis;
   attribute float seed;
@@ -59,12 +59,14 @@ const FLIGHT = `
         if (rnd.z < .5) {
           float th = age * (.21 + .13 * rnd.x) + rnd.y * 6.283;
           goal = rest.xyz + vec3(cos(th) * rest.w, .22 * sin(th * 1.7 + rnd.x * 9.), sin(th) * rest.w * .62);
+          goal.y += lift;
         } else if (rnd.z < 1.5) {
           goal = mix(rest.xyz, vec3(rest.x, waterY, rest.z), smoothstep(rnd.w - 2.6, rnd.w, age));
           goal.xz += st.yzw.xz * (.04 * max(0., age - rnd.w));
           away = 1. - smoothstep(rnd.w + 1.5, rnd.w + 5., age);
         } else {
           goal = guide + vec3(.22 * sin(age * .7), .1 * sin(age * 1.3), .16 * cos(age * .9));
+          goal.y += lift;
         }
         drift = mix(drift, goal - base, smoothstep(1.1, 3.4, age));
       } else {
@@ -193,6 +195,7 @@ export function createFlower(ctx, center) {
     hover: { value: 0 },
     breeze: { value: 1 },
     waterY: { value: WATER - center.y },
+    lift: { value: 0 },
     contact: { value: V(0, 1, 0) },
     guide: { value: V() },
   };
@@ -276,7 +279,7 @@ export function createFlower(ctx, center) {
       if (mode < .5) {
         const th = age * (.21 + .13 * r1[i]) + r2[i] * 6.283;
         gx = rests[i * 4] + Math.cos(th) * rests[i * 4 + 3];
-        gy = rests[i * 4 + 1] + .22 * Math.sin(th * 1.7 + r1[i] * 9);
+        gy = rests[i * 4 + 1] + .22 * Math.sin(th * 1.7 + r1[i] * 9) + uniforms.lift.value;
         gz = rests[i * 4 + 2] + Math.sin(th) * rests[i * 4 + 3] * .62;
       } else if (mode < 1.5) {
         const fall = smooth(landAges[i] - 2.6, landAges[i], age), afloat = .04 * Math.max(0, age - landAges[i]);
@@ -286,7 +289,7 @@ export function createFlower(ctx, center) {
       } else {
         const at = uniforms.guide.value;
         gx = at.x + .22 * Math.sin(age * .7);
-        gy = at.y + .1 * Math.sin(age * 1.3);
+        gy = at.y + .1 * Math.sin(age * 1.3) + uniforms.lift.value;
         gz = at.z + .16 * Math.cos(age * .9);
       }
       const k = smooth(1.1, 3.4, age);
@@ -334,8 +337,9 @@ export function createFlower(ctx, center) {
     // 轻震一下花球（被碰到时）
     nod(amount) { nod = amount; nodAt = now; },
     // guideWorld：导引点（世界坐标），带微光的那粒种子悬在它上面
-    update(t, hover, contact, guideWorld) {
+    update(t, hover, contact, guideWorld, lift = 0) {
       now = t;
+      uniforms.lift.value = lift;
       uniforms.clock.value = t;
       uniforms.time.value = t;
       uniforms.hover.value = hover;

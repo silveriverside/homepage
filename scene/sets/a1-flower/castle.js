@@ -14,7 +14,8 @@ export function createCastle(ctx) {
   home.position.copy(OFFSET);
   home.visible = false;
   scene.add(home);
-  const update = buildHouse(home, map, quality.detail > 0, { gate: false });
+  // 门是城堡的一部分，保留（关着）；种子不走门，门后也没有狼（2026-12-29 用户裁决）
+  const update = buildHouse(home, map, quality.detail > 0, { gate: true });
   // 水面以下不画：主画面里城堡从水里出来，倒影那一遍也不会拍到水下的部分
   const plane = new T.Plane(new T.Vector3(0, 1, 0), 0);
   const materials = new Set();
@@ -25,6 +26,7 @@ export function createCastle(ctx) {
   });
   return {
     group: home,
+    offset: OFFSET,
     // 最早那扇窗的世界坐标：导引的种子悬在它的倒影上方，飞进城堡时也飞向它
     window: HERO.clone().add(OFFSET),
     update,
