@@ -92,7 +92,10 @@ void main() {
   float c = n(w * 6.3 + vec2(.1, time * .71) + a * 3.) - .5;
   float swipe = n(vec2(w.x * .31 + time * .37, w.y * 1.7) + a * 2.) - .5;
   // 竖向扰动要小：倒影里是整座城堡，扰动太大就只剩灯的碎光，认不出建筑
-  vec2 offset = vec2(b * .004 + swipe * .013, a * .009 + swipe * .007 + b * .004 + c * .002);
+  // 笔触要少而宽：扰动一大，倒影就碎成一团糊。
+  // 远处的笔触在画面上被压成极细的线，镜头一动就闪：随距离淡出，远处只留平滑的反光。
+  float near = 1. - smoothstep(18., 80., distance(cameraPosition, world));
+  vec2 offset = vec2(swipe * .008 + b * .002, a * .006 + swipe * .004 + b * .002) * mix(.3, 1., near);
   // 波纹网格：高度与两个方向的坡度
   vec3 h = texture2D(field, (p - home - vec2(0., 12.)) * 3. / 97. + .5).rgb - 128. / 255.;
   offset += h.yz * vec2(.129, .19);
@@ -109,13 +112,13 @@ void main() {
   ref = mix(ref, floor(ref * 6. + .5) / 6., .3);
   vec3 deep = mix(vec3(.017, .067, .105), vec3(.003, .016, .042), graze);
   vec3 col = mix(deep, ref, .6 - .19 * graze);
-  col *= .9 + .2 * swipe;
+  col *= .96 + .08 * swipe * near;
 
   // 落日在水面拖出的暖色光带
   float below = clamp((horizon - uv.y) * 4., 0., 1.);
   float path = exp(-pow((uv.x - sunX) * 9., 2.)) * below * sunGlow;
-  col += vec3(.98, .66, .3) * path * (.1 + 1.5 * smoothstep(.28, .46, swipe + c * .18));
-  col += vec3(.056, .111, .17) * smoothstep(.28, .49, swipe + b * .32) * graze;
+  col += vec3(.98, .66, .3) * path * (.12 + 1.1 * smoothstep(.3, .5, swipe + c * .1) * mix(.45, 1., near));
+  col += vec3(.03, .06, .09) * smoothstep(.3, .5, swipe + b * .2) * graze;
 
   // 透过弯曲水帘看见的仍是这台相机下的城堡。流纹向下，反光沿水脊移动。
   if (world.y > .03 && emergence > .001 && emergence < 4.7) {

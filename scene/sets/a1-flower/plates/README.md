@@ -23,6 +23,15 @@
 
 湖面改成了 3D 的（见 `../water.js`），画板只提供天、远山和对岸；画板下半部分的草甸被湖面盖住，水里的倒影由湖面另算。以后重出画板时只画天、远山和对岸。
 
+## 2026-12-29 重画：笔触更细更安静
+
+你看了第一版画板之后说：「整个画面的这个油画涂抹感也显得特别的粗糙，特别的假。一点都不是那么精致的感觉。」
+于是把两张画板各自作为底图重画了一遍（图像生成工具的编辑功能，一次两张，均成功）：构图、配色、落日位置不动，笔触改细改安静，去掉刮刀纹理。提示词：
+
+> Repaint this landscape background as a refined digital painting. Keep the same composition, palette and lighting, but make the brushwork much finer and quieter. The sky is smooth, softly blended deep teal and blue-grey with only a few long, gentle horizontal strokes. The mountains are a few clean silhouettes with soft edges, fading into cool mist. Remove the heavy impasto ridges, the palette-knife scrapes and the coarse smear texture. The low sun and its warm glow stay exactly where they are. The lower part of the picture stays dark blue-green. No new objects, no text.
+
+第一版（2026-12-27 生成的两张）不再使用。
+
 ## 入库版本
 
 原图 5472×3072 与 3072×5472。入库存的是长边压到 2560 的副本（JPEG 质量 88），没有做其它处理。

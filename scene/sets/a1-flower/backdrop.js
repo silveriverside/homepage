@@ -76,7 +76,7 @@ export function createBackdrop(ctx) {
         vec2 q = vUv * vec2(4.2, 2.6) + vec2(time * .012, 0.);
         float mist = field(q + field(q * 1.7) * .6);
         float band = smoothstep(.5, .56, vUv.y) * (1. - smoothstep(.62, .7, vUv.y));
-        c = mix(c, vec3(.2, .3, .34), mist * band * .2);
+        c = mix(c, vec3(.2, .3, .34), mist * band * .09);
         gl_FragColor = vec4(c, amount);
         #include <colorspace_fragment>
       }`,
