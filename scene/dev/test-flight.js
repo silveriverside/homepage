@@ -1,0 +1,237 @@
+// 贯通检查。node scene/dev/test-flight.js 默认走软件渲染。
+// Windows 可设 CHENG_GPU=1 复核本机 D3D11；窗口宽度与触控模拟不等同真机。
+const { chromium } = require('playwright');
+const { pathToFileURL } = require('node:url');
+const { join } = require('node:path');
+const serve = require('./serve.js');
+const bundle = require('./offline.cjs');
+
+const quiet = process.env.CHENG_GPU !== '1';
+const size = { width: 960, height: 540 };
+const phone = { width: 390, height: 844 };
+const wide = { width: 1440, height: 600 };
+const errors = [];
+let passed = 0;
+function check(what, ok, value = '') {
+  if (ok) passed++;
+  else errors.push(what);
+  console.log(ok ? 'PASS' : 'FAIL', what, value);
+}
+
+const info = p => p.evaluate(() => __stage.info());
+const run = (p, seconds, draw = false) => p.evaluate(([seconds, draw]) => {
+  __stage.advance(seconds, { fps: 60, draw });
+  return __stage.info().state;
+}, [seconds, draw]);
+const delta = (a,b) => Math.hypot(...a.map((v,i) => v-b[i]));
+const onSheet = s => s.landed && s.contact && s.crossing && delta(s.foot,s.target) < .00001;
+const inView = s => s && s.projected[2] < 1 && Math.max(...s.projected.slice(0,2).map(Math.abs)) < .95;
+
+// 时间由 CDP 指定。渲染器再慢，也不应把快捋当成慢捋。
+async function gesture(page, n, duration) {
+  const cdp = await page.context().newCDPSession(page);
+  const start = Date.now() / 1000;
+  const event = (type, i) => cdp.send('Input.dispatchMouseEvent', {
+    type, x: 250 + 146 * i / n, y: 177 - 12 * i / n, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1,
+    timestamp: start + duration * i / n,
+  });
+  await event('mousePressed', 0);
+  for (let k = 1; k <= n; k++) await event('mouseMoved', k);
+  await event('mouseReleased', n);
+  await cdp.detach();
+  return page.evaluate(() => {
+    __stage.advance(.06, { fps: 60, draw: false });
+    const { released, deflection } = __stage.info().state;
+    return { released, deflection };
+  });
+}
+
+async function main() {
+  const file = pathToFileURL(bundle(join(__dirname,'../../shots/tide/水边到窗台.html'))).href;
+  const server = await serve();
+  const http = 'http://127.0.0.1:' + server.address().port + '/scene/index.html';
+  let browser;
+  async function open(url, viewport = size, hasTouch = false) {
+    const local = url.startsWith('file:');
+    const page = await browser.newPage({ viewport, hasTouch, offline: local, deviceScaleFactor: 1 });
+    page.setDefaultTimeout(240000);
+    page.on('pageerror', e => errors.push(e.message.slice(0,250)));
+    page.on('console', m => {
+      if (m.type() === 'error' || /Program Info Log|背景画板没能载入/.test(m.text())) {
+        errors.push(m.text().slice(0,300));
+      }
+    });
+    page.on('request', r => {
+      if (local && /^https?:/.test(r.url())) errors.push('离线版请求外网');
+    });
+    page.on('requestfailed', r => errors.push(r.url().slice(0,120)));
+    await page.goto(url);
+    await page.waitForFunction(() => window.__stage?.ready || !document.getElementById('message').hidden, null, { polling: 80 });
+    const message = await page.evaluate(() => document.getElementById('message').textContent);
+    if (message) throw Error(message);
+    return page;
+  }
+  async function finish(page) {
+    const status = await page.evaluate(() => {
+      const gl = document.getElementById('stage').getContext('webgl2');
+      return !gl.isContextLost() && !gl.getError();
+    });
+    if (!status) errors.push('WebGL 报错或上下文丢失');
+    await page.close();
+  }
+  try {
+    browser = await chromium.launch(quiet
+      ? { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] }
+      : { channel: 'chromium', args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-webgl'] });
+    console.log('Chromium', browser.version());
+    {
+      const p = await open(file);
+      await p.waitForFunction(() => __stage.frames >= 3);
+      const data = await info(p);
+      const renderer = await p.evaluate(() => {
+        const gl = document.getElementById('stage').getContext('webgl2');
+        const debug = gl.getExtension('WEBGL_debug_renderer_info');
+        return debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+      });
+      check('离线普通模式能自行播放', data.set === 'a1-flower' && data.time > 0, renderer);
+      await finish(p);
+    }
+    {
+      const counts = [];
+      for (const duration of [1.2,.12]) {
+        const result = [];
+        for (const n of [6,18,60]) {
+          const p = await open(http+'?at=2.5&q=low');
+          const stroke = await gesture(p,n,duration);
+          result.push(stroke.released);
+          const after = await run(p,1.27);
+          if (!(stroke.deflection > .002 && after.deflection < .012)) errors.push('花未回正');
+          await finish(p);
+        }
+        counts.push(result);
+        check('同一路径的 6、18、60 次输入一致，时长 '+duration+' 秒',
+          result[0] > 0 && Math.max(...result)-Math.min(...result) <= 1, result.join('/'));
+      }
+      check('快捋比慢捋带走更多', Math.min(...counts[1]) > Math.max(...counts[0]));
+    }
+    {
+      const p = await open(http+'?at=0');
+      await p.mouse.move(319,160);
+      await p.mouse.down();
+      await p.mouse.move(321,161);
+      await p.mouse.up();
+      const s = await run(p,.12);
+      check('轻点轻微滑动只算一次', s.released === 3);
+      const lake = await run(p,5.21);
+      check('主动放飞后可以提前看水', lake.pan === 1 && lake.lake !== null);
+      const end = await run(p,40,true);
+      check('提前放飞也能跟着同一粒种子落下', onSheet(end));
+      await finish(p);
+    }
+    {
+      const p = await open(http + '?at=14&q=high');
+      await p.mouse.move(312,417);
+      await p.mouse.down();
+      for (let k=1;k<=26;k++) {
+        const a = k/26;
+        await p.mouse.move(312 + 365*a + 84*Math.sin(a*6.28),417 - 76*a - 35*Math.sin(a*10));
+        await run(p,1/30);
+      }
+      await p.mouse.up();
+      const water = await run(p,.5,true);
+      check('笔迹拂开水，岸上暂时看不到建筑', water.stroke > 8 && water.peak > .01 && water.glimpse > .3 && !water.castle, water.stroke);
+      const frame = await p.evaluate(() => {
+        let prev;
+        for (let k=0;k<950;k++) {
+          const s = __stage.info();
+          if (s.set === 'a6-flight') return { prev, now:s.state };
+          prev = s.state.exit;
+          __stage.advance(1/60,{fps:60,draw:false});
+        }
+      });
+      check('交接一帧的位置连续', frame && delta(frame.prev.p,frame.now.lead) < .026, frame?.now.flight);
+      const fly = await run(p,2.6,true);
+      check('真实笔迹随同一粒种子进入下一段', fly.visibleHouse && fly.stroke === water.stroke && fly.ink === water.stroke);
+      await p.mouse.move(81,464);
+      await p.mouse.down();
+      const left = await run(p,.85);
+      await p.mouse.move(904,36);
+      const right = await run(p,.89);
+      check('反向操纵能回转并加速，种子保持在画内', left.steer[0] < -.68 && right.steer[0] > .69 && left.speed < right.speed && inView(left) && inView(right));
+      await p.mouse.up();
+      const up = await run(p,.74);
+      check('放开后回到风里', Math.abs(up.steer[0]) < .06 && up.speed > 1.1 && up.rising > 0);
+      const win = await run(p,8.27,true);
+      check('窗扇已开，种子仍在画内', win.air > .83 && inView(win),win.flight);
+      const at = await run(p,5.2,true);
+      const more = await run(p,.67);
+      check('落纸后停留，笔迹和果实触点不漂移', onSheet(at) && at.ink === water.stroke && delta(at.foot,more.foot) < 1e-7 && delta(at.eye,more.eye) < 1e-7);
+      await finish(p);
+    }
+    {
+      const p = await open(file + '?at=45&embed=1&q=low', phone, true);
+      const s = await info(p);
+      const ui = await p.evaluate(() => {
+        const c = document.querySelector('#stage');
+        return [getComputedStyle(c).touchAction, getComputedStyle(document.querySelector('#hud')).display];
+      });
+      check('离线竖屏嵌入留出纵向滚动', ui[0] === 'pan-y' && ui[1] === 'none');
+      check('直接定帧时不必先画过水，未画笔迹也能落书', s.set === 'a6-flight' && onSheet(s.state) && s.state.ink === 0 && inView(s.state));
+      await p.setViewportSize(wide);
+      await p.waitForFunction(n => __stage.frames > n, s.frames);
+      const changed = await info(p);
+      check('转为宽屏后视点重算，定帧时钟与触点不动', changed.time === s.time && inView(changed.state) && delta(changed.state.foot,s.state.foot) < 1e-6);
+      await finish(p);
+    }
+    {
+      const p = await open(file + '?set=a6-flight&at=0&embed=1&q=low',phone,true);
+      const s = await info(p);
+      check('直接从飞行起点进入，已接到窗和水面', s.set === 'a6-flight' && s.state.visibleHouse && s.state.flight === 0);
+      const cdp = await p.context().newCDPSession(p);
+      const finger = (type,x,y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x == null ? [] : [{x,y}] });
+      await finger('touchStart',54,603);
+      await run(p,.35);
+      await finger('touchMove',338,603);
+      const first = await run(p,1.51,true);
+      await finger('touchEnd');
+      const back = await run(p,1);
+      await cdp.detach();
+      check('模拟单指横向操纵和松开', first.steer[0] > .59 && inView(first) && Math.abs(back.steer[0]) < .03, first.steer[0]);
+      const travel = await p.evaluate(() => {
+        let minY = Infinity, max = 0;
+        for (let i=0;i<215;i++) {
+          __stage.advance(.08333333333333333,{ fps:60, draw:false });
+          const s = __stage.info().state;
+          minY = Math.min(minY,s.foot[1]);
+          max = Math.max(max,...s.projected.slice(0,2).map(Math.abs));
+          if(s.done) break;
+        }
+        return { minY, max };
+      });
+      check('竖屏抽样中果实离水，花心不出画',travel.minY > .1 && travel.max < .95, JSON.stringify(travel));
+      const landed = await run(p,0,true);
+      check('竖屏进窗能落在书上',onSheet(landed));
+      await finish(p);
+    }
+    {
+      const p = await open(http + '?set=a6-flight&at=4.027&q=low',wide);
+      const orig = await info(p);
+      const last = await run(p,.013,true);
+      const next = await info(p);
+      check('任意时长只走请求的秒数', Math.abs(next.time-orig.time-.013)<1e-8);
+      check('超宽屏的飞行定帧仍有楼与种子', last.visibleHouse && inView(last));
+      await finish(p);
+    }
+    check('所有页面、着色器与 WebGL 检查无错误', errors.length === 0);
+    console.log(passed + ' 项通过');
+    if(errors.length) throw Error(errors.join(' | '));
+  } finally {
+    await browser?.close();
+    server.close();
+  }
+}
+
+main().catch(e => {
+  console.error(e);
+  process.exitCode = 1;
+});

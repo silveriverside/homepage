@@ -5,7 +5,6 @@ const fs = require('fs');
 const path = require('path');
 
 const root = path.resolve(__dirname, '..', '..');
-const port = Number(process.argv[2] || 8765);
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -16,9 +15,16 @@ const types = {
   '.svg': 'image/svg+xml',
 };
 
-http
-  .createServer((req, res) => {
-    const rel = decodeURIComponent(req.url.split('?')[0]);
+function serve(port = 0) {
+  const server = http.createServer((req, res) => {
+    let rel;
+    try {
+      rel = decodeURIComponent(req.url.split('?')[0]);
+      if (rel.includes('\0')) throw Error('invalid path');
+    } catch {
+      res.writeHead(400).end('bad path');
+      return;
+    }
     const file = path.resolve(root, '.' + rel);
     if (file !== root && !file.startsWith(root + path.sep)) {
       res.writeHead(403).end('forbidden');
@@ -35,7 +41,15 @@ http
       });
       res.end(buf);
     });
-  })
-  .listen(port, '127.0.0.1', () => {
-    console.log(`http://127.0.0.1:${port}/scene/index.html`);
   });
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, '127.0.0.1', () => resolve(server));
+  });
+}
+if (require.main === module) {
+  serve(Number(process.argv[2] || 8765)).then(server => {
+    console.log('http://127.0.0.1:' + server.address().port + '/scene/index.html');
+  });
+}
+module.exports = serve;

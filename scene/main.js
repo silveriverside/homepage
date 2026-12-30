@@ -71,8 +71,12 @@ async function start() {
     },
     // 审片与自检用：按固定步长推进段落时钟，只在最后画一帧（draw=false 时一帧也不画）。
     advance(seconds, { fps = 30, draw = true } = {}) {
+      if (!Number.isFinite(fps) || fps <= 0 || !Number.isFinite(seconds) || seconds < 0) throw RangeError('无效的审片时长或帧率');
       const dt = 1 / fps;
-      for (let s = 0; s < seconds - 1e-9; s += dt) tick(dt, false);
+      const steps = Math.floor(seconds * fps + 1e-9);
+      for (let i = 0; i < steps; i++) tick(dt, false);
+      const rest = seconds - steps * dt;
+      if (rest > 1e-9) tick(rest, false);
       tick(0, draw);
       return stage.time;
     },

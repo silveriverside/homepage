@@ -1,32 +1,16 @@
 // A1 自检：真实鼠标事件 + 固定步长推进（软件渲染下也跑得动）。
 // 用法：node scene/dev/test-a1.js
 const { chromium } = require('playwright');
-const http = require('http');
+const serve = require('./serve.js');
 const fs = require('fs');
 const path = require('path');
 
-const root = path.resolve(__dirname, '..', '..');
 const shots = path.resolve(__dirname, 'shots');
 fs.mkdirSync(shots, { recursive: true });
 let failed = 0;
 function check(name, ok, detail = '') {
   if (!ok) failed++;
   console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (detail ? '  — ' + detail : ''));
-}
-
-function serve() {
-  const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg' };
-  return new Promise((resolve) => {
-    const srv = http.createServer((req, res) => {
-      const file = path.resolve(root, '.' + decodeURIComponent(req.url.split('?')[0]));
-      if (file !== root && !file.startsWith(root + path.sep)) { res.writeHead(403).end('forbidden'); return; }
-      fs.readFile(file, (err, buf) => {
-        if (err) { res.writeHead(404).end('not found'); return; }
-        res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
-        res.end(buf);
-      });
-    }).listen(0, '127.0.0.1', () => resolve(srv));
-  });
 }
 
 (async () => {
