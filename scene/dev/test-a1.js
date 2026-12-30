@@ -195,7 +195,10 @@ function serve() {
     s = await state(page);
     check('16 秒后：还有种子留在空中，已有种子落到水里荡开涟漪', s.gusts >= 3 && s.modes[0] > 0 && s.landed >= 1 && s.released > 5, 'gusts=' + s.gusts + ' modes=' + JSON.stringify(s.modes) + ' landed=' + s.landed);
     check('湖面阶段已开始：画外来的波到了，尚未起水丘', s.lake !== null && s.emergence === 0 && s.energy > 0 && s.castle === false, 'energy=' + s.energy.toFixed(2));
-    await advance(page, 7);
+    await advance(page, 2.6, true);
+    s = await state(page);
+    check('水丘把先前落水的种子托了起来，建筑仍在水帘后', s.lifted > 0 && s.lifted <= s.landed && !s.castle, 'lifted=' + s.lifted);
+    await advance(page, 4.4);
     s = await state(page);
     check('不碰：水丘起来又退去，城堡留在原地', s.done === true && s.castle === true && s.emergence > 4.6, 'emergence=' + s.emergence.toFixed(2));
     await advance(page, 0, true);

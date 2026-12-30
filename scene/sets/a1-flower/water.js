@@ -233,6 +233,14 @@ export function createWater(ctx, { backdrop, castle }) {
       waves.impulse(x - home.x, z - home.z, amount, radius);
     },
     clear() { waves.clear(); },
+    // 落点读同一份打包后的波高。水脚的半径、速度、阻尼和顶点着色器共用同一组值。
+    level(x, z, t, radius) {
+      const u = Math.round((x - home.x) * 3 + 48), v = Math.round((z - home.z - 12) * 3 + 48);
+      const y = (waves.image[(v * cells + u) * 4] - 128) * .37 / 255;
+      const wake = radius - 8 - Math.max(0, t - 3.3) * 5;
+      const ring = T.MathUtils.smoothstep(t, 3.3, 4.4) * (1 - T.MathUtils.smoothstep(t, 4.5, 6.5));
+      return y + ring * Math.sin(wake * 2) * Math.exp(-Math.abs(wake) * .31) * .74;
+    },
     // 推进波纹模拟；返回是否已起水丘（crest）、水丘的重心偏向、能量
     advance(simTime) {
       const state = waves.advance(simTime);
@@ -273,9 +281,15 @@ export function createWater(ctx, { backdrop, castle }) {
 
       backdrop.aim(camera);
       if (emergence > 0.001 && emergence < 4.5) {
-        renderer.setRenderTarget(through);
-        renderer.render(scene, camera);
-        renderer.setRenderTarget(null);
+        const mask = camera.layers.mask;
+        camera.layers.set(1);
+        try {
+          renderer.setRenderTarget(through);
+          renderer.render(scene, camera);
+        } finally {
+          camera.layers.mask = mask;
+          renderer.setRenderTarget(null);
+        }
       }
       // 主画面里，城堡在水丘破开之后才露出来
       castle.group.visible = emergence >= 2.46;

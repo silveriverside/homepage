@@ -50,6 +50,10 @@ export function create(ctx) {
   const eyes = createEyes(ctx);
   const windStrokes = createWind(ctx, WIND);
   const stroke = echo(), trace = stroke.onLake(scene);
+  // 折射只取水体之后的建筑和天光，避免前景的种子、笔迹和草叶在水里再出现一次。
+  for (const root of [castle.group, backdrop.mesh, ctx.sky, ctx.sun]) {
+    root.traverse((object) => object.layers.enable(1));
+  }
   const rng = random(20261229);
   const ray = new T.Raycaster(), ndc = new T.Vector2(), spot = V();
   const sphere = new T.Sphere(CENTER.clone(), REACH), lakePlane = new T.Plane(V(0, 1, 0), 0);
@@ -60,7 +64,7 @@ export function create(ctx) {
   let t = 0, hoverTarget = 0, hover = 0, idle = 0, done = false, firstAt = null, panAt = null, pan = 0;
   let press = null, blowAt = 0;
   let gust = null, nextGust = FIRST_GUST, gusts = 0, leadAt = null;
-  let lakeAt = null, emergence = 0, energy = 0, peak = 0, drawing = false, lastPoint = null;
+  let lakeAt = null, lifted = 0, emergence = 0, energy = 0, peak = 0, drawing = false, lastPoint = null;
   const exit = { lead: null, kept: flower.kept, released: 0, total: SEEDS, guide: null, window: castle.window.clone(), emergence: 0, castle: false, stroke: 0 };
 
   function aim(info) {
@@ -99,13 +103,14 @@ export function create(ctx) {
   }
 
   // 每粒种子离开后的去处：多数留在湖面上空或落到水里，少数随风飘走；带微光的那粒去当导引
-  function planFor(i) {
+  function planFor(i, when) {
     if (i === flower.lead) return { mode: MODE.guide };
     const roll = rng();
     if (roll < .38) return { mode: MODE.hover, rest: V(-1 + rng() * 7.5, 1 + rng() * 2.2, 14.5 + rng() * 7.5), radius: .7 + rng() * 1.5 };
     if (roll < .66) {
       const rest = V(-2 + rng() * 9, 0, 11 + rng() * 10), landAge = 4.5 + rng() * 5;
-      landings.push({ at: t + landAge, x: rest.x, z: rest.z, done: false });
+      rest.y = .49 + .64 * (landAge - 4.5) / 5;
+      landings.push({ i, at: when + landAge, x: rest.x, z: rest.z, done: false });
       return { mode: MODE.land, rest, landAge };
     }
     return { mode: MODE.away };
@@ -114,7 +119,7 @@ export function create(ctx) {
   function release(i, when, dir, strength) {
     if (flower.isReleased(i)) return;
     // 带微光的那一粒永远顺风走：它是导引
-    flower.release(i, when, i === flower.lead ? WIND : scratch.copy(dir).multiplyScalar(strength), planFor(i));
+    flower.release(i, when, i === flower.lead ? WIND : scratch.copy(dir).multiplyScalar(strength), planFor(i, when));
     exit.released++;
     if (i === flower.lead) leadAt = when;
   }
@@ -221,7 +226,8 @@ export function create(ctx) {
       idle = 0;
     }
 
-    if (t >= nextGust) startGust();
+    if (t >= nextGust && emergence < .25) startGust();
+    if (drawing && emergence >= DRAW_UNTIL) drawing = false;
     // 落到水里的种子各荡开一圈涟漪
     for (const landing of landings) {
       if (!landing.done && t >= landing.at) {
@@ -237,6 +243,21 @@ export function create(ctx) {
       emergence = sim.crest === Infinity ? 0 : Math.max(0, SIM_LEAD + (t - lakeAt) - sim.crest);
       energy = sim.energy;
       peak = sim.peak;
+    }
+
+    // 触水时刻同时决定波源和落点。合浪传到落点后再托起，水退时迎来一股向外的回水。
+    lifted = 0;
+    for (const landing of landings) {
+      const { i, x, z, at } = landing;
+      if (t < at - 2.6) continue;
+      const r = Math.hypot(x - castle.offset.x + .4, (z - castle.offset.z + 1.1) / .82);
+      const front = emergence - (r - 12) * .075;
+      const takeoff = smooth(0, 1.5, front) * smooth(-.12, .64, t - at);
+      const rest = 1 - smooth(2.55, 5.6, front);
+      const rise = takeoff * rest * (.78 + .83 * (.5 + .5 * Math.sin(i * 81.9)));
+      const skim = water.level(x, z, emergence, r);
+      flower.floatOnLake(i, skim + rise, takeoff, t - at, emergence);
+      if (rise > .23) lifted++;
     }
 
     // 镜头：第一批种子离开、访客停手后，原地转头看向湖面；水丘起来时贴近看，水退后拉开。
@@ -296,7 +317,7 @@ export function create(ctx) {
       t, hover, gusts, pressing: !!press, blowing: !!press?.blowing, pan,
       released: exit.released, total: SEEDS, lead: leadAt, leadAge: leadAt === null ? null : t - leadAt, done,
       modes: Array.from(flower.modes).reduce((count, mode, i) => { if (flower.isReleased(i)) count[mode]++; return count; }, [0, 0, 0, 0]),
-      landed: landings.filter((l) => l.done).length, eyes: eyes.state,
+      landed: landings.filter((l) => l.done).length, lifted, eyes: eyes.state,
       lake: lakeAt, emergence, energy, peak, drawing, stroke: stroke.count(), castle: emergence >= 2.46,
       exit: exit.lead && { p: exit.lead.position.toArray(), v: exit.lead.velocity.toArray() },
     }),

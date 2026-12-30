@@ -151,6 +151,7 @@ export function createBackdrop(ctx) {
 
   return {
     ready,
+    mesh,
     aim,
     sun,
     // 在主镜头的位置摆好之后调用
@@ -169,7 +170,7 @@ export function createBackdrop(ctx) {
         const k = Math.max(6, camera.position.z - d.depth) / Math.max(.01, point.dot(forward));
         dustPosition[i * 3] = camera.position.x + point.x * k;
         dustPosition[i * 3 + 1] = camera.position.y + point.y * k;
-        dustPosition[i * 3 + 2] = d.depth;
+        dustPosition[i * 3 + 2] = camera.position.z + point.z * k;
         const glow = (.35 + .65 * Math.sin(time * d.speed * 2.3 + d.phase * 3) ** 2) * amount;
         dustColor[i * 3] = warm.r * glow;
         dustColor[i * 3 + 1] = warm.g * glow;
