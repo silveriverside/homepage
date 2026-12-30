@@ -45,18 +45,14 @@ export function createBackdrop(ctx) {
   // 画板是最先画的不透明物体（renderOrder -10），不做深度测试：排在它后面的不透明物体（城堡）才能画在它上面
   const material = new T.ShaderMaterial({
     transparent: false, depthWrite: false, depthTest: false, uniforms,
-    // 水面以下的部分不画：画板是远山，不该出现在水里（倒影由湖面另算）
-    clipping: true,
-    clippingPlanes: [new T.Plane(new T.Vector3(0, 1, 0), 3)],
+    // 画板垫底，湖会覆盖水线下的部分。镜头升高时，不能拿真实的湖面截断镜像相机里的远山。
     vertexShader: `varying vec2 vUv;
-      #include <clipping_planes_pars_vertex>
       void main() {
         vUv = uv;
         vec4 mvPosition = modelViewMatrix * vec4(position, 1.);
         gl_Position = projectionMatrix * mvPosition;
-        #include <clipping_planes_vertex>
       }`,
-    fragmentShader: `#include <clipping_planes_pars_fragment>
+    fragmentShader: `
       uniform sampler2D landscape, portrait;
       uniform vec4 landFit, portFit;
       uniform float portraitMix, amount, time, again, loaded;
@@ -69,7 +65,6 @@ export function createBackdrop(ctx) {
         return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y);
       }
       void main() {
-        #include <clipping_planes_fragment>
         vec3 c = mix(texture2D(landscape, vUv * landFit.xy + landFit.zw).rgb, texture2D(portrait, vUv * portFit.xy + portFit.zw).rgb, portraitMix);
         c = mix(fallback, c, loaded);
         // 会动的雾：很淡的一层，贴着山腰慢慢横飘

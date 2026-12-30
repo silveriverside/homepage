@@ -32,7 +32,10 @@ export function createCastle(ctx) {
     update,
     dispose() {
       scene.remove(home);
-      home.traverse((object) => { if (object.geometry) object.geometry.dispose(); });
+      home.traverse((object) => {
+        object.geometry?.dispose();
+        if (object.isInstancedMesh) object.dispose();
+      });
       for (const material of materials) material.dispose();
     },
   };

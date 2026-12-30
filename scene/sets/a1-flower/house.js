@@ -2,6 +2,7 @@
 // 来源：澄 preview/cheng/house.js（codex/cheng-tide @ c6e2a25）。
 // 沿用整座建筑。第一间屋子用真窗洞和内墙，窗扇由穿堂风推动。
 import * as T from 'three';
+import { createFoliage } from './foliage.js';
 import { Batch, V, random, lamp, smooth } from '../../lib/geometry.js';
 
 // 用世界坐标把同一堵墙的石灰斑驳接起来。瓦面色彩只随视角和法向改变。
@@ -55,9 +56,10 @@ function surface(drain,roof = false) {
       float line=fleck(vec2(x*48.,rush*3.4));
       float wet=1.-smoothstep(4.,9.+trail*7.,runoff);
       float film=wet*smoothstep(.73,1.08,trail+.22*line);
-      float glint=film*pow(line,9.)*(1.-smoothstep(.008,.056,fwidth(x)));
+      float glint=film*pow(line,9.)*(1.-smoothstep(.003,.032,fwidth(x)));
+      glint*=.27 + .73 * (1. - abs(normalize(vNormal).y));
       diffuseColor.rgb*=mix(vec3(1.),vec3(.39,.62,.74),film);
-      totalEmissiveRadiance+=vec3(.18,.44,.57)*film*(.022+.075*line)+vec3(.95,.94,.86)*glint*1.35;
+      totalEmissiveRadiance+=vec3(.18,.44,.57)*film*(.022+.075*line)+vec3(.73,.82,.76)*glint*.58;
     `);
     // 将朝阳瓦片密集的镜面亮点收进釉色，窗光保持全亮。
     if (roof) shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
@@ -69,6 +71,7 @@ function surface(drain,roof = false) {
 
 export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
   const rng = random(402);
+  const foliage = createFoliage(lite);
   const drain={value:0};
   const stone=surface(drain),tile=surface(drain,true);
   const glass = new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
@@ -125,14 +128,32 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
       line(a,b,green,.012);
       for (let i=0;i<8;i++) {
         const pos=V().lerpVectors(a,b,i/8), r=(.07+rng()*.07)*(1-i*.084);
-        wall.rock(picks([0x556731,0x98903c,0x43634b,0x83923d]),pos.x+.05*Math.sin(i*4),pos.y,pos.z,r,r*1.32,r,j);
+        const color=picks([0x576839,0x89904e,0x335b53,0x92a146]);
+        pos.x+=.34*r*Math.sin(i*4);
+        foliage.ivy(pos,r,i%2?-1:1,color);
       }
     }
   }
   // 生长方向偏向湖心，树冠留出透光的空隙。
   function tree(x,y,z,s, lean) {
     const base=V(x,y,z), fork=V(x+lean*.22*s,y+.88*s,z);
-    line(base,fork,wood,.09*s);
+    // 透过枝隙能看到长向与分叉。露台上给根留一圈石砌的土。
+    const joint=base.clone().lerp(fork,.52).add(V(-.09*s*lean,0,.047*s));
+    const bark=0x442a28;
+    line(base,joint,bark,.106*s);
+    line(joint,fork,wood,.075*s);
+    for (let u=0;u<7;u++) {
+      const a=u*2*Math.PI/7;
+      const anchor=V(.242*Math.cos(a)*s,0,.211*Math.sin(a)*s).add(base);
+      line(anchor,base.clone().lerp(joint,.46),bark,.025*s);
+    }
+    if(y>3) {
+      wall.box(0x45302c,x,y+.053,z,.613,.17,.57);
+      for(const u of [-1,1]) {
+        wall.box(0x736966,x,y+.138,z+.3*u,.69,.109,.079);
+        wall.box(0x665258,x+.3*u,y+.137,z,.078,.11,.551);
+      }
+    }
     for(let j=0;j<9;j++) {
       const a=j*2.4, r=(.38+rng()*.58)*s;
       const tip=fork.clone().add(V(Math.cos(a)*r+lean*.28*s,(.32+rng()*.7)*s,Math.sin(a)*r*.83));
@@ -143,15 +164,18 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
       for(let i=0;i<28;i++) {
         const p=tip.clone().add(V(rng()-.5,(rng()-.5)*.56,rng()-.5).multiplyScalar(.78*s));
         const size=(.05+rng()*.15)*s;
-        wall.rock(picks([0xaf3419,0xe25b1f,0xe88a1c,0xffb529,0xffc663]),p.x,p.y,p.z,size,size*.72,size*.92,i);
+        const side=(p.x-fork.x)*.38+(p.y-fork.y)-.26*(p.z-fork.z);
+        const light=smooth(-.03*s,1.38*s,side);
+        const pigment=picks([0xa14b29,0xc95120,0xb7531b,0xe27925,0xe89e3f]);
+        foliage.mass(p,size,pigment,light,lean);
+        if(i%5===0) line(tip,p,0x45252a,.009*s);
         for(let j=0;j<10;j++) {
           const l=p.clone().add(V(rng()-.5,rng()-.4,rng()-.5).multiplyScalar(.47*s));
           const k=(.034+rng()*.089)*s;
-          const tip=l.clone().add(V(k*lean,k*(rng()-.5)*1.9,k*.31));
-          const edge=l.clone().add(V(k*.4,k*.37,k*.47));
+          const angle=Math.atan2((rng()-.5)*1.9,lean);
           // 两档取色次数相同，保证后面的窗灯和树木落在原处。
-          const tint=picks([0xb64011,0xe6770f,0xf98815,0xfcba14,0xffce50,0xffe576]);
-          if(!lite || j%2===0) wall.face(tint,l,edge,tip);
+          const tint=picks([0x963827,0xc44a22,0xdf6827,0xe17b24,0xf6ae40,0xffda6e]);
+          if(!lite || j%2===0) foliage.leaf(l,k,angle,tint,light);
         }
       }
     }
@@ -315,6 +339,37 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
       for(let i=0;i<n;i+=2) wall.box(wood,a.x,y+i*h+.23,z-i*d,.047,.5,.047);
     }
   }
+  // 从高廊往下看，拱桥上铺着维修过的木排。让拼接、湿色和铜钉都有落脚处。
+  const boards=random(8728), plank=[0x693f35,0x613834,0x77503a,0x764638,0x663834,0x523437];
+  function deck(z,front) {
+    const shade = front ? 3.469 : 3.449;
+    wall.box(dark,.94,shade-.062,z-1.145,4.115,.102,2.289);
+    for(let k=0;k<12;k++){
+      const x=.94+(k-5.5)*.341;
+      const split=.73+boards()*.91;
+      for(const [a,b] of [[0,split],[split,2.29]]){
+        const h=shade+.004*boards();
+        wall.box(plank[Math.floor(boards()*plank.length)],x,h,z-(a+b)*.5,.333,.07,b-a-.009);
+        if(!lite) {
+          for(const dx of [-.105,.105]) wall.box(0xa07550,x+dx,h+.037,z-a-.049,.016,.005,.016);
+          const length=.06+boards()*.45;
+          const p=V(x+(boards()-.5)*.24,h+.036,z-a-.11);
+          wall.face(0x93604a,p,p.clone().add(V(.012,0,-length)),p.clone().add(V(-.003,0,-length*.74)));
+        }
+      }
+    }
+    for(const side of [-1,1]) {
+      const x=.94+side*1.935;
+      wall.box(0x5c4438,x,shade+.072,z-1.145,.234,.117,2.29);
+      wall.box(0xb48546,x,shade+.14,z-1.145,.029,.017,2.29);
+      for(let i=0;i<4;i++) {
+        const p=V(x,shade+.11,z-i*.5725);
+        line(p,p.clone().add(V(0,.32,0)),green,i?.018:.043);
+      }
+      for(const y of [.19,.42]) line(V(x,shade+y,z),V(x,shade+y,z-2.29),y>.3 ? gold : dark,.021);
+    }
+    for(const off of [-1.05,1.05]) wall.box(gold,.94+off,shade+.044,z-1.145,.022,.013,2.289);
+  }
   function post(x,y,z,s=1) {
     wall.box(dark,x,y+.4*s,z,.06,.85*s,.06);
     pane.box(0xffec9a,x,y+.9*s,z,.136,.25*s,.136);
@@ -394,7 +449,7 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
       arch(.94,-.21,z,1.72,1.48,.75,i ? old : chalk);
       post(2.43,3.41,z,.9);
       if(i<3) {
-        wall.box(wood,.94,3.43,z-1.14,4.13,.15,2.36);
+        deck(z,true);
         for(const x of [-.95,2.84]) wall.box(old,x,.22,z-1.18,.48,.4,2.32);
         line(V(.94,2.98,z),V(.94,2.67,z),wood,.025);
         pane.box(0xffcf81,.94,2.67,z,.11,.23,.11);
@@ -419,7 +474,7 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
     for (let i=4;i<8;i++) {
       const z=1.38-i*2.29;
       arch(.94,-.21,z,1.72,1.48,.71,mortar);
-      wall.box(wood,.94,3.29,z+.87,4.15,.12,2.39);
+      deck(z+2.29,false);
       for(const s of [-1,1]) {
         const dx=.94+s*1.87;
         wall.box(old,dx,1.59,z+1.11,.26,3.28,2.4);
@@ -462,7 +517,7 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
       fence(x,y+.12,z+.19,w);
       vines(x-w*.29,y+.17,z+.2,1.08,.86);
     }
-    tree(-2.64,5.48,1.44,1.09,1);
+    tree(-2.83,5.48,1.39,1.04,1);
     const cord=u=>V(-6.57+3.31*u,6.91+.21*u-.23*Math.sin(u*Math.PI),1.52);
     for(let j=0;j<22;j++) line(cord(j/22),cord((j+1)/22),dark,.009);
     for(const [u,c,h] of [[.11,0xe1cda8,.34],[.27,0x4e8893,.44],[.5,0x689488,.27],[.68,0xdbbb86,.52]]) {
@@ -550,9 +605,11 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
     }
   });
   // 门可以不要：主线里进城堡走窗（2026-12-29 用户裁决取消进城堡时的门）
+  const stir = foliage.finish(scene);
   const open=withGate ? gate(scene,stone) : ()=>{};
   const cold=new T.Color(0x597783);
   return (progress,push,time,openedAt,air=0,inside=false)=>{
+    stir(time,inside);
     for (const block of outside) block.visible = !inside;
     for (const {leaf,s} of hinges) leaf.rotation.y = -s * air * (s > 0 ? 1.47 : 1.56);
     sillGlow.material.opacity = .78 * (1 - smooth(0,.75,air));
