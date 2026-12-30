@@ -134,7 +134,7 @@ export function score(context) {
 }
 
 export function sound(button) {
-  let context, music, on=false,last=-1;
+  let context, music, on=false,last=-1,covered=false;
   button.onclick=()=>{
     if(!context) {
       context=new AudioContext();
@@ -146,10 +146,12 @@ export function sound(button) {
     button.textContent=on ? '静' : '听';
     music.enable(on);
   };
-  document.addEventListener('visibilitychange',()=>{
+  function sync() {
     if(!context || !on) return;
-    if(document.hidden) context.suspend(); else context.resume();
-  });
+    if(document.hidden || covered) context.suspend();
+    else context.resume();
+  }
+  document.addEventListener('visibilitychange',sync);
   function drop() {
     if(!on || context.currentTime-last<.12) return;
     last=context.currentTime;
@@ -158,6 +160,7 @@ export function sound(button) {
   return {
     step:(time,death,world,crest,push)=>{if(on) music.update(context.currentTime,death ? 'death' : 'rise',time,world,crest,push);},
     room:(time,side,landed)=>{if(on) music.update(context.currentTime,'rooms',time,'alpha',Infinity,Infinity,side,landed);},
+    cover(value) { covered=value; sync(); },
     drop
   };
 }

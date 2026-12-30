@@ -34,7 +34,7 @@ const insideButton=ui.querySelector('#inside'),next=ui.querySelector('#next');
 const note=document.querySelector('#note'),message=note.querySelector('input'),number=note.querySelector('output');
 const assetLayer=document.querySelector('#asset-layer'), assetFrame=document.querySelector('#asset-frame'), assetBack=document.querySelector('#asset-back');
 let openedLetter=false,writing=false,stamp=0,side=0;
-let assetActive=false;
+let asset=null, pendingFrame=0;
 const homepageLabel=canvas.getAttribute('aria-label');
 let elapsed=frozen ? Math.max(at,0) : 0;
 let active=!frozen,started=active,previous,idle,held=false,manual=false,returning=false,released=false;
@@ -173,7 +173,8 @@ function matchGarden(amount){
   renderer.autoClear=true;
 }
 let nextChapter='',fromGate=false,fromCoin=false;
-function draw(now) {
+function draw(now, redraw=false) {
+  if (asset && !redraw) return;
   // 下一帧再切换，保留过门与白光的最后一帧，避免改变画布尺寸产生黑帧。
   if(nextChapter) {
     const next=nextChapter;
@@ -223,57 +224,115 @@ function draw(now) {
   canvas.dataset.returning=returning;
   canvas.dataset.held=held;
   canvas.dataset.speed=held ? walkRate.toFixed(2) : '1';
-  if(active && !document.hidden && !(manual && !held) && !writing) requestAnimationFrame(draw);
+  if(active && !document.hidden && !(manual && !held) && !writing) pendingFrame=requestAnimationFrame(draw);
   else active=false;
 }
 function resume() {
+  if (asset) return;
   if(!started) {started=true;controls();}
   if(!active) {
     active=true;
     previous=null;
-    requestAnimationFrame(draw);
+    pendingFrame=requestAnimationFrame(draw);
   }
 }
-function closeAsset(){
-  if(!assetActive) return;
-  assetActive=false;
+// 每次进入都拥有自己的监听与加载回调。退出过程中也保持父时钟暂停。
+function exitKey(e) {
+  if (!asset || e.key !== 'Escape' || e.isComposing) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (!e.repeat) closeAsset();
+}
+function closeAsset() {
+  const session = asset;
+  if (!session || session.closing) return;
+  session.closing = true;
+  const shown = assetLayer.classList.contains('ready');
   assetLayer.classList.remove('ready');
-  setTimeout(()=>{
-    if(assetActive) return;
-    assetLayer.hidden=true;
-    assetLayer.setAttribute('aria-hidden','true');
-    assetFrame.removeAttribute('srcdoc');
-    assetFrame.src='about:blank';
-    ui.hidden=query.get('embed')==='1';
-    resume();
-  },680);
-}
-function openAsset(kind){
-  const local=window.__CHENG_ASSETS?.[kind];
-  const src=kind==='turtle' ? '../../assets/03-turtle-shell/index.html?embed=1' : '../../assets/04-quantum-field/index.html?ui=1';
-  assetActive=true;
-  active=false;
-  assetFrame.title=kind==='turtle' ? '龟甲占卜' : '量子场';
-  if(local){ assetFrame.removeAttribute('src'); assetFrame.srcdoc=local; }
-  else { assetFrame.removeAttribute('srcdoc'); assetFrame.src=src; }
-  assetLayer.hidden=false;
-  assetLayer.setAttribute('aria-hidden','false');
-  requestAnimationFrame(()=>assetLayer.classList.add('ready'));
+  assetFrame.inert = true;
   assetBack.focus({preventScroll:true});
+  // 旋转屏幕时先重画柜子原来的时刻，防止淡出到黑底。
+  resize();
+  draw(performance.now(), true);
+  function finish() {
+    if (asset !== session) return;
+    session.events.abort();
+    assetFrame.src = 'about:blank';
+    assetFrame.removeAttribute('srcdoc');
+    assetLayer.hidden = true;
+    assetLayer.setAttribute('aria-hidden','true');
+    ui.hidden = query.get('embed') === '1';
+    canvas.inert = false;
+    asset = null;
+    previous = null;
+    canvas.focus({preventScroll:true});
+    wake();
+    audio.cover(false);
+    // 定帧初次进入时 started 为假。不要让一次退出顺带按下「继续」。
+    if (started && !manual && !document.hidden) resume();
+  }
+  if (!shown || matchMedia('(prefers-reduced-motion: reduce)').matches) finish();
+  else {
+    assetFrame.addEventListener('transitionend', finish, {once:true, signal:session.events.signal});
+    setTimeout(finish, 540);
+  }
 }
-assetBack.onclick=closeAsset;
-document.addEventListener('keydown',e=>{ if(e.key==='Escape' && assetActive){ e.preventDefault(); closeAsset(); } });
+function openAsset(kind) {
+  if (asset) return;
+  const local = window.__CHENG_ASSETS?.[kind];
+  const turtle = kind === 'turtle';
+  const src = turtle ? '../../assets/03-turtle-shell/index.html?embed=1' : '../../assets/04-quantum-field/index.html?ui=1';
+  const session = asset = {events:new AbortController(), closing:false};
+  const signal = session.events.signal;
+  cancelAnimationFrame(pendingFrame);
+  active = false;
+  previous = null;
+  audio.cover(true);
+  canvas.inert = true;
+  ui.hidden = true;
+  assetFrame.title = turtle ? '龟甲占卜' : '量子场';
+  assetFrame.inert = true;
+  assetLayer.hidden = false;
+  assetLayer.setAttribute('aria-hidden','false');
+  assetBack.focus({preventScroll:true});
+  const reveal = () => {
+    if (session !== asset || session.closing) return;
+    assetLayer.classList.add('ready');
+    assetFrame.inert = false;
+  };
+  assetFrame.addEventListener('load', () => {
+    if (session !== asset || session.closing) return;
+    // HTTP 同源和离线 srcdoc 都有自己的键盘焦点。只接管 Esc，输入与手势仍归原场景。
+    const doc = assetFrame.contentDocument;
+    if (!doc) { reveal(); return; }
+    if (doc.URL === 'about:blank') return;
+    const child = doc.defaultView;
+    child.addEventListener('keydown', exitKey, {capture:true,signal});
+    function firstFrame() {
+      if (session !== asset || session.closing || doc !== assetFrame.contentDocument) return;
+      const view = turtle ? child.__shell : child.__qf;
+      // 原件缺少所需图形能力时，把它自己的错误提示和返回键交给观众。
+      if (!view || view.ready) reveal();
+      else requestAnimationFrame(firstFrame);
+    }
+    requestAnimationFrame(firstFrame);
+  }, {signal});
+  if (local) assetFrame.srcdoc = local;
+  else assetFrame.src = src;
+}
+assetBack.onclick = closeAsset;
+window.addEventListener('keydown', exitKey, true);
 replay.onclick=()=>{ if(!death){returning=released=false;} switchTo(death,inside); };
-window.addEventListener('resize',()=>{ resize(); if(!active) draw(performance.now()); });
+window.addEventListener('resize',()=>{ if (asset && !asset.closing) return; resize(); if(!active) draw(performance.now(), true); });
 window.addEventListener('pointermove',wake);
 window.addEventListener('pointerdown',wake);
 document.addEventListener('visibilitychange',()=>{
   previous=null;
-  if(!document.hidden && started) resume();
+  if(!document.hidden && started && !manual) resume();
 });
 resize();
 wake();
-requestAnimationFrame(draw);
+pendingFrame=requestAnimationFrame(draw);
 
 function firstAct() {
   const map=haloTexture();
@@ -366,7 +425,7 @@ function firstAct() {
     if(inside) {
       const touched=interior?.touch(elapsed,aim(e));
       if(!touched) return;
-      if(touched==='asset:turtle' || touched==='asset:quantum') { openAsset(touched.slice(6)); return; }
+      if(touched==='asset:turtle' || touched==='asset:quantum') { e.preventDefault(); openAsset(touched.slice(6)); return; }
       const act=canvas.dataset.view;
       if(touched==='reactive') { resume(); return; }
       if(act==='film'){
@@ -452,7 +511,7 @@ function firstAct() {
   };
   canvas.onpointercancel=e=>{ if(!e.isPrimary) return; pointer=null; held=false; controls(); resume(); };
   window.addEventListener('keydown',e=>{
-    if(e.key==='Escape') {
+    if(e.key==='Escape' && !asset && !e.repeat && !e.isComposing) {
       if(document.activeElement===message){message.blur();return;}
       const exit=inside || death;
       if(exit) switchTo(false);

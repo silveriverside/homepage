@@ -140,28 +140,7 @@ async function verify() {
     await page.keyboard.press('Enter');
     await until('time',19.6);
     assert.ok(await page.locator('#note').isHidden());
-    await goto(base,'line=rooms&at=19.4');
-    for (const [kind,point] of [['turtle',[390,228]],['quantum',[520,210]]]) {
-      await goto(base,'line=rooms&at=14.1&embed=1');
-      const parentTime=(await data()).time;
-      await page.mouse.click(...point);
-      await page.waitForFunction(kind=>{
-        const layer=document.querySelector('#asset-layer'), frame=document.querySelector('#asset-frame');
-        return !layer.hidden && frame.title===(kind==='turtle'?'龟甲占卜':'量子场');
-      },kind,{timeout:30000});
-      const frame=page.frameLocator('#asset-frame');
-      await frame.locator(kind==='quantum' ? '#gl' : '#c').waitFor({timeout:30000});
-      await page.waitForFunction(kind=>{
-        const frame=document.querySelector('#asset-frame');
-        return kind==='turtle' ? frame.contentWindow.__shell?.ready===true : frame.contentWindow.__qf?.ready===true;
-      },kind,{timeout:30000});
-      await page.waitForTimeout(500);
-      assert.equal((await data()).time,parentTime);
-      await shot('素材接入-'+kind);
-      await page.locator('#asset-back').click();
-      await page.waitForFunction(()=>document.querySelector('#asset-layer').hidden,{timeout:30000});
-    }
-    console.log('奇物柜素材主体接入、父场景冻结与返回通过');
+    await require('./verify-assets.cjs')(browser, base, http);
     await goto(base,'line=rooms&at=19.4');
     await page.fill('input','山坡');
     await click('#note button');
