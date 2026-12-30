@@ -37,7 +37,7 @@ const FLIGHT = `
     // 已经离开绒球的同一粒种子由跟拍段接手，保留全部绒丝、种壳和末梢。
     if (sail > 0. && abs(rnd.z - 2.) < .1) {
       vec3 local = p - anchor;
-      float flutter = smoothstep(.094,.23,length(local)) * .002 * sin(time * 6. + 8. * p.x);
+      float flutter = smoothstep(-.073,.02,dot(local,axis)) * .002 * sin(time * 6. + 8. * p.x);
       local += axis * flutter;
       local += 2. * cross(attitude.xyz, cross(attitude.xyz,local) + attitude.w * local);
       away = 1.;
@@ -270,6 +270,11 @@ export function createFlower(ctx, center) {
     return best;
   }
   const lead = pick(V(-.5, .6, .62).normalize()), kept = pick(V(.2, .95, .25).normalize());
+  // 一粒种子的线段、末梢、种壳各自连续。离开湖后只提交这一粒，保留原来的几何和着色器。
+  const ranges = [lines, tips, fruits].map(({geometry}) => {
+    const count = (geometry.index || geometry.attributes.position).count / SEEDS;
+    return { geometry, count, start: lead * count };
+  });
   const upright = new T.Quaternion().setFromUnitVectors(axes[lead], up);
   const unwind = new T.Quaternion();
   uniforms.anchor.value.copy(axes[lead]).multiplyScalar(radii[lead] + .08);
@@ -403,6 +408,9 @@ export function createFlower(ctx, center) {
       // 坐标回到绒球的局部空间，飞行不再受旧花茎摆动影响。
       uniforms.clock.value = uniforms.time.value = time;
       uniforms.sail.value = scale;
+      if (fade <= 0 && uniforms.others.value > 0) {
+        for (const {geometry, start, count} of ranges) geometry.setDrawRange(start, count);
+      }
       uniforms.others.value = fade;
       uniforms.tracked.value.copy(position).applyMatrix4(inverse.copy(head.matrixWorld).invert());
       uniforms.attitude.value.copy(unwind.copy(head.quaternion).invert()).multiply(rotation).multiply(upright);

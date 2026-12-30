@@ -98,8 +98,11 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
   const green = 0x225057, gold = 0xc58a48, wood = 0x623737, dark = 0x231e2a;
   const picks = a => a[Math.floor(rng()*a.length)];
   let wall, pane, roof, root;
+  const outside = [];
   function part(build) {
+    const distant = !!root;
     root = new T.Group();
+    if (distant) outside.push(root);
     wall = new Batch(lite); pane = new Batch(); roof = new Batch();
     build();
     wall.mesh(root,stone);
@@ -549,7 +552,8 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
   // 门可以不要：主线里进城堡走窗（2026-12-29 用户裁决取消进城堡时的门）
   const open=withGate ? gate(scene,stone) : ()=>{};
   const cold=new T.Color(0x597783);
-  return (progress,push,time,openedAt,air=0)=>{
+  return (progress,push,time,openedAt,air=0,inside=false)=>{
+    for (const block of outside) block.visible = !inside;
     for (const {leaf,s} of hinges) leaf.rotation.y = -s * air * (s > 0 ? 1.47 : 1.56);
     sillGlow.material.opacity = .78 * (1 - smooth(0,.75,air));
     warmPane.color.set(0xfff7e1).lerp(cold, smooth(.03,.87,air));

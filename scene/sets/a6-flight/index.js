@@ -115,18 +115,27 @@ export function create(ctx) {
     const strength = sail * (1 - smooth(9.96,13.74,t) * .82);
     const width = Math.min(1,camera.aspect / 1.4);
     anchor.set(1.79 * width * steer.x, .92 * steer.y, .086 * Math.sin(2.8*t)).multiplyScalar(strength);
+    // 风沿着水面和高廊外侧走。贴水时压低的行程收短，转弯时向外绕，避开廊檐。
+    const surface = smooth(.2,1.72,t) * (1 - smooth(3.77,5.31,t));
+    const gallery = smooth(6.3,7.63,t) * (1 - smooth(8.71,9.92,t));
+    if (anchor.y < 0) anchor.y *= 1 - .38 * surface - .18 * gallery;
+    if (anchor.x < 0) anchor.z -= anchor.x * gallery * .62;
     anchor.x += strength * .114 * Math.sin(3.1 * t);
     anchor.y += strength * .14 * Math.sin(2.13 * t);
     pose.seed.add(anchor);
     eye.addScaledVector(anchor,.36);
     aim.addScaledVector(anchor,.52);
+    // 竖屏让目光跟到绒丝末端，留出它倒向右页的空间。
+    aim.x += .102 * (1-width) * smooth(16.5,DOWN,t);
     const turn = smooth(.2,1.8,t);
     const scale = 1 - .22 * smooth(1.,5.5,t) - .42 * smooth(9.,13.6,t) - (.36 - REST_SIZE) * smooth(13.5,16.3,t);
     pose.scale = scale;
     pose.light = 1 - .52 * smooth(2.,6.,t) - .45 * smooth(13.5,16.1,t);
     pose.others = 1 - smooth(1.3,4.35,t);
     pose.air = smooth(12.1,14.27,t);
-    pose.water = t < 14.5;
+    // 镜头越过窗台的外沿，墙体已经挡住外景，才停止绘制远楼和水。
+    pose.inside = t > 15.68;
+    pose.water = !pose.inside;
     const rest = smooth(16.3, CONTACT, t);
     const tip = smooth(CONTACT, DOWN - .16, t);
     const settle = (t-CONTACT) * 13;
