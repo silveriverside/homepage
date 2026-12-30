@@ -24,12 +24,14 @@ const FLIGHT = `
   uniform vec3 contact, guide;
   uniform vec3 anchor, tracked;
   uniform vec4 attitude;
-  uniform float sail, others;
+  uniform float sail, others, lampLight, behind;
   attribute vec3 axis;
   attribute float seed;
   varying float vAway, vFibre, vSheer;
   vec3 turn(vec3 v, vec3 k, float a) { float c = cos(a), s = sin(a); return v * c + cross(k, v) * s + k * dot(k, v) * (1. - c); }
   vec3 fly(vec3 p, out float away) {
+    vec3 result = p;
+    away = 1.;
     ivec2 at = ivec2(int(seed + .5), 0);
     vec4 st = texelFetch(seedState, at, 0);                    // 释放时刻、风向
     vec4 rnd = texelFetch(seedState, at + ivec2(0, 1), 0);     // 两个随机数、去处、落水时刻
@@ -46,68 +48,78 @@ const FLIGHT = `
     vSheer = mix(.68*(1.-.45*opposite)*density, .65+.35*density, detached);
     // 已经离开绒球的同一粒种子由跟拍段接手，保留全部绒丝、种壳和末梢。
     if (sail > 0. && abs(rnd.z - 2.) < .1) {
+      // 飞过暖色树冠，长丝保留一线冷光。落到有灯的纸上，下侧转成褐色剪影。
+      float near = 1. - smoothstep(.19, .56, sail);
+      float side = dot(p, axis);
+      float throat = 1. - smoothstep(.011, .086, length(p - side*axis));
+      float spread = dot(normalize(p - axis*side + vec3(.00001)), vec3(-.84,.29,-.46));
+      float edgeLight = smoothstep(-.58,.64,spread);
+      float dark = mix(.21+.84*edgeLight, .093+.21*edgeLight, throat);
+      vFibre = mix(1.15, dark, lampLight);
+      vSheer = mix(1.54, 1.67, near) + throat * .34;
       vec3 local = p - anchor;
       float flutter = smoothstep(-.073,.02,dot(local,axis)) * .002 * sin(time * 6. + 8. * p.x);
       local += axis * flutter;
       local += 2. * cross(attitude.xyz, cross(attitude.xyz,local) + attitude.w * local);
-      away = 1.;
-      return tracked + sail * local;
-    }
-    vec3 base = axis * ${glsl(ROOT)};
-    vec3 local = p - base;
-    float tip = clamp(length(local) / .5, 0., 1.);
-    float touch = max(0., dot(axis, contact));
-    // 没离开时：微风里轻轻颤；悬停时，指针一侧的冠毛轻轻让开一点，并颤起来
-    local += vec3(sin(time * 1.7 + axis.z * 9.), sin(time * 1.3 + axis.x * 7.), cos(time * 1.9 + axis.y * 8.)) * (.004 * breeze * tip);
-    local -= contact * (.035 * hover * touch * touch * tip);
-    local += vec3(sin(time * 23. + axis.x * 23.), cos(time * 19. + axis.z * 19.), sin(time * 27. + axis.y * 17.)) * (.02 * hover * touch * tip);
-    float age = max(0., clock - st.x);
-    // 位移与倒伏量起于喙后的柔软处，刚离开时保持形变，继而舒展。
-    vec4 bend = texelFetch(seedState,at+ivec2(0,4),0);
-    float open = 1.-smoothstep(.0,.45,age);
-    local += (bend.xyz - axis * .128 * bend.w) * (tip*tip*open);
-    away = 1.;
-    if (age > 0.) {
-      // 摆正：冠毛朝上，果实垂在下面
-      vec3 k = vec3(-axis.z, 0., axis.x);
-      float kl = length(k);
-      k = kl > 1e-4 ? k / kl : vec3(1., 0., 0.);
-      local = turn(local, k, acos(clamp(axis.y, -1., 1.)) * .87 * smoothstep(0., 1.2, age));
-      // 离花：先被托起，再被风带着走
-      float d = age - ${glsl(FLY.ease)} * (1. - exp(-age / ${glsl(FLY.ease)}));
-      vec3 drift = st.yzw * (d * ${glsl(FLY.speed)});
-      drift += axis * (.06 * smoothstep(0., .3, age));
-      drift.y += ${glsl(FLY.lift)} * smoothstep(0., 1.4, age) - ${glsl(FLY.sink)} * age;
-      drift += vec3(sin(age * 1.9 + rnd.x * 40.), sin(age * 1.5 + rnd.y * 40.) * .6, cos(age * 1.7 + rnd.x * 31.)) * (${glsl(FLY.sway)} * smoothstep(0., 1.2, age));
-      if (rnd.z < 2.5) {
-        // 之后：盘旋在湖面上空、落到水里，或悬在导引点
-        vec3 goal;
-        if (rnd.z < .5) {
-          float th = age * (.21 + .13 * rnd.x) + rnd.y * 6.283;
-          goal = rest.xyz + vec3(cos(th) * rest.w, .22 * sin(th * 1.7 + rnd.x * 9.), sin(th) * rest.w * .62);
-          goal.y += lift;
-          away *= mix(1., .55 + .34 * rnd.x, smoothstep(3.4, 7., age));
-        } else if (rnd.z < 1.5) {
-          vec4 water = texelFetch(seedState, at + ivec2(0, 3), 0);
-          goal = mix(rest.xyz, water.xyz, smoothstep(rnd.w - 2.6, rnd.w, age));
-          goal = turn(goal, vec3(0., 0., 1.), counterTurn);
-          away = water.w;
-          local = turn(local, vec3(0.,0.,1.), .21 * sin(age * 2.1 + rnd.x * 17.) * smoothstep(rnd.w - 1., rnd.w, age));
+      result = tracked + sail * local;
+    } else {
+      vec3 base = axis * ${glsl(ROOT)};
+      vec3 local = p - base;
+      float tip = clamp(length(local) / .5, 0., 1.);
+      float touch = max(0., dot(axis, contact));
+      // 没离开时：微风里轻轻颤；悬停时，指针一侧的冠毛轻轻让开一点，并颤起来
+      local += vec3(sin(time * 1.7 + axis.z * 9.), sin(time * 1.3 + axis.x * 7.), cos(time * 1.9 + axis.y * 8.)) * (.004 * breeze * tip);
+      local -= contact * (.035 * hover * touch * touch * tip);
+      local += vec3(sin(time * 23. + axis.x * 23.), cos(time * 19. + axis.z * 19.), sin(time * 27. + axis.y * 17.)) * (.02 * hover * touch * tip);
+      float age = max(0., clock - st.x);
+      // 位移与倒伏量起于喙后的柔软处，刚离开时保持形变，继而舒展。
+      vec4 bend = texelFetch(seedState,at+ivec2(0,4),0);
+      float open = 1.-smoothstep(.0,.45,age);
+      local += (bend.xyz - axis * .128 * bend.w) * (tip*tip*open);
+      if (age > 0.) {
+        // 摆正：冠毛朝上，果实垂在下面
+        vec3 k = vec3(-axis.z, 0., axis.x);
+        float kl = length(k);
+        k = kl > 1e-4 ? k / kl : vec3(1., 0., 0.);
+        local = turn(local, k, acos(clamp(axis.y, -1., 1.)) * .87 * smoothstep(0., 1.2, age));
+        // 离花：先被托起，再被风带着走
+        float d = age - ${glsl(FLY.ease)} * (1. - exp(-age / ${glsl(FLY.ease)}));
+        vec3 drift = st.yzw * (d * ${glsl(FLY.speed)});
+        drift += axis * (.06 * smoothstep(0., .3, age));
+        drift.y += ${glsl(FLY.lift)} * smoothstep(0., 1.4, age) - ${glsl(FLY.sink)} * age;
+        drift += vec3(sin(age * 1.9 + rnd.x * 40.), sin(age * 1.5 + rnd.y * 40.) * .6, cos(age * 1.7 + rnd.x * 31.)) * (${glsl(FLY.sway)} * smoothstep(0., 1.2, age));
+        if (rnd.z < 2.5) {
+          // 之后：盘旋在湖面上空、落到水里，或悬在导引点
+          vec3 goal = rest.xyz;
+          if (rnd.z < .5) {
+            float th = age * (.21 + .13 * rnd.x) + rnd.y * 6.283;
+            goal = rest.xyz + vec3(cos(th) * rest.w, .22 * sin(th * 1.7 + rnd.x * 9.), sin(th) * rest.w * .62);
+            goal.y += lift;
+            away *= mix(1., .55 + .34 * rnd.x, smoothstep(3.4, 7., age));
+          } else if (rnd.z < 1.5) {
+            vec4 water = texelFetch(seedState, at + ivec2(0, 3), 0);
+            goal = mix(rest.xyz, water.xyz, smoothstep(rnd.w - 2.6, rnd.w, age));
+            goal = turn(goal, vec3(0., 0., 1.), counterTurn);
+            away = water.w;
+            local = turn(local, vec3(0.,0.,1.), .21 * sin(age * 2.1 + rnd.x * 17.) * smoothstep(rnd.w - 1., rnd.w, age));
+          } else {
+            goal = guide + vec3(.22 * sin(age * .7), .1 * sin(age * 1.3), .16 * cos(age * .9));
+            goal.y += lift;
+          }
+          drift = mix(drift, goal - base, smoothstep(1.1, 3.4, age));
         } else {
-          goal = guide + vec3(.22 * sin(age * .7), .1 * sin(age * 1.3), .16 * cos(age * .9));
-          goal.y += lift;
+          // 随风飘走：离得越远越淡
+          away = 1. - smoothstep(${glsl(FLY.near)}, ${glsl(FLY.far)}, length(drift));
         }
-        drift = mix(drift, goal - base, smoothstep(1.1, 3.4, age));
-      } else {
-        // 随风飘走：离得越远越淡
-        away = 1. - smoothstep(${glsl(FLY.near)}, ${glsl(FLY.far)}, length(drift));
+        local += drift;
+        // 推向水丘时扫过飞散的种子，近到失焦前一起淡掉冠毛和果实，免得果实擦过镜头。
+        vec3 eye = (modelViewMatrix * vec4(base + drift, 1.)).xyz;
+        float mist = 1. - .43 * behind * (1. - smoothstep(1.36, 9.7, length(eye)));
+        away *= others * smoothstep(1.15, 3.95, length(eye)) * mix(mist, 1., step(1.5,rnd.z) * (1. - step(2.5,rnd.z)));
       }
-      local += drift;
-      // 推向水丘时扫过飞散的种子，近到失焦前一起淡掉冠毛和果实，免得果实擦过镜头。
-      vec3 eye = (modelViewMatrix * vec4(base + drift, 1.)).xyz;
-      away *= others * smoothstep(1.15, 3.95, length(eye));
+      result = base + local;
     }
-    return base + local;
+    return result;
   }
 `;
 
@@ -279,7 +291,7 @@ export function createFlower(ctx, center) {
   const uniforms = {
     pixels: { value: 720 },
     seedState: { value: texture },
-    sail: { value: 0 }, others: { value: 1 },
+    sail: { value: 0 }, others: { value: 1 }, lampLight: { value: 0 }, behind: { value: 0 },
     anchor: { value: V() }, tracked: { value: V() },
     attitude: { value: new T.Quaternion() },
     clock: { value: 0 },
@@ -343,6 +355,21 @@ export function createFlower(ctx, center) {
     const count = (geometry.index || geometry.attributes.position).count / SEEDS;
     return { geometry, count, start: lead * count };
   });
+  // 喙只补在导引粒上。原来那根细线远处够用，拉近时让沿途的天光照到杆身与种壳的接缝。
+  const body = new T.CylinderGeometry(.00163, .00275, radii[lead] - ROOT, 7, 4);
+  const shaft = new T.Quaternion().setFromUnitVectors(up, axes[lead]);
+  body.translate(0, (ROOT + radii[lead]) * .5, 0).applyQuaternion(shaft);
+  const bodyCount = body.attributes.position.count;
+  const bodyAxes = new Float32Array(bodyCount * 3);
+  for (let i = 0; i < bodyCount; i++) axes[lead].toArray(bodyAxes, i * 3);
+  body.setAttribute('axis', new T.BufferAttribute(bodyAxes, 3));
+  body.setAttribute('seed', new T.BufferAttribute(new Float32Array(bodyCount).fill(lead), 1));
+  const stalk = new T.Mesh(body, flyable(new T.MeshBasicMaterial({ color: 0xb68b52, transparent: true }), uniforms));
+  stalk.renderOrder = -.85;
+  stalk.frustumCulled = false;
+  stalk.visible = false;
+  head.add(stalk);
+  const umber = new T.Color(0x633519), honey = new T.Color(0xffdfa5);
   const upright = new T.Quaternion().setFromUnitVectors(axes[lead], up);
   const unwind = new T.Quaternion();
   uniforms.anchor.value.copy(axes[lead]).multiplyScalar(radii[lead] + .08);
@@ -476,6 +503,7 @@ export function createFlower(ctx, center) {
       spring(t-now);
       now = t;
       uniforms.lift.value = lift;
+      uniforms.behind.value = smooth(.34, 1.36, lift);
       uniforms.clock.value = t;
       uniforms.time.value = t;
       uniforms.hover.value = hover;
@@ -507,8 +535,13 @@ export function createFlower(ctx, center) {
       uniforms.tracked.value.copy(position).applyMatrix4(inverse.copy(head.matrixWorld).invert());
       uniforms.attitude.value.copy(unwind.copy(head.quaternion).invert()).multiply(rotation).multiply(upright);
       leadGlow.position.copy(position);
-      // 飞近时留住细喙的剪影，避免亮纸上只剩果实与冠毛。
-      lines.material.color.setScalar(1 - .53 * smooth(.12,.83,1-light));
+      const inside = smooth(.032,.38,.412-light);
+      uniforms.lampLight.value = inside;
+      stalk.visible = fade < .99;
+      stalk.material.opacity = smooth(.01,.83,1-fade);
+      stalk.material.color.copy(honey).lerp(umber, inside*.84);
+      lines.material.color.setRGB(1-.063*inside, 1-.183*inside, 1-.35*inside);
+      tips.material.opacity = .86 * (1 - .59*inside);
       leadGlow.scale.setScalar(1.06 * scale);
       leadGlow.material.opacity = (.65 + .13 * Math.sin(time * 3.1)) * light;
     },
@@ -526,7 +559,7 @@ export function createFlower(ctx, center) {
     },
     dispose() {
       scene.remove(group, lower, leadGlow);
-      for (const part of [lines, tips, fruits, stem, lower, core]) {
+      for (const part of [lines, tips, fruits, stem, lower, core, stalk]) {
         part.geometry.dispose();
         part.material.dispose();
       }

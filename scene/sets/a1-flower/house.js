@@ -412,6 +412,62 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
     lamp(root,halo,V(x,y+.92*s,z+.1),1.21*s,.62);
   }
 
+  // 桥的背面原来只有一条屋脊。让木排通到临水平台，栏杆在缺口处分开。
+  // 浑仪的三层铜圈与书上的轨道互相照应。保留中心的空隙，从湖面仍看得到弧廊里的天光。
+  function landing() {
+    const x = .94, z = -15.13;
+    for (const s of [-1, 1]) {
+      for (let i=0;i<3;i++) post(x + s*1.85, 3.48, -7.78-i*3.03,.68);
+      for (let i=0;i<2;i++) {
+        const a = x+s*(1.39+i*.38);
+        wall.box(old,a,3.7,z-.52,.53,.57,1.35);
+        wall.box(wood,a,4,z-.52,.54,.067,1.38);
+        for (let j=0;j<4;j++) {
+          const b = z-.93+j*.28;
+          const h = .29+.32*Math.sin(5.6*j+a)**2;
+          const p = V(a,4.03,b), q = V(a+s*.18,4.01+h,b-.084);
+          line(p,q,green,.019);
+          for (let k=0;k<4;k++) {
+            const base = p.clone().lerp(q,.18+.13*k);
+            const side = k%2 ? 1 : -1;
+            const tip = base.clone().add(V(side*.09,.11,(.023*k-.06)));
+            wall.face(k%2 ? 0x4d6044 : 0x887344,base,tip,tip.clone().add(V(.028,-.12,.027)));
+          }
+        }
+      }
+      fence(x+s*1.52,3.51,z,.96,.54);
+      post(x+s*1.03,3.49,z,.91);
+      const o = x+s*1.66;
+      wall.box(old,o,3.68,z+1.54,.39,.37,1.21);
+      for (let j=0;j<3;j++) wall.box(wood,o+s*(j-1)*.129,3.89,z+1.54,.121,.053,1.26);
+    }
+    for(let j=0;j<5;j++) {
+      wall.box(j%2?old:sand,x,3.51+.066*j,z+.58-j*.19,1.63,.074,.2);
+      wall.box(gold,x,3.55+.066*j,z+.678-j*.19,1.63,.023,.029);
+    }
+    const center=V(x,4.69,z-.37);
+    for(const [h,r] of [[3.86,.46],[3.92,.37],[4.01,.224]]) wall.box(h>3.9 ? wood : old,x,h,z-.37,r*2,.095,r*2);
+    line(V(x,3.94,z-.37),center,green,.094);
+    for (let j=0;j<3;j++) {
+      const tilt = new T.Euler(.16+j*.83,.22+.32*j,.3-.57*j);
+      const at = (a,r)=>V(Math.sin(a)*r,Math.cos(a)*r,0).applyEuler(tilt).add(center);
+      const r=.72-.109*j;
+      for (let i=0;i<36;i++) {
+        const a=i*Math.PI/18;
+        line(at(a,r),at(a+Math.PI/18,r),j===1 ? green : gold,.026);
+        if(!j && i%3===0)line(at(a,r),at(a,r+.078),gold,.019);
+      }
+    }
+    for(const k of [-1,1]) line(center,center.clone().add(V(k*.24,k*.83,0)),gold,.024);
+    wall.rock(gold,x,4.69,z-.37,.132,.134,.126);
+    for(let i=0;i<56;i++) {
+      const a=i*Math.PI/28, r=1.42;
+      const p=t=>V(x+r*Math.cos(t),3.52,-9.42+r*Math.sin(t));
+      line(p(a),p(a+Math.PI/28),i%8===0?green:gold,.012);
+      if(i%7===0) line(p(a),V(x+1.2*Math.cos(a),3.52,-9.42+1.2*Math.sin(a)),gold,.018);
+    }
+  }
+
   // 码头、矮屋与窗从头到尾固定在原地。
   part(()=>{
     pier(-2.94,.68,3,4.68,2.68);
@@ -523,6 +579,7 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
       lamp(root,halo,V(.94,2.51,z+.15),1.89);
     }
     hall(.94,.11,-16.62,4.28,3.32,1.14,2,mortar,.26);
+    landing();
     wall.box(wood,.94,1.21,-15.91,1.34,2.42,.195);
     wall.box(dark,.94,1.21,-15.79,1.21,2.34,.06);
     pane.box(0xffdc91,.94,1.15,-15.745,.033,2.31,.02);
@@ -576,6 +633,14 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
     for(let i=0;i<32;i++) {
       const a=span(i/32), b=span((i+1)/32);
       wall.beam(wood,a,b,.15,.82);
+      for (const d of [-.39,.39]) {
+        const p=a.clone().add(V(0,.096,d)), q=b.clone().add(V(0,.096,d));
+        line(p,q,d<0?dark:wood,.035);
+        if (d<0) {
+          line(p,p.clone().add(V(0,.358,0)),green,.019);
+          line(p.add(V(0,.369,0)),q.add(V(0,.369,0)),gold,.021);
+        }
+      }
       a.z+=.38; b.z+=.38;
       line(a,a.clone().add(V(0,.43,0)),green,.02);
       line(a.add(V(0,.45,0)),b.add(V(0,.45,0)),gold,.025);

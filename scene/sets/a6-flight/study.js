@@ -378,9 +378,12 @@ function atlas(room,trace) {
       float u = clamp(dot(point,line)/max(.000001,dot(line,line)),0.,1.);
       float gap = length(point-u*line);
       float contact = exp(-dot(point,point)*2800.);
-      float stem = exp(-gap*gap/(.000012+.00036*u)) * (1.-u*.84);
-      float crown = exp(-dot(point-line,point-line)*660.);
-      float occlusion = clamp(.5*stem+.37*contact+.29*crown,0.,.76) * density;
+      float stem = exp(-gap*gap/(.000007+.000069*u)) * (1.-u*.6);
+      vec2 spread = point - line;
+      float theta = atan(spread.y, spread.x);
+      float tuft = .5 + .5 * sin(27.*theta + 2.3*cos(11.*theta) + 61.*length(spread));
+      float crown = exp(-dot(spread,spread)*660.) * (.79 + .43*tuft);
+      float occlusion = clamp(.53*stem+.47*contact+.52*crown,0.,.87) * density;
       float halo = 1. - smoothstep(.0,.49,length(page.xz - vec2(-.123,-.46)));
       float curve = .9 + .1 * cos(12. * page.x);
       diffuseColor.rgb *= mix(vec3(.98,.83,.64),vec3(.24,.14,.18),occlusion);
@@ -391,8 +394,8 @@ function atlas(room,trace) {
     heel.value.copy(foot).sub(room.position);
     head.value.copy(seed).sub(room.position);
     const h = Math.max(0, head.value.y + .39);
-    head.value.x += .81 * h;
-    head.value.z += 1.13 * h;
+    head.value.x += .69 * h;
+    head.value.z += .94 * h;
     density.value = amount;
     const gust = smooth(13.39,15.14,time) * (1-smooth(15.4,17.24,time));
     curl.value = gust * (.013 + .005 * Math.sin(time*7.2));

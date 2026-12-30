@@ -127,9 +127,15 @@ void main() {
            + texture2D(reflection, suv + radius).rgb * .22
            + texture2D(reflection, suv - radius).rgb * .22;
   ref = max(ref, vec3(0.));
+  // 飞到高廊后，远岸的倒影收进雾里。涂抹沿水平方向铺开，日光在水面碎成窄长的片。
+  float farOff = smoothstep(19.,65.,length(p-cameraPosition.xz));
+  float aloft = smoothstep(3.1,7.84,cameraPosition.y);
+  float sprayLight = .5+.5*sin(2.43*p.y+.7*a+time*.41);
+  ref = mix(ref, min(ref,vec3(.27,.32,.35)) * (.78+.27*sprayLight), farOff*aloft);
   vec3 deep = mix(vec3(.013,.049,.078), vec3(.0025,.015,.029), graze);
   vec3 col = mix(deep, ref * vec3(.94, .98, 1.), .63 - .225 * graze);
   col *= 1. + .31 * b + .14 * fleck;
+  col = mix(col,vec3(.038,.074,.099),.48 * farOff * aloft);
 
   // 太阳下是一条碎光。水上没有与它错位的第二个太阳。
   float below = max(0., horizon - uv.y);
