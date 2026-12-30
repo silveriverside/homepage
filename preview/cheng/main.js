@@ -8,7 +8,7 @@ import { sound } from './sound.js';
 import { rooms, duration } from './rooms.js';
 import { flower } from './flower.js';
 
-const query = new URLSearchParams(location.search);
+const query = new URLSearchParams(location.search || document.body.dataset.entry);
 const lite=query.get('quality')==='lite';
 let death=query.get('line')==='death',inside=query.get('line')==='rooms';
 const offlineTour=!query.has('line') && !query.has('view') && !query.has('at') && document.body.hasAttribute('data-tour');
@@ -35,6 +35,10 @@ const note=document.querySelector('#note'),message=note.querySelector('input'),n
 const assetLayer=document.querySelector('#asset-layer'), assetFrame=document.querySelector('#asset-frame'), assetBack=document.querySelector('#asset-back');
 let openedLetter=false,writing=false,stamp=0,side=0;
 let asset=null, pendingFrame=0;
+const lenses=document.querySelector('#lenses');
+for(const button of lenses.querySelectorAll('button')) {
+  button.onclick=()=>openAsset(button.dataset.piece);
+}
 const homepageLabel=canvas.getAttribute('aria-label');
 let elapsed=frozen ? Math.max(at,0) : 0;
 let active=!frozen,started=active,previous,idle,held=false,manual=false,returning=false,released=false;
@@ -139,7 +143,8 @@ function resize() {
   resetLens();
   const cap=lite ? 1280 : 1920;
   renderer.setPixelRatio(Math.min(devicePixelRatio,lite ? 1.25 : 1.65,cap/Math.max(innerWidth,innerHeight)));
-  renderer.setSize(innerWidth,innerHeight);
+  // 画布像素尺寸可能比布局宽一倍。CSS 负责布局，防止像素比把移动端根视口撑大。
+  renderer.setSize(innerWidth,innerHeight,false);
 }
 // 最后半拍叠回花园首帧构图。每次都从当前画幅的花园取景，竖屏也保持对位。
 let match;
@@ -188,7 +193,10 @@ function draw(now, redraw=false) {
   renderer.shadowMap.enabled=!death && !inside;
   if(inside) {
     if(fromGate && elapsed>=5 && elapsed<24) elapsed+=19;
-    interior??=rooms(camera,canvas,stroke,query.get('line')==='rooms' ? query.get('pick') : null);
+    interior??=rooms(camera,canvas,stroke,query.get('line')==='rooms' ? query.get('pick') : null,()=>{
+      // 解码预览后只补画静止的柜子，不改变父时钟。
+      if(!active && !asset && inside && canvas.dataset.view==='cabinet') draw(performance.now());
+    });
     const place=interior.update(elapsed,fromGate);
     side=interior.side();
     const film=canvas.dataset.view==='film';
@@ -217,6 +225,7 @@ function draw(now, redraw=false) {
     if(active && core && elapsed>=17.48 && !rise.selected()) rise.select('arch');
     if(active && ((tour && elapsed>=20.43) || rise.entered())) nextChapter='rooms';
   }
+  lenses.hidden=!!asset || !inside || canvas.dataset.view!=='cabinet';
   if(!inside) audio.step(elapsed,death,world,rise.crest,rise.push);
   else audio.room(elapsed,side,interior.landed());
   canvas.dataset.time=elapsed.toFixed(3);
@@ -263,9 +272,10 @@ function closeAsset() {
     assetLayer.setAttribute('aria-hidden','true');
     ui.hidden = query.get('embed') === '1';
     canvas.inert = false;
+    lenses.hidden = false;
     asset = null;
     previous = null;
-    canvas.focus({preventScroll:true});
+    (session.trigger || canvas).focus({preventScroll:true});
     wake();
     audio.cover(false);
     // 定帧初次进入时 started 为假。不要让一次退出顺带按下「继续」。
@@ -282,7 +292,9 @@ function openAsset(kind) {
   const local = window.__CHENG_ASSETS?.[kind];
   const turtle = kind === 'turtle';
   const src = turtle ? '../../assets/03-turtle-shell/index.html?embed=1' : '../../assets/04-quantum-field/index.html?ui=1';
-  const session = asset = {events:new AbortController(), closing:false};
+  const session = asset = {events:new AbortController(), closing:false,
+    trigger: lenses.contains(document.activeElement) ? document.activeElement : null};
+  lenses.hidden = true;
   const signal = session.events.signal;
   cancelAnimationFrame(pendingFrame);
   active = false;

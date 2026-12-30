@@ -7,13 +7,18 @@
   <link rel="icon" href="data:,">
   <style>
     :root { color-scheme: dark; background: #0b2027; color: #fff2d6; }
-    body { margin: 0; overflow: hidden; }
-    canvas { display: block; touch-action: none; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+    canvas { display: block; width:100%; height:100%; touch-action: none; }
     #unavailable { position: fixed; inset: 0; display: grid; place-content: center; padding: 9vw;
       background: #0b2027; color: #fff2d6; font: 16px/2 system-ui,sans-serif; }
     #veil, #flash { position: fixed; inset: 0; pointer-events: none; }
     #veil { background: radial-gradient(ellipse, transparent 48%, #05152938); }
     #flash { background: #fffcee; opacity: 0; }
+    #lenses { position: fixed; inset: 0; pointer-events: none; }
+    #lenses button { position:absolute; left:0; top:0; padding:0; pointer-events:auto; touch-action:manipulation;
+      border-radius:50%; -webkit-tap-highlight-color:transparent; }
+    #lenses button:focus-visible { outline: 1px solid #ffefb9; outline-offset: 4px; }
+    #lenses button:hover { box-shadow: 0 0 30px 4px #fff6d321, inset 0 0 17px #ffe1822e; }
     #asset-layer { position: fixed; inset: 0; z-index: 20; }
     #asset-layer iframe { display: block; width: 100%; height: 100%; border: 0; background: #050507; opacity: 0; transition: opacity .46s ease; }
     #asset-layer.ready iframe { opacity: 1; }
@@ -55,6 +60,10 @@
   <canvas tabindex="-1" aria-label="从蒲公英到湖上建筑。全景中拖动绕看，滚轮靠近，轻点亮窗或石拱。"></canvas>
   <div id="veil"></div>
   <div id="flash"></div>
+  <div id="lenses" hidden>
+    <button type="button" aria-label="龟甲占卜" aria-haspopup="dialog" data-piece="turtle"></button>
+    <button type="button" aria-label="量子场" aria-haspopup="dialog" data-piece="quantum"></button>
+  </div>
   <div id="asset-layer" role="dialog" aria-modal="true" aria-label="奇物柜里的场景" hidden aria-hidden="true">
     <iframe id="asset-frame" inert title="独立场景"></iframe>
     <button id="asset-back" aria-keyshortcuts="Escape" type="button">返回奇物柜</button>

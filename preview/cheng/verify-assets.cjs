@@ -5,7 +5,56 @@ const { chromium } = require('playwright');
 const { pathToFileURL } = require('node:url');
 const path = require('node:path');
 
+async function touchPreview(browser) {
+  const url=pathToFileURL(require('./offline.cjs')(path.resolve(__dirname,'../../shots/奇物柜.html'),true)).href;
+  const phone=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+  const errors=[];
+  phone.on('pageerror',e=>errors.push(e.message.slice(0,250)));
+  phone.on('request',r=>{if(/^https?:/.test(r.url())) errors.push('离线副本意外联网');});
+  phone.setDefaultTimeout(90000);
+  try {
+    await phone.goto(url);
+    await phone.locator('canvas[data-view=cabinet]').waitFor();
+    assert.deepEqual(await phone.evaluate(()=>[innerWidth,innerHeight,visualViewport.width]),[390,844,390]);
+    for (const kind of ['turtle','quantum']) {
+      const turtle=kind==='turtle';
+      await phone.locator('[data-piece='+kind+']').tap();
+      await phone.waitForFunction(turtle=>{
+        const f=document.querySelector('#asset-frame');
+        return !f.inert && getComputedStyle(f).opacity==='1' &&
+          (turtle?f.contentWindow.__shell?.ready:f.contentWindow.__qf?.ready);
+      },turtle);
+      const back=phone.locator('#asset-back');
+      const box=await back.boundingBox();
+      assert.ok(box.x+box.width<=390 && box.y>=0,'返回键在可视区');
+      const frame = phone.frames()[1];
+      if (turtle) {
+        const [x,y]=await frame.evaluate(()=>__shell.screenOf(...__shell.platePoint(.2,.1,__shell.state().flip)));
+        const cdp=await phone.context().newCDPSession(phone);
+        const send=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+        await send('touchStart',[{x,y}]);
+        await send('touchMove',[{x:x+12,y:y-5}]);
+        await frame.waitForFunction(()=>__shell.state().held);
+        await send('touchEnd',[]);
+        await frame.waitForFunction(()=>!__shell.state().held);
+        await cdp.detach();
+      } else {
+        await frame.locator('#mE').tap();
+        assert.equal(await frame.evaluate(()=>__qf.P.mode),'euclid');
+        await frame.locator('#mR').tap();
+        assert.equal(await frame.evaluate(()=>__qf.P.mode),'real');
+      }
+      await back.tap();
+      await phone.locator('#asset-layer').waitFor({state:'hidden'});
+      assert.equal(await phone.locator('canvas').getAttribute('data-time'),'14.550');
+    }
+    assert.deepEqual(errors,[]);
+    console.log('离线直达、DPR 2 移动布局与模拟触摸拿起、切换模式及返回通过');
+  } finally {await phone.close();}
+}
+
 async function checkAssets(browser, base, http) {
+  await touchPreview(browser);
   for (const url of [base, http].filter(Boolean)) {
     const mode = url === base ? '离线' : 'HTTP';
     const page = await browser.newPage({viewport:{width:768,height:432}, reducedMotion:'no-preference'});
@@ -28,9 +77,13 @@ async function checkAssets(browser, base, http) {
       await page.locator('canvas[data-view=cabinet]').waitFor();
       assert.equal(await time(),'14.100');
     };
-    const open = async kind => {
+    const open = async (kind, key=false) => {
       const turtle = kind==='turtle';
-      await page.mouse.click(turtle?384:520,turtle?265:214);
+      const lens=page.locator('[data-piece='+kind+']');
+      const box=await lens.boundingBox();
+      assert.ok(box && box.width>=44 && box.height>=44,'触点随镜片移动');
+      if (key) { await lens.focus(); await page.keyboard.press('Enter'); }
+      else await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
       assert.ok(await page.locator('#asset-layer').isVisible(), '没有命中柜中入口 '+kind+'，时间 '+await time());
       await page.waitForFunction(turtle => {
         const layer=document.querySelector('#asset-layer'), frame=document.querySelector('#asset-frame');
@@ -50,12 +103,31 @@ async function checkAssets(browser, base, http) {
       await page.waitForTimeout(180);
       assert.equal(await page.locator('canvas').getAttribute('data-view'),'cabinet');
       assert.equal(await time(),'14.100');
-      assert.ok(await page.evaluate(()=>document.activeElement===document.querySelector('canvas')));
+      assert.ok(await page.evaluate(()=>document.activeElement.matches('canvas,[data-piece]')));
       assert.deepEqual(errors,[]);
     };
     const shot = name => page.screenshot({path:path.resolve(__dirname,'../../shots/原件-'+mode+'-'+name+'.png'),timeout:90000});
     try {
       await at();
+      // 模拟进入尚未载好就按下退出键，不能让旧的 load 回调打开下一件作品。
+      await page.evaluate(()=>{
+        document.querySelector('[data-piece=quantum]').click();
+        document.querySelector('#asset-back').click();
+      });
+      await stay();
+      await page.setViewportSize({width:390,height:844});
+      await page.waitForFunction(()=>document.querySelector('canvas').clientWidth===390);
+      for (const lens of await page.locator('[data-piece]').all()) {
+        const b=await lens.boundingBox();
+        assert.ok(b.x>=0 && b.x+b.width<=390 && b.width>=44 && b.y>0 && b.y+b.height<844);
+      }
+      await open('turtle',true);
+      await page.keyboard.press('Escape');
+      await stay();
+      assert.equal(await page.evaluate(()=>document.activeElement.dataset.piece),'turtle');
+      await page.setViewportSize({width:768,height:432});
+      await page.waitForFunction(()=>document.querySelector('canvas').clientWidth===768);
+      console.log(mode,'载入途中退出、竖屏两枚物镜、键盘进入和焦点复位通过');
       const shell = await open('turtle');
       await shell.evaluate(()=>{__shell.pause(true); __shell.freeze(true);});
       const step = n=>shell.evaluate(n=>{for(let k=0;k<n;k++) __shell.step(1/60);},n);

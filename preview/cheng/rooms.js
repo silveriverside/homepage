@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { V, TAU, Batch, smooth, random, haloTexture, lamp } from './geometry.js';
 import { wolf } from './chapel.js';
+import { cabinet } from './cabinet.js';
 import { coins } from './coins.js';
 import { outlook } from './outlook.js';
 
@@ -142,57 +143,6 @@ function study(root,map,rng) {
   };
 }
 
-function cabinet(root,map,rng) {
-  const segment=new Batch(), litLines=new Batch(), box=new Batch();
-  for(let j=0;j<6;j++) for(let i=-5;i<=5;i++){
-    const x=i*.87,y=1.22+j*.53;
-    if(i===0 && j===1) continue;
-    segment.box(rng()>.41 ? 0x6b3426 : 0x823f29,x,y,-1.68,.84,.49,.87,0,0,.51);
-    segment.box(0x341e1d,x,y-.011,-1.22,.69,.36,.063);
-    segment.box(oak,x,y,-1.18,.64,.31,.046);
-    segment.box(brass,x,y,-1.14,.23,.094,.044);
-    segment.rock(edge,x,y,-1.06,.071,.062,.062,i);
-  }
-  segment.box(dark,0,2.54,-2.21,10,4.1,.12);
-  box.box(oak,0,1.74,0,.86,.5,.16);
-  box.box(brass,0,1.74,.111,.28,.131,.061);
-  box.add(circle(.07,.014),brass,V(0,1.69,.178),V(1,1,1));
-  box.box(oak,0,1.51,-.51,.84,.081,.99);
-  for(const s of [-1,1]) box.box(oak,s*.39,1.69,-.51,.057,.33,1.07);
-  const drawer=new T.Group();
-  box.mesh(drawer,material,false);
-  drawer.name='legacy-drawer';
-  root.add(drawer);
-  const lantern=new T.PointLight(0xffb952,3.1,5);
-  lantern.position.set(-1.26,2,.73);
-  root.add(lantern);
-  const portal=new T.Group();
-  const portalFace=new T.Mesh(new T.CircleGeometry(.14,32),new T.MeshStandardMaterial({
-    color:0x0a2034,emissive:0x124d73,emissiveIntensity:.65,roughness:.38,metalness:.18
-  }));
-  portalFace.position.set(1.08,1.81,-1.48); portal.add(portalFace);
-  const portalRing=new T.Mesh(new T.RingGeometry(.145,.17,32),new T.MeshStandardMaterial({
-    color:0x5a86a1,emissive:0x173d56,emissiveIntensity:.45,roughness:.42,metalness:.55
-  }));
-  portalRing.position.set(1.08,1.81,-1.475); portal.add(portalRing);
-  const portalLight=lamp(root,map,V(1.08,1.81,-1.42),.34,.16,0x6ca9ff);
-  root.add(portal);
-  segment.mesh(root,material,false);
-  return (t,camera)=>{
-    const k=smooth(.88,2.68,t),flight=smooth(2.04,4.04,t);
-    const cabinetFocus=smooth(0,1,t);
-    lantern.intensity=3.1*(1-cabinetFocus*.9);
-    drawer.position.z=-1.16+k*1.18;
-    portal.position.set(0,flight*.68,k*1.17+flight*.67);
-    portal.visible=flight>.12;
-    portalLight.position.set(1.08,1.81+flight*.68,-1.29+k*1.17+flight*.67);
-    portalLight.material.opacity=.12+.20*flight;
-    camera.position.set(.41,2.8,4.03).lerp(V(.25,2.44,1.56),smooth(3.55,5.38,t));
-    camera.lookAt(0,1.94+flight*.42,0);
-    camera.fov=46;
-  };
-}
-
 function theatre(root,map,rng) {
   const props=new Batch(),bulbs=new Batch();
   const curtain=new T.Group(),drape=new Batch();
@@ -310,7 +260,7 @@ function inscription(root){
   root.add(leaf);
 }
 
-export function rooms(camera,canvas,stroke,pick) {
+export function rooms(camera,canvas,stroke,pick,redraw) {
   const scene=new T.Scene(),rng=random(761),map=haloTexture();
   const ambient=new T.HemisphereLight(0xffe9cf,0x86778a,1.17);
   const sun=new T.DirectionalLight(0xffcd8a,1.46);
@@ -335,14 +285,11 @@ export function rooms(camera,canvas,stroke,pick) {
     new T.Quaternion().setFromAxisAngle(V(1,0,0),Math.PI/2));
   motifs.mesh(groups[4],material,false);
   let side=0;
-  const cabinetScene=cabinet(groups[2],map,rng);
+  // 旧柜子曾从共同的随机序列取过 65 次，保留书房与后续放映室原来的摆位。
+  for(let i=0;i<65;i++) rng();
+  const cabinetScene=cabinet(groups[2],map,material,lit,redraw);
   const setup=[childhood(groups[0],map),study(groups[1],map,rng),
-    (t,camera)=>{
-      cabinetScene(t,camera);
-      canvas.dataset.artifactShell='false';
-      canvas.dataset.artifactField='false';
-      canvas.dataset.artifactCracks='0.00';
-    },theatre(groups[3],map,rng),
+    cabinetScene.update,theatre(groups[3],map,rng),
     t=>{
       const bearing=stroke.bearings();
       side=coinsInRoom.update(t,bearing,pick);
@@ -360,12 +307,12 @@ export function rooms(camera,canvas,stroke,pick) {
     const t=time-times[index];
     for(let i=0;i<groups.length;i++) groups[i].visible=index===i;
     desk.visible=index!==0;
-    ambient.intensity=index===0 ? .29 : .94;
-    sun.intensity=index===0 ? .37 : 1.42;
+    ambient.intensity=index===0 ? .29 : index===2 ? .25 : .94;
+    sun.intensity=index===0 ? .37 : index===2 ? .55 : 1.42;
     setup[index](t,camera);
     const frame=Math.min(index===4 ? 2.23 : 1.58,Math.max(1,1.22/camera.aspect));
     const vista=index===4 && side<0 ? smooth(6.44,10,t) : 0;
-    camera.fov*=1+(frame-1)*(1-.77*vista);
+    if(index!==2) camera.fov*=1+(frame-1)*(1-.77*vista);
     camera.updateProjectionMatrix();
     const blend=smooth(times[index+1]-.39,times[index+1],time);
     const color=['#120e1d',short ? '#221420' : '#ffb552','#362421','#092636','#221420','#141226'];
@@ -387,12 +334,7 @@ export function rooms(camera,canvas,stroke,pick) {
       const hits=(x,y,z,w,h,d)=>ray.intersectsBox(new T.Box3().setFromCenterAndSize(V(x,y,z),V(w,h,d)));
       if(time<5) return hits(0,2.2,-1.72,3.16,4.44,.32);
       if(time<11.2) return hits(0,1.2,.46,2,.37,1.22);
-      if(time<16.6) {
-        const t=time-11.2,k=smooth(.88,2.68,t),f=smooth(2.04,4.04,t);
-        if(hits(0,1.74,-1.16+k*1.18,.86,.5,.38)) return 'asset:turtle';
-        if(f>0 && ray.intersectsSphere(new T.Sphere(V(1.08,1.81+f*.68,-1.48+k*1.17+f*.67),.245))) return 'asset:quantum';
-        return false;
-      }
+      if(time<16.6) return cabinetScene.hit(ray);
       if(time<24) return time>=17.54 && time<=23.83 && hits(0,2.54,-1.55,2.96,2.82,.04);
       return coinsInRoom.touch(time-times[4],ray);
     },
