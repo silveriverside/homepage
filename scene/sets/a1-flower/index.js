@@ -45,11 +45,11 @@ export function create(ctx) {
   const flower = createFlower(ctx, CENTER);
   const backdrop = createBackdrop(ctx);
   const castle = createCastle(ctx);
-  const water = createWater(ctx, { backdrop, castle });
+  const stroke = echo(), trace = stroke.onLake(castle.offset);
+  const water = createWater(ctx, { backdrop, castle, trace });
   const blades = createBlades(scene, WIND);
   const eyes = createEyes(ctx);
   const windStrokes = createWind(ctx, WIND);
-  const stroke = echo(), trace = stroke.onLake(scene);
   // 折射只取水体之后的建筑和天光，避免前景的种子、笔迹和草叶在水里再出现一次。
   for (const root of [castle.group, backdrop.mesh, ctx.sky, ctx.sun]) {
     root.traverse((object) => object.layers.enable(1));
@@ -65,7 +65,8 @@ export function create(ctx) {
   let press = null, blowAt = 0;
   let gust = null, nextGust = FIRST_GUST, gusts = 0, leadAt = null;
   const breach = new T.Vector2(2.1, 18.6);
-  let glimpse = 0, openedAt = null;
+  const destination = breach.clone();
+  let glimpse = 0, openedAt = null, lastTouch = -10, response = 0;
   let lakeAt = null, lifted = 0, emergence = 0, energy = 0, peak = 0, drawing = false, lastPoint = null;
   const exit = { lead: null, kept: flower.kept, released: 0, total: SEEDS, guide: null, window: castle.window.clone(), emergence: 0, castle: false, stroke: 0 };
 
@@ -90,9 +91,13 @@ export function create(ctx) {
     lastPoint = p.clone();
     stroke.record(info.x / info.w, info.y / info.h, p);
     water.impulse(p.x, p.z);
-    if (emergence <= 0 && openedAt === null) {
-      openedAt = t;
-      breach.set(T.MathUtils.clamp(p.x, -1, 5), T.MathUtils.clamp(p.z, 16.6, 20.3));
+    if (emergence <= 0 && lakeAt !== null && t-lakeAt < 4.9) {
+      lastTouch = t;
+      destination.set(T.MathUtils.clamp(p.x, -4.4, 7.7), T.MathUtils.clamp(p.z, 13.1, 23.6));
+      if (openedAt === null) {
+        openedAt = t;
+        breach.copy(destination);
+      }
     }
   }
 
@@ -161,7 +166,7 @@ export function create(ctx) {
   function pointerEvent(type, info) {
     pointer.nx = info.nx;
     pointer.ny = info.ny;
-    const p = type === 'leave' ? null : hit(info);
+    const p = type === 'leave' || pan >= 1 ? null : hit(info);
     if (p) contactTarget.copy(p).sub(CENTER).normalize();
     hoverTarget = p ? 1 : 0;
     if (type === 'down') {
@@ -259,7 +264,12 @@ export function create(ctx) {
     const age = openedAt === null ? 0 : t - openedAt;
     // 模拟在湖面时钟到 5.4 秒后才可能触发合浪，提前收拢透视，避免晚落笔时突然抬头。
     const returnToLake = lakeAt === null ? 0 : smooth(4.12, 5.34, t - lakeAt);
-    glimpse = smooth(0, 1.41, age) * (1 - smooth(2.15, 3.51, age)) * (1 - returnToLake);
+    breach.lerp(destination, 1-Math.exp(-dt*2.33));
+    const after = t-lastTouch;
+    const windGap = smooth(0, 1.41, age) * (1 - smooth(2.15, 3.51, age));
+    // 风开的第一道缝合上后，迟来的手也能拨开一小片。合浪前把视线交回水面。
+    response += (.78 * (1-smooth(.36,1.43,after)) - response) * (1-Math.exp(-dt*4.28));
+    glimpse = Math.max(windGap, response) * (1 - returnToLake);
     // 触水时刻同时决定波源和落点。合浪传到落点后再托起，水退时迎来一股向外的回水。
     lifted = 0;
     for (const landing of landings) {
@@ -314,7 +324,6 @@ export function create(ctx) {
     windStrokes.update(t, dt);
     eyes.update(t, dt, pointer, camera);
     backdrop.update(t, 1, 0);   // 镜头摆好之后再摆背景
-    trace(emergence);            // 访客画的那一笔留在水面上，水丘起来时淡掉
     castle.update(emergence, 0, t, Infinity);
     if (env?.draw !== false) water.render(t, emergence, glimpse, breach);   // 出画面之前，先从镜像相机画一遍倒影
 
@@ -329,6 +338,7 @@ export function create(ctx) {
       exit.focus = focus.clone();
       exit.path = stroke;
       exit.carry = carry;
+      exit.visible = () => castle.group.visible;
     }
   }
 
@@ -360,7 +370,7 @@ export function create(ctx) {
       released: exit.released, total: SEEDS, lead: leadAt, leadAge: leadAt === null ? null : t - leadAt, done,
       modes: Array.from(flower.modes).reduce((count, mode, i) => { if (flower.isReleased(i)) count[mode]++; return count; }, [0, 0, 0, 0]),
       landed: landings.filter((l) => l.done).length, lifted, eyes: eyes.state,
-      lake: lakeAt, glimpse, emergence, energy, peak, drawing, stroke: stroke.count(), castle: emergence >= 2.46,
+      lake: lakeAt, glimpse, breach: breach.toArray(), emergence, energy, peak, drawing, stroke: stroke.count(), castle: emergence >= 2.46,
       exit: exit.lead && { p: exit.lead.position.toArray(), v: exit.lead.velocity.toArray() },
     }),
     dispose() {

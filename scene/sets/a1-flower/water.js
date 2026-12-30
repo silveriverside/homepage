@@ -80,7 +80,8 @@ void main() {
 
 const FRAGMENT = NOISE + `
 varying vec3 world, slope;
-uniform sampler2D reflection, through, field, paint;
+uniform sampler2D reflection, through, field, paint, trail;
+uniform float penned;
 uniform vec2 resolution, home;
 uniform float time, horizon, sunX, sunGlow, emergence, raw, glimpse;
 uniform vec2 breach;
@@ -110,7 +111,7 @@ void main() {
   offset.x *= resolution.y / resolution.x;
   // 波纹网格：高度与两个方向的坡度
   vec3 h = texture2D(field, (p - home - vec2(0., 12.)) * 3. / 97. + .5).rgb - 128. / 255.;
-  offset += h.yz * vec2(.129, .19);
+  offset += h.yz * vec2(.088, .13);
   float shine = smoothstep(.048, .36, length(h.yz)) * (.34 + .42 * a + .54 * wash.g);
   float wave = length((p - home - vec2(-.4, -1.1)) * vec2(1., 1.22)) - 8. - max(0., emergence - 3.3) * 5.;
   float impact = exp(-abs(wave) * .45) * smoothstep(3.3, 4.4, emergence) * (1. - smoothstep(4.5, 6.5, emergence));
@@ -194,6 +195,14 @@ void main() {
     col = mix(col, veil, smoothstep(.015, .78, y) * (1. - smoothstep(4., 4.45, emergence)));
   }
   col += vec3(.16, .32, .35) * shine + vec3(.39,.38,.27) * impact * max(0., b + .56 * tooth);
+  if (penned > .001) {
+    vec2 nib = (p - home - vec2(0.,12.)) / 32. + .5;
+    float layer = texture2D(trail, nib).a;
+    // 宽笔压低，中心只留一线暖反光。波峰的明暗和位置都来自这一片水。
+    float hair = smoothstep(.15,.91,layer) * (.79 + .21 * wash.g);
+    col += vec3(.18,.096,.027) * layer * penned;
+    col = mix(col, vec3(1.,.734,.31) * (.74 + .38 * b + .28 * shine), hair * penned);
+  }
   gl_FragColor = vec4(col, 1.);
   #include <colorspace_fragment>
 }`;
@@ -208,7 +217,7 @@ function grid(lite) {
   return geometry;
 }
 
-export function createWater(ctx, { backdrop, castle }) {
+export function createWater(ctx, { backdrop, castle, trace }) {
   const { scene, camera, renderer, quality } = ctx;
   const hdr = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
   const type = hdr ? T.HalfFloatType : T.UnsignedByteType;
@@ -226,6 +235,8 @@ export function createWater(ctx, { backdrop, castle }) {
   field.needsUpdate = true;
   const uniforms = {
     paint: { value: pigment(renderer) },
+    trail: { value: trace.map },
+    penned: { value: 0 },
     reflection: { value: target.texture },
     through: { value: through.texture },
     field: { value: field },
@@ -252,7 +263,7 @@ export function createWater(ctx, { backdrop, castle }) {
   return {
     surface,
     // 在水面上点一下（世界坐标）：访客的笔迹、落水的种子
-    impulse(x, z, amount = 0.82, radius = 2.4) {
+    impulse(x, z, amount = 0.49, radius = 2.18) {
       waves.impulse(x - home.x, z - home.z, amount, radius);
     },
     clear() { waves.clear(); },
@@ -273,6 +284,8 @@ export function createWater(ctx, { backdrop, castle }) {
     },
     // 在主画面渲染之前调用：先从镜像相机画一遍倒影；水丘期间再画一遍「透过水帘看到的城堡」
     render(time, emergence, glimpse, breach) {
+      trace.paint();
+      uniforms.penned.value = 1 - T.MathUtils.smoothstep(emergence, .46, 2.62);
       uniforms.glimpse.value = glimpse;
       uniforms.breach.value.copy(breach);
       uniforms.time.value = time;
@@ -330,6 +343,7 @@ export function createWater(ctx, { backdrop, castle }) {
       surface.geometry.dispose();
       material.dispose();
       uniforms.paint.value.dispose();
+      trace.map.dispose();
       field.dispose();
       target.dispose();
       through.dispose();

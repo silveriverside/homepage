@@ -42,7 +42,7 @@ export function create(ctx) {
     if (!previous?.lead || !previous.carry) throw Error('飞行需要水面的导引种子');
     lake = previous;
     exit.stroke = lake.path;
-    study = createStudy(ctx, lake.window);
+    study = createStudy(ctx, lake.window, lake.path.trace());
     exit.book = study.book;
     start = lake.lead;
     // 先低掠过水，再遇到沿桥上升的风。弧廊下回旋，过楼梯，最后沿码头上方进入亮窗。
@@ -170,7 +170,7 @@ export function create(ctx) {
       const point = pose.seed;
       return { castle: lake.castle, emergence: lake.emergence, flight: +t.toFixed(3), elapsed, speed, air: pose.air, scale: pose.scale, steer: steer.toArray(),
         lead: point.toArray(), projected: projected.copy(point).project(camera).toArray(), eye: camera.position.toArray(),
-        crossing: point.z < aperture.z, rising: altitude, stroke: exit.stroke.count(),
+        visibleHouse: lake.visible(), crossing: point.z < aperture.z, rising: altitude, stroke: exit.stroke.count(), ink: study.ink,
         target: study.rest.toArray(), foot: foot.toArray(), contact: t >= CONTACT, landed: t >= DOWN, done: t >= DOWN };
     },
   };

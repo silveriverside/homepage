@@ -140,11 +140,21 @@ function furnish(room, map, lite) {
 }
 
 // 书页上的手绘天体图。轨道不是文字，留出右页与种子的空白。
-function endpaper() {
+function constellation(trace) {
+  if (trace.length < 3) return [[605,416],[679,384],[701,326],[781,318],[811,231],[883,188],[924,133]];
+  const xx = trace.map(p=>p[0]), yy = trace.map(p=>p[1]);
+  const x = (Math.max(...xx) + Math.min(...xx)) * .5;
+  const y = (Math.max(...yy) + Math.min(...yy)) * .5;
+  const k = Math.min(352/Math.max(.15,Math.max(...xx)-Math.min(...xx)),360/Math.max(.15,Math.max(...yy)-Math.min(...yy)));
+  // 保持折返的方向和形状，点不随鼠标事件密度堆积。
+  return trace.map(([u,v])=>[765+(u-x)*k,280+(v-y)*k]);
+}
+
+function endpaper(trace) {
   const canvas=document.createElement('canvas');
   canvas.width=1024; canvas.height=640;
   const g=canvas.getContext('2d'), rng=random(906);
-  const paperTone=g.createLinearGradient(0,20,1010,540);
+  const paperTone=g.createLinearGradient(0,0,1024,0);
   paperTone.addColorStop(0,'#c08043');
   paperTone.addColorStop(.24,'#f4c381');
   paperTone.addColorStop(.455,'#f9d999');
@@ -188,13 +198,46 @@ function endpaper() {
     const x=rng()*393+574,y=61+rng()*510;
     ring(x,y,.42+rng()*1.66,indigo,.62);
   }
-  let prev=null;
-  for(const [x,y] of [[605,416],[679,384],[701,326],[781,318],[811,231],[883,188],[924,133]]) {
-    if(prev)line(...prev,x,y,'#7d5d41',1.1);
-    ring(x,y,4,indigo,1.3);
-    line(x-9,y,x+9,y,umber,1.34);
-    line(x,y-9,x,y+9,umber,1.34);
+  // 第一颗星到最后一颗星走过的是访客在水面上画的那条线。
+  const points = constellation(trace);
+  g.lineJoin = g.lineCap = 'round';
+  g.strokeStyle = trace.length ? '#445464' : '#7d5d41';
+  g.lineWidth = trace.length ? 2.05 : 1.12;
+  g.beginPath();
+  for (const [x,y] of points) g.lineTo(x,y);
+  g.stroke();
+  let prev = null;
+  for(let i=0;i<points.length;i++) {
+    const [x,y] = points[i];
+    const last = i === points.length-1;
+    if(!last && prev && Math.hypot(x-prev[0],y-prev[1])<49) continue;
+    const size = last || i===0 ? 7 : 3.7;
+    if (last || i===0) {
+      ring(x,y,size+3,umber,1.2);
+      g.fillStyle = '#ecc178'; g.fill();
+    }
+    ring(x,y,size,indigo,1.55);
+    line(x-size-5,y,x+size+5,y,umber,1.26);
+    line(x,y-size-5,x,y+size+5,umber,1.26);
+    if (trace.length) { ring(x,y,1.7,indigo); g.fillStyle = indigo;g.fill(); }
     prev=[x,y];
+  }
+  for (const side of [0,512]) {
+    for(const sign of [-1,1]) for (let j=0;j<22;j++) {
+      const x=side+256+sign*(62+j*6.5);
+      const r=j%5?1.7:3.6;
+      for(const y of [53,588]) {
+        line(x,y-r,x,y+r,umber,.8);
+        if (j%5===0) ring(x,y,r+2,indigo,.75);
+      }
+    }
+    // 干燥纸张沿边缘逐渐发暗。点状的沁色与书页一起弯。
+    for (let j=0;j<161;j++) {
+      const x=side+6+493*rng(), y=rng()<.5?18+19*rng():598+23*rng(), r=.6+rng()*10;
+      const spill = g.createRadialGradient(x,y,0,x,y,r);
+      spill.addColorStop(0,'rgba(83,42,26,.078)');spill.addColorStop(1,'rgba(83,42,26,0)');
+      g.fillStyle=spill;g.fillRect(x-r,y-r,2*r,2*r);
+    }
   }
   const map=new T.CanvasTexture(canvas);
   map.colorSpace=T.SRGBColorSpace;
@@ -202,19 +245,45 @@ function endpaper() {
   return map;
 }
 
-function atlas(room) {
+function atlas(room,trace) {
   const binding=new Batch(), pages=new Batch();
   const sheet=(u,v)=>V(.237*u, -.404+.024*Math.sin(Math.abs(u)*2.43) + .004*v*v, -.353+v*.161);
   for(const s of [-1,1]) {
-    binding.box(cover,s*.124,-.431,-.353,.249,.019,.361);
-    binding.box(brass,s*.124,-.439,-.182,.238,.003,.004);
-    for(let j=0;j<13;j++){
-      const a=j/13,b=(j+1)/13;
-      for(let k=0;k<10;k++){
-        const d=-.018+k*.002;
-        const at=(u,z)=>sheet(u*s,1).add(V(0,d+z,0));
-        pages.face([0xc19056,0xe1ae67,0xb68951][k%3],at(a,0),at(b,0),at(b,.002),at(a,.002));
+    binding.box(cover,s*.124,-.4335,-.353,.2476,.022,.353);
+    binding.box(0x542224,s*.123,-.432,-.175,.248,.017,.003);
+    binding.box(brass,s*.123,-.432,-.173,.244,.0017,.001);
+    binding.box(0x865339,s*.124,-.424,-.353,.248,.004,.347);
+    const corner=s*.223;
+    for(const t of [-1,1]) {
+      binding.box(brass,corner,-.421,-.353+.173*t,.05,.003,.007);
+      binding.box(brass,s*.245,-.421,-.353+.151*t,.007,.003,.05);
+      binding.box(0xb88945,s*.245,-.432,-.353+.173*t,.006,.023,.006);
+    }
+    // 前后和书口都从封面铺到弯曲的末页，纸叠的厚度随书脊与书口变化。
+    const edge=(u,v,j)=>{
+      const p=sheet(u*s,v);
+      p.y=T.MathUtils.lerp(-.423,p.y,j/17);
+      p.z+=Math.sin(j*15.2)*.0009;
+      p.x+=s*Math.sin(j*1.87)*.00058*u;
+      return p;
+    };
+    for(let j=0;j<17;j++) {
+      const c = [0xbd8952,0xd29a59,0xe9ba79,0xdaa35e,0xf3c07b][j%5];
+      for(let i=0;i<18;i++) {
+        const a=i/18,b=(i+1)/18;
+        for(const v of [-1,1]) pages.face(c,edge(a,v,j),edge(b,v,j),edge(b,v,j+1),edge(a,v,j+1));
+        pages.face(c,edge(1,a*2-1,j),edge(1,b*2-1,j),edge(1,b*2-1,j+1),edge(1,a*2-1,j+1));
       }
+    }
+  }
+  // 一根褪色的红绸带从页缝垂到铜边上。
+  for(let j=0;j<12;j++){
+    const ribbon=(i,q)=>V(-.012+.016*q-.006*Math.sin(i*.43),-.41-.026*smooth(2,6,i)-.005*smooth(6,11,i)+.001*q,-.197+.007*i);
+    binding.face(j<4?0x893538:0xa23b2c,ribbon(j,0),ribbon(j,1),ribbon(j+1,1),ribbon(j+1,0));
+    for(const r of [.1,.85]){
+      const a=ribbon(j,r),b=ribbon(j+1,r);
+      a.y+=.0004;b.y+=.0004;
+      binding.beam(0xd39654,a,b,.00048);
     }
   }
   const coverMaterial=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
@@ -226,14 +295,18 @@ function atlas(room) {
     p.setXYZ(i,at.x,at.y,at.z);
   }
   geometry.computeVertexNormals();
-  const book=new T.Mesh(geometry,new T.MeshBasicMaterial({map:endpaper(),side:T.DoubleSide}));
+  const book=new T.Mesh(geometry,new T.MeshBasicMaterial({map:endpaper(trace),side:T.DoubleSide}));
   room.add(book);
   // 把种子投影到纸页曲面上。投影来自灯的位置，纸页法线和装订线不会被透明平面切开。
-  const heel={value:V()}, head={value:V()}, density={value:0};
+  const heel={value:V()}, head={value:V()}, density={value:0}, curl={value:0};
   book.material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms,{heel,head,density});
-    shader.vertexShader = 'varying vec3 page;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\n page=position;');
+    Object.assign(shader.uniforms,{heel,head,density,curl});
+    shader.vertexShader = 'varying vec3 page; uniform float curl;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      // 风只抬起右页的角。种子落脚处始终不动。
+      transformed.y += curl * smoothstep(.093,.22,position.x) * smoothstep(-.365,-.192,position.z);
+      page=transformed;
+    `);
     shader.fragmentShader = 'varying vec3 page;uniform vec3 heel,head;uniform float density;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec2 line = head.xz-heel.xz;
@@ -245,30 +318,32 @@ function atlas(room) {
       float crown = exp(-dot(point-line,point-line)*660.);
       float occlusion = clamp(.5*stem+.37*contact+.29*crown,0.,.76) * density;
       float halo = 1. - smoothstep(.0,.49,length(page.xz - vec2(-.123,-.46)));
-      float curl = .88 + .12 * cos(12. * page.x);
+      float curve = .9 + .1 * cos(12. * page.x);
       diffuseColor.rgb *= mix(vec3(.98,.83,.64),vec3(.24,.14,.18),occlusion);
-      diffuseColor.rgb *= curl * (.85 + .45 * halo);
+      diffuseColor.rgb *= curve * (.85 + .45 * halo);
     `);
   };
-  function shadow(foot, seed, amount) {
+  function shadow(foot, seed, amount, time) {
     heel.value.copy(foot).sub(room.position);
     head.value.copy(seed).sub(room.position);
     const h = Math.max(0, head.value.y + .39);
     head.value.x += .81 * h;
     head.value.z += 1.13 * h;
     density.value = amount;
+    const gust = smooth(13.39,15.14,time) * (1-smooth(15.4,17.24,time));
+    curl.value = gust * (.013 + .005 * Math.sin(time*7.2));
   }
   return {book,shadow,rest:sheet(.16667,.09375)};
 }
 
-export function createStudy(ctx, window) {
+export function createStudy(ctx, window, trace) {
   const {scene, map, quality}=ctx;
   const room=new T.Group();
   room.position.copy(window);
   room.visible=false;
   scene.add(room);
   furnish(room,map,quality.detail>0);
-  const { book,shadow,rest }=atlas(room);
+  const { book,shadow,rest }=atlas(room,trace);
   rest.add(window);
   const rng=random(2156), specks=new Float32Array(99*3);
   for(let i=0;i<specks.length;i+=3) {
@@ -282,10 +357,10 @@ export function createStudy(ctx, window) {
   dust.geometry.setAttribute('position',new T.BufferAttribute(specks,3));
   room.add(dust);
   return {
-    book, rest,
+    book, rest, ink:trace.length,
     update(t,foot,seed,elapsed) {
       room.visible=t>9.8;
-      shadow(foot, seed, smooth(15.7,17.1,t));
+      shadow(foot, seed, smooth(15.7,17.1,t),t);
       dust.position.y=.07*Math.sin(elapsed*.63);
       dust.position.x=.051*Math.sin(elapsed*.4);
     },

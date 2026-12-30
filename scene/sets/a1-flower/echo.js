@@ -1,5 +1,5 @@
 // 只在这一趟体验的内存里保存访客在湖上画的一笔；长廊里会重放它。
-// 来源：澄 preview/cheng/echo.js（codex/cheng-tide @ c6e2a25），原样接入，只改导入路径。
+// 来源：澄 preview/cheng/echo.js（codex/cheng-tide @ c6e2a25），增加纸上笔迹的只读副本。
 import * as T from 'three';
 import { V, smooth } from '../../lib/geometry.js';
 
@@ -48,9 +48,35 @@ export function echo() {
       bars.instanceMatrix.needsUpdate=true;
     };
   }
-  function onLake(root) {
-    const draw=path(root,0xffe299,.017);
-    return progress=>draw(progress>2.9 ? [] : points.map(({p})=>V(p.x,.028,p.z)),1-smooth(.6,2.9,progress));
+  // 水面笔迹只在落笔或续画时更新，材质按水面的世界坐标读它。手指离开画面仍保留最后一笔。
+  function onLake(home) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1024;
+    const g = canvas.getContext('2d');
+    const map = new T.CanvasTexture(canvas);
+    map.flipY = false;
+    g.lineCap = g.lineJoin = 'round';
+    let brush = points, used = 0;
+    function paint() {
+      if (brush === points && used === points.length) return;
+      brush = points;
+      used = points.length;
+      g.clearRect(0,0,1024,1024);
+      g.beginPath();
+      for (let i=0; i<points.length; i++) {
+        const {p} = points[i], next = points[i+1]?.p ?? p;
+        const x = 512 + (p.x-home.x)*32, y = 512 + (p.z-home.z-12)*32;
+        if (!i) g.moveTo(x,y);
+        else g.quadraticCurveTo(x,y,x+(next.x-p.x)*16,y+(next.z-p.z)*16);
+      }
+      for (const [size,opacity] of [[9,.064],[3.9,.184],[1.48,.9]]) {
+        g.lineWidth = size;
+        g.strokeStyle = 'rgba(255,255,255,'+opacity+')';
+        g.stroke();
+      }
+      map.needsUpdate = true;
+    }
+    return {map,paint};
   }
   function inHall(root) {
     const draw=path(root,0xffd893,.011);
@@ -75,5 +101,7 @@ export function echo() {
     const end=points.at(-1);
     return [Number(end.y>.5),end.x>points[0].x ? 1 : -1];
   }
-  return {begin,draft,record,onLake,inHall,bearings,count:()=>points.length};
+  // 纸上留下折返，但不把水下的三维坐标、时间或可写引用交给画笔。
+  const trace = () => points.map(({x,y}) => [x,y]);
+  return {begin,draft,record,onLake,inHall,bearings,trace,count:()=>points.length};
 }

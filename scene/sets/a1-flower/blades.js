@@ -86,6 +86,12 @@ export function createBlades(scene, wind) {
       (brush() - .5) * .82, false);
   }
 
+  // 花茎所在的小土洲。细草从根下穿过镜头下边缘，露出的花脚落在水际的暗色里。
+  for (let j=0;j<87;j++) {
+    const x = -1.41 + (brush()-.5)*1.06, z = 24.05 + brush()*.55;
+    const size = brush() ** 2;
+    blade(j+3, x, z, .16+.29*size, .021 + .035 * brush(), (brush()-.52)*.72, j%21===0);
+  }
   const geometry = new T.BufferGeometry();
   geometry.setAttribute('position', new T.Float32BufferAttribute(pts, 3));
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
