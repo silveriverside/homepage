@@ -1,29 +1,29 @@
-// A1 的背景：一张厚涂背景画板（横、竖各一张），正对镜头、铺满视野；上面叠一层很淡的雾和几点光尘。
+// 画板和水里的远山共用同一条地平线。保留原画，镜头摇动时只用画板两侧的余量。
 // 画板的来源、提示词与版权说明见 plates/README.md。
-// 画板放在很远的地方，只随镜头朝向移动，不随镜头位置漂移——镜像相机往下挪的那一点不会让它错位。
 import * as T from 'three';
 import { V, TAU, random } from '../../lib/geometry.js';
 
-const DISTANCE = 200;    // 画板离镜头多远
+const DISTANCE = 150;    // 画板离镜头多远
 const DUST = 64;
 
 // sun：太阳在图上的位置（从左、从下）；screen：太阳在画面上的位置（从左、从下）。画板被裁切时以它为锚点。
 const PLATES = {
-  landscape: { url: new URL('./plates/landscape.jpg', import.meta.url).href, aspect: 16 / 9, sun: [0.71, 0.6], screen: [0.71, 0.6] },
-  portrait: { url: new URL('./plates/portrait.jpg', import.meta.url).href, aspect: 9 / 16, sun: [0.74, 0.62], screen: [0.8, 0.62] },
+  landscape: { url: new URL('./plates/landscape.jpg', import.meta.url).href, aspect: 16 / 9, sun: [0.708, 0.586], screen: [0.71, 0.6] },
+  portrait: { url: new URL('./plates/portrait.jpg', import.meta.url).href, aspect: 9 / 16, sun: [0.743, 0.608], screen: [0.8, 0.62] },
 };
 
-// 画板铺满画幅：画幅比图宽就裁上下，比图窄就裁左右，并让太阳留在画面上同一个位置。
-function fit(plate, quadAspect, out) {
-  let su = 1, sv = 1, ou = 0, ov = 0;
-  if (quadAspect >= plate.aspect) {
-    sv = plate.aspect / quadAspect;
-    ov = (1 - sv) / 2;
-  } else {
-    su = quadAspect / plate.aspect;
-    ou = Math.min(1 - su, Math.max(0, plate.sun[0] - plate.screen[0] * su));
-  }
-  return out.set(su, sv, ou, ov);
+// 两台相机关于水面对称。各自按俯仰反推远山在画幅中的位置，
+// 这样湖中太阳、天空的太阳和光路都由同一组坐标得到。留少量余边给推摇。
+function fit(plate, cam, dir, horizon, out) {
+  const scale = plate === PLATES.portrait ? .94 : .86;
+  const su = scale * Math.min(1, cam.aspect / plate.aspect);
+  const sv = scale * Math.min(1, plate.aspect / cam.aspect);
+  const yaw = Math.atan2(dir.x, -dir.z) + .193;
+  const shift = .47 * yaw / (2 * Math.tan(cam.fov * Math.PI / 360) * cam.aspect);
+  const ox = T.MathUtils.clamp(plate.sun[0] - (plate.screen[0] - shift) * su, 0, 1 - su);
+  // 把远岸压在同一条水线上。镜头贴地仰视时在天顶留余量。
+  const oy = Math.min(1 - sv, .438 - horizon * sv);
+  return out.set(su, sv, ox, oy);
 }
 
 export function createBackdrop(ctx) {
@@ -47,7 +47,7 @@ export function createBackdrop(ctx) {
     transparent: false, depthWrite: false, depthTest: false, uniforms,
     // 水面以下的部分不画：画板是远山，不该出现在水里（倒影由湖面另算）
     clipping: true,
-    clippingPlanes: [new T.Plane(new T.Vector3(0, 1, 0), 0)],
+    clippingPlanes: [new T.Plane(new T.Vector3(0, 1, 0), 3)],
     vertexShader: `varying vec2 vUv;
       #include <clipping_planes_pars_vertex>
       void main() {
@@ -73,9 +73,10 @@ export function createBackdrop(ctx) {
         vec3 c = mix(texture2D(landscape, vUv * landFit.xy + landFit.zw).rgb, texture2D(portrait, vUv * portFit.xy + portFit.zw).rgb, portraitMix);
         c = mix(fallback, c, loaded);
         // 会动的雾：很淡的一层，贴着山腰慢慢横飘
-        vec2 q = vUv * vec2(4.2, 2.6) + vec2(time * .012, 0.);
+        vec2 at = mix(vUv * landFit.xy + landFit.zw, vUv * portFit.xy + portFit.zw, portraitMix);
+        vec2 q = at * vec2(4.2, 2.6) + vec2(time * .012, 0.);
         float mist = field(q + field(q * 1.7) * .6);
-        float band = smoothstep(.5, .56, vUv.y) * (1. - smoothstep(.62, .7, vUv.y));
+        float band = smoothstep(.36, .425, at.y) * (1. - smoothstep(.45, .57, at.y));
         c = mix(c, vec3(.2, .3, .34), mist * band * .09);
         gl_FragColor = vec4(c, amount);
         #include <colorspace_fragment>
@@ -121,9 +122,8 @@ export function createBackdrop(ctx) {
   dust.renderOrder = -2.5;
   scene.add(dust);
 
-  const forward = V(), point = V(), sunPoint = V(), warm = new T.Color(0xffdfae);
-  let sunDirection = null;
-  let mix = 0;
+  const forward = V(), point = V(), warm = new T.Color(0xffdfae);
+  const sun = { x: .71, y: .6, horizon: .5 };
 
   // 把画板摆到某台相机正前方。倒影那一遍用镜像相机来摆，摆完再换回来。
   function aim(cam) {
@@ -135,29 +135,24 @@ export function createBackdrop(ctx) {
     mesh.scale.set(w, h, 1);
     mesh.updateMatrixWorld(true);
     // 画幅宽于高用横版画板，否则用竖版画板；两张是不同构图的画，硬切，不叠化。
-    mix = cam.aspect < 1 ? 1 : 0;
-    fit(PLATES.landscape, w / h, uniforms.landFit.value);
-    fit(PLATES.portrait, w / h, uniforms.portFit.value);
-    uniforms.portraitMix.value = mix;
-  }
-
-  // 落日在这台相机的画面上的位置（从左、从下），以及它是否在镜头前方
-  function sunScreen(cam, scratch) {
-    if (!sunDirection) {
-      const plate = mix ? PLATES.portrait : PLATES.landscape;
-      sunPoint.set((plate.sun[0] - .5) * mesh.scale.x, (plate.sun[1] - .5) * mesh.scale.y, 0).applyMatrix4(mesh.matrixWorld);
-      sunDirection = sunPoint.sub(cam.position).normalize();
+    const portrait = cam.aspect < 1;
+    const plate = portrait ? PLATES.portrait : PLATES.landscape;
+    const crop = portrait ? uniforms.portFit.value : uniforms.landFit.value;
+    const horizon = .5 - forward.y * DISTANCE / (h * Math.max(.001, Math.hypot(forward.x, forward.z)));
+    fit(plate, cam, forward, horizon, crop);
+    uniforms.portraitMix.value = portrait ? 1 : 0;
+    // 只让主镜头更新光尘和湖面的参考点。
+    if (cam === camera) {
+      sun.x = (plate.sun[0] - crop.z) / crop.x;
+      sun.y = (plate.sun[1] - crop.w) / crop.y;
+      sun.horizon = horizon;
     }
-    scratch.copy(sunDirection).multiplyScalar(1e5).add(cam.position);
-    const front = scratch.clone().sub(cam.position).dot(forward) > 0;
-    scratch.project(cam);
-    return { x: scratch.x * .5 + .5, y: scratch.y * .5 + .5, front };
   }
 
   return {
     ready,
     aim,
-    sunScreen,
+    sun,
     // 在主镜头的位置摆好之后调用
     update(time, amount = 1, again = 0) {
       aim(camera);
@@ -166,13 +161,12 @@ export function createBackdrop(ctx) {
       uniforms.again.value = again;
 
       // 太阳在画面上的位置 → 光尘围着它
-      const sx = PLATES.landscape.screen[0] * (1 - mix) + PLATES.portrait.screen[0] * mix;
-      const sy = PLATES.landscape.screen[1] * (1 - mix) + PLATES.portrait.screen[1] * mix;
+      const { x: sx, y: sy } = sun;
       for (let i = 0; i < DUST; i++) {
         const d = home[i];
         point.set(sx * 2 - 1 + (d.x + .012 * Math.sin(time * d.speed + d.phase)) * 2 / camera.aspect, sy * 2 - 1 + (d.y + .008 * Math.cos(time * d.speed * .8 + d.phase)) * 2, .5).unproject(camera);
         point.sub(camera.position).normalize();
-        const k = (d.depth - camera.position.z) / point.z;
+        const k = Math.max(6, camera.position.z - d.depth) / Math.max(.01, point.dot(forward));
         dustPosition[i * 3] = camera.position.x + point.x * k;
         dustPosition[i * 3 + 1] = camera.position.y + point.y * k;
         dustPosition[i * 3 + 2] = d.depth;

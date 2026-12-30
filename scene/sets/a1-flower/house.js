@@ -9,7 +9,7 @@ import { Batch, V, random, lamp, smooth } from '../../lib/geometry.js';
 // 远景用角度配色近似，保留每片瓦的弯曲与搭接。
 function surface(drain,roof = false) {
   const m = new T.MeshStandardMaterial({
-    vertexColors:true, side:T.DoubleSide, roughness:roof ? .48 : .87, metalness:roof ? .16 : 0
+    vertexColors:true, side:T.DoubleSide, roughness:roof ? .71 : .87, metalness:roof ? .06 : 0
   });
   m.customProgramCacheKey = () => roof ? 'shell' : 'plaster';
   m.onBeforeCompile = shader => {
@@ -33,7 +33,8 @@ function surface(drain,roof = false) {
       #include <color_fragment>
       vec2 coord = vStone.xy + vStone.z*vec2(.61,.78);
       float washes=fleck(coord*vec2(2.7,4.1));
-      float grit=fleck(coord*7.)*.17+fleck(coord*vec2(13.,34.))*.23+hash(floor(coord*182.))*.13;
+      float grain=mix(.5,hash(floor(coord*182.)),1.-smoothstep(.002,.008,max(fwidth(coord.x),fwidth(coord.y))));
+      float grit=fleck(coord*7.)*.17+fleck(coord*vec2(13.,34.))*.23+grain*.13;
       float gouge=sin(154.*coord.x+123.*coord.y+6.*washes);
       float hatch=smoothstep(.66,.93,gouge)*(1.-smoothstep(.008,.037,fwidth(coord.x)));
       diffuseColor.rgb*=.54+grit+.39*washes-.17*hatch*(1.-washes);
@@ -41,7 +42,7 @@ function surface(drain,roof = false) {
       float a = abs(dot(normalize(vViewPosition),normalize(vNormal)));
       vec3 glaze = mix(vec3(.06,.36,.42),vec3(.27,.23,.52),smoothstep(.15,.83,a));
       glaze = mix(glaze,vec3(.65,.38,.5),smoothstep(.84,1.,a));
-      diffuseColor.rgb *= glaze + .58 * pow(1.-a,3.);
+      diffuseColor.rgb *= glaze + .36 * pow(1.-a,3.);
     ` : `
       float damp = 1.-smoothstep(.1,1.8,vStone.y+.28*fleck(coord*3.));
       diffuseColor.rgb *= mix(vec3(1.), vec3(.37,.59,.55), damp);
@@ -58,6 +59,10 @@ function surface(drain,roof = false) {
       diffuseColor.rgb*=mix(vec3(1.),vec3(.39,.62,.74),film);
       totalEmissiveRadiance+=vec3(.18,.44,.57)*film*(.022+.075*line)+vec3(.95,.94,.86)*glint*1.35;
     `);
+    // 将朝阳瓦片密集的镜面亮点收进釉色，窗光保持全亮。
+    if (roof) shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      outgoingLight = outgoingLight / (1. + 1.95 * max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)));
+      #include <opaque_fragment>`);
   };
   return m;
 }

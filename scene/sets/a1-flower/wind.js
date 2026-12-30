@@ -10,7 +10,7 @@ export function createWind(ctx, wind) {
   const group = new T.Group();
   const materials = [];
   for (let i = 0; i < COUNT; i++) {
-    const length = 5 + rng() * 6, thick = .05 + rng() * .1;
+    const length = 5 + rng() * 6, thick = .03 + rng() * .062;
     const material = new T.ShaderMaterial({
       transparent: true, depthWrite: false, depthTest: false, side: T.DoubleSide,
       uniforms: { flow: { value: 0 }, strength: { value: 0 }, seed: { value: rng() * 10 }, length: { value: length } },
@@ -25,7 +25,7 @@ export function createWind(ctx, wind) {
           return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y);
         }
         void main() {
-          float ends = smoothstep(0., .3, vUv.x) * smoothstep(1., .55, vUv.x);
+          float ends = smoothstep(0., .3, vUv.x) * (1. - smoothstep(.55, 1., vUv.x));
           float body = 1. - pow(abs(vUv.y - .5) * 2., 2.);
           // 干笔：沿笔触方向有断有续，顺着风往前流
           float dry = smoothstep(.32, .62, noise(vec2(vUv.x * length * 1.6 - flow * 1.4 + seed, vUv.y * 2.5 + seed)));
@@ -52,7 +52,7 @@ export function createWind(ctx, wind) {
       flow += dt * (.35 + 2.2 * surge);
       for (const material of materials) {
         material.uniforms.flow.value = flow;
-        material.uniforms.strength.value = .1 + .34 * surge;
+        material.uniforms.strength.value = .048 + .205 * surge;
       }
     },
     dispose() {

@@ -74,6 +74,9 @@ const FLIGHT = `
         away = 1. - smoothstep(${glsl(FLY.near)}, ${glsl(FLY.far)}, length(drift));
       }
       local += drift;
+      // 推向水丘时扫过飞散的种子，近到失焦前一起淡掉冠毛和果实，免得果实擦过镜头。
+      vec3 eye = (modelViewMatrix * vec4(base + drift, 1.)).xyz;
+      away *= smoothstep(.85, 2.95, length(eye));
     }
     return base + local;
   }
@@ -209,7 +212,7 @@ export function createFlower(ctx, center) {
   const fruits = new T.Mesh(
     geometry(fruit, [['normal', 3]]),
     // 逆光下朝向镜头的一面照不到太阳：给一点自发光当作透光，花心才不会黑成一团。
-    flyable(new T.MeshStandardMaterial({ color: 0x9a7448, roughness: .9, emissive: 0x5a3d22, emissiveIntensity: .6, transparent: true }), uniforms));
+    flyable(new T.MeshStandardMaterial({ color: 0x9a7448, roughness: .9, emissive: 0x5a3d22, emissiveIntensity: .6, transparent: true, alphaTest: .001 }), uniforms));
   fruits.renderOrder = -1;
   for (const part of [lines, tips, fruits]) {
     part.frustumCulled = false;
@@ -219,7 +222,7 @@ export function createFlower(ctx, center) {
   // —— 茎与花托 ——
   const green = new T.MeshStandardMaterial({ color: 0x698744, transparent: true });
   const stem = new T.Mesh(new T.TubeGeometry(new T.QuadraticBezierCurve3(V(-.45, -1.8, 0), V(.13, -.69, 0), V(0, 0, 0)), 20, .032, 9), green);
-  stem.material.depthTest = false;
+  stem.material.clippingPlanes = [new T.Plane(new T.Vector3(0, 1, 0), 0)];
   stem.renderOrder = -1.5;
   group.add(stem);
   // 微距竖屏时把茎延伸到画外
