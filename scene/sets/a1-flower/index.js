@@ -88,12 +88,32 @@ export function create(ctx) {
     if (!p) return null;
     return Math.abs(p.x - castle.offset.x) < 15.5 && Math.abs(p.z - castle.offset.z - 12) < 15.5 ? p : null;
   }
-  // 画一笔：记下笔迹（长廊里会重放），并激起波纹
+  // 按湖面上的路程布波源。拖动只收到一次 move，也能留下连续的笔迹。
+  const spacing = .31, pen = V();
+  let untilNext = spacing;
   function mark(info, p) {
-    if (lastPoint && p.distanceTo(lastPoint) < .23) return;
-    lastPoint = p.clone();
-    stroke.record(info.x / info.w, info.y / info.h, p, info.now);
-    water.impulse(p.x, p.z);
+    const tip = { p:p.clone(), x:info.x/info.w, y:info.y/info.h, now:info.now,
+      depth:Math.max(.01, -pen.copy(p).applyMatrix4(camera.matrixWorldInverse).z) };
+    if (!lastPoint) {
+      stroke.record(tip.x,tip.y,p,tip.now);
+      water.impulse(p.x,p.z);
+      untilNext = spacing;
+    } else {
+      const from = lastPoint;
+      if (from.x === tip.x && from.y === tip.y) return;
+      const length = p.distanceTo(from.p);
+      for (; untilNext <= length && length > 0; untilNext += spacing) {
+        const u = untilNext / length;
+        pen.lerpVectors(from.p,p,u);
+        // 透视下近的一段在屏幕上占的距离更长。保留屏幕上的折返和实际用时。
+        const v = tip.depth*u / (from.depth*(1-u) + tip.depth*u);
+        stroke.record(T.MathUtils.lerp(from.x,tip.x,v), T.MathUtils.lerp(from.y,tip.y,v), pen,
+          T.MathUtils.lerp(from.now,tip.now,v));
+        water.impulse(pen.x,pen.z);
+      }
+      untilNext -= length;
+    }
+    lastPoint = tip;
     if (emergence <= 0 && lakeAt !== null && t-lakeAt < 4.9) {
       lastTouch = t;
       destination.set(T.MathUtils.clamp(p.x, -4.4, 7.7), T.MathUtils.clamp(p.z, 13.1, 23.6));
@@ -210,7 +230,7 @@ export function create(ctx) {
   function pointerEvent(type, info) {
     pointer.nx = info.nx;
     pointer.ny = info.ny;
-    const p = type === 'leave' || pan >= 1 ? null : hit(info);
+    const p = type === 'leave' || type === 'cancel' || pan >= 1 ? null : hit(info);
     if (p) contactTarget.copy(p).sub(CENTER).normalize();
     hoverTarget = p ? 1 : 0;
     if (!press && type === 'move' && p) {
@@ -239,12 +259,12 @@ export function create(ctx) {
         }
       }
     } else if (drawing) {
-      if (type === 'move') {
+      if (type === 'move' || type === 'up') {
         const at = lakePoint(info);
         if (at) mark(info, at);
-      } else {
-        drawing = false;
+        else drawing = false;
       }
+      if (type !== 'move') drawing = false;
     } else if (type === 'move') {
       if (press) comb(info);
     } else if (type === 'up') {

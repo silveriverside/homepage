@@ -151,6 +151,7 @@ async function start() {
     raf = requestAnimationFrame(loop);
   }
   function halt() {
+    cancelPress();
     if (!running) return;
     running = false;
     cancelAnimationFrame(raf);
@@ -187,15 +188,39 @@ async function start() {
     const x = e.clientX - rect.left, y = e.clientY - rect.top;
     return { x, y, w, h, nx: (x / w) * 2 - 1, ny: 1 - (y / h) * 2, pointerType: e.pointerType, now: e.timeStamp };
   }
+  // 浏览器可能合并移动事件，或在切出窗口、触屏滚动时只撤销捕获。一次只认一根手指。
+  let held = null;
+  function cancelPress() {
+    if (!held) return;
+    const { id, point } = held;
+    held = null;
+    active?.pointer?.('cancel', point);
+    if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+  }
   canvas.addEventListener('pointerdown', (e) => {
-    if (!e.isPrimary || e.button !== 0) return;
-    canvas.setPointerCapture(e.pointerId);
-    active?.pointer?.('down', info(e));
+    if (!e.isPrimary || e.button !== 0 || held) return;
+    held = { id: e.pointerId, point: info(e) };
+    canvas.setPointerCapture(held.id);
+    active?.pointer?.('down', held.point);
   });
-  canvas.addEventListener('pointermove', (e) => { if (e.isPrimary) active?.pointer?.('move', info(e)); });
-  canvas.addEventListener('pointerup', (e) => { if (e.isPrimary) active?.pointer?.('up', info(e)); });
-  canvas.addEventListener('pointercancel', (e) => { if (e.isPrimary) active?.pointer?.('cancel', info(e)); });
-  canvas.addEventListener('pointerleave', (e) => { if (e.isPrimary) active?.pointer?.('leave', info(e)); });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!e.isPrimary || (held && e.pointerId !== held.id)) return;
+    const point = info(e);
+    if (held) held.point = point;
+    active?.pointer?.('move', point);
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    if (e.pointerId !== held?.id) return;
+    held = null;
+    active?.pointer?.('up', info(e));
+  });
+  for (const type of ['pointercancel','lostpointercapture']) {
+    canvas.addEventListener(type, e => { if (e.pointerId === held?.id) cancelPress(); });
+  }
+  window.addEventListener('blur', cancelPress);
+  canvas.addEventListener('pointerleave', (e) => {
+    if (e.isPrimary && !held) active?.pointer?.('leave', info(e));
+  });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('wheel', (e) => {
     if (active?.wheel?.(e.deltaY, info(e)) && !embed) e.preventDefault();

@@ -118,6 +118,36 @@ async function main() {
       const p = await open(http+'?at=0');
       await p.mouse.move(319,160);
       await p.mouse.down();
+      await p.evaluate(()=>window.dispatchEvent(new Event('blur')));
+      const away = await run(p,1);
+      await p.mouse.up();
+      check('切走窗口就停手，不在后台把种子吹走', !away.pressing && !away.blowing && away.released === 0);
+      await finish(p);
+    }
+    {
+      const result = [];
+      for (const steps of [1,6,60]) {
+        const p = await open(http+'?at=14&q=low');
+        await p.mouse.move(300,414);
+        await p.mouse.down();
+        await p.mouse.move(670,367,{steps});
+        await p.mouse.up();
+        const line = await run(p,.25);
+        result.push(line);
+        if (steps === 1) {
+          const book = await run(p,31,true);
+          check('只有一次移动的快笔也能落到书上', line.stroke >= 3 && onSheet(book) && book.ink === line.stroke);
+        }
+        await finish(p);
+      }
+      check('同一条直线分成 1、6、60 次移动，笔迹点数和波高都稳定',
+        result.every(x=>x.stroke === result[0].stroke && !x.drawing && Math.abs(x.peak-result[0].peak)<.001),
+        result.map(x=>x.stroke+'/'+x.peak.toFixed(3)).join(' '));
+    }
+    {
+      const p = await open(http+'?at=0');
+      await p.mouse.move(319,160);
+      await p.mouse.down();
       await p.mouse.move(321,161);
       await p.mouse.up();
       const s = await run(p,.12);
