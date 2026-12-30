@@ -16,6 +16,28 @@ export function createCastle(ctx) {
   scene.add(home);
   // 门是城堡的一部分，保留（关着）；种子不走门，门后也没有狼（2026-12-29 用户裁决）
   const update = buildHouse(home, map, quality.detail > 0, { gate: true });
+  // 城堡一直在原处。从太阳方向拍一次静态深度，倒影、折射、正面共用，飞进窗也不重画。
+  const { sun, renderer } = ctx;
+  const original = { enabled:renderer.shadowMap.enabled, type:renderer.shadowMap.type, target:sun.target, position:sun.position.clone(), shadow:sun.shadow, cast:sun.castShadow };
+  const shaft = new T.Object3D();
+  shaft.position.set(5,5,-2.5);
+  shaft.updateMatrixWorld();
+  sun.position.multiplyScalar(1.8).add(shaft.position);
+  sun.target = shaft;
+  const shade = sun.shadow = original.shadow.clone();
+  const side = quality.detail ? 768 : 1536;
+  shade.mapSize.set(side,side);
+  Object.assign(shade.camera,{left:-14,right:14,bottom:-13,top:13,near:.4,far:58});
+  shade.camera.updateProjectionMatrix();
+  shade.bias=-.00017;
+  shade.normalBias=.032;
+  shade.radius=2.1;
+  shade.intensity=.77;
+  shade.autoUpdate=false;
+  shade.needsUpdate=true;
+  sun.castShadow=true;
+  renderer.shadowMap.type=T.PCFShadowMap;
+  renderer.shadowMap.enabled=true;
   // 水面以下不画：主画面里城堡从水里出来，倒影那一遍也不会拍到水下的部分
   const plane = new T.Plane(new T.Vector3(0, 1, 0), 0);
   const materials = new Set();
@@ -32,9 +54,17 @@ export function createCastle(ctx) {
     update,
     dispose() {
       scene.remove(home);
+      renderer.shadowMap.enabled=original.enabled;
+      renderer.shadowMap.type=original.type;
+      sun.target=original.target;
+      sun.position.copy(original.position);
+      sun.castShadow=original.cast;
+      sun.shadow=original.shadow;
+      shade.dispose();
       home.traverse((object) => {
         object.geometry?.dispose();
         if (object.isInstancedMesh) object.dispose();
+        object.customDepthMaterial?.dispose();
       });
       for (const material of materials) material.dispose();
     },

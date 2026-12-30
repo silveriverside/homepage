@@ -143,7 +143,7 @@ export function depths(house, map, lite) {
   const unlit=new T.MeshBasicMaterial({color:0x173e47,side:T.DoubleSide});
   for(const group of house.children) {
     for(const mesh of group.children) {
-      if(!mesh.isMesh || mesh.isInstancedMesh) continue;
+      if(!mesh.isMesh || mesh.isInstancedMesh || mesh.position.lengthSq()>0) continue;
       const model=new T.Mesh(mesh.geometry,mesh.material.isMeshBasicMaterial ? unlit : patina);
       model.position.copy(mesh.position);
       model.rotation.copy(mesh.rotation);

@@ -1,6 +1,7 @@
 // 窗内的第一眼。以原来那扇窗为局部原点，小屋里的墙、书架、台灯和纸页有真实厚度。
 // 把灯的距离、缝隙的暗部和纹理写进材质，不给整座建筑再加一轮点光源。
 import * as T from 'three';
+import { turned } from '../a1-flower/sill.js';
 import { Batch, V, lamp, random, smooth, TAU } from '../../lib/geometry.js';
 
 const origin = V(-.22, -.127, -.86);
@@ -47,10 +48,32 @@ function aged() {
       float base = max(0.,length(surface.xz-vec2(-.22,-.86))-.053);
       float lampFoot = exp(-base*base*760.);
       float wall = 1.-smoothstep(-1.67,-1.28,surface.z);
-      float contact = 1. - desk * max(books,lampFoot) * .79 - wall * .23;
+      vec2 penVec = vec2(.192,-.038);
+      vec2 nib=surface.xz-vec2(-.135,-.73);
+      float nearPen=length(nib-penVec*clamp(dot(nib,penVec)/dot(penVec,penVec),0.,1.));
+      float quill=exp(-nearPen*nearPen*5700.);
+      float jar=max(0.,length((surface.xz-vec2(-.05,-.845))*vec2(.85,1.))-.024);
+      float bottle=exp(-jar*jar*3900.);
+      float contact = 1. - desk * max(max(books,lampFoot),max(quill,bottle)) * .79 - wall * .23;
       float dark = smoothstep(.03,.39,length(surface.xz - vec2(-.22,-.86)));
       diffuseColor.rgb *= (shadow + gold) * (.79 + .21 * grain + .19 * bristle) * max(.12,contact);
+      // 层板的投影贴着每一层书背落下，桌面的木纹沿着木板走。
+      float row=fract((surface.y+.582)/.21);
+      float under=1.-smoothstep(.39,1.,row);
+      float goldLine=pow(max(0.,dot(normalize(facet),vec3(.42,.36,.82))),9.);
+      float join=1.-smoothstep(.003,.066,abs(surface.y+.409));
+      float bookCover=1.-smoothstep(.095,.172,abs(surface.x-.226));
+      vec2 axis=vec2(surface.x*18.,surface.z*134.);
+      float oak=stain(axis+vec2(0.,1.7*stain(axis*.37)));
+      diffuseColor.rgb *= mix(1.,.57+.43*under,wall);
       diffuseColor.rgb *= 1.-.23*dark;
+      diffuseColor.rgb *= mix(1.,.75+.34*oak,desk);
+      diffuseColor.rgb *= 1.-.29*join*bookCover*max(0.,-surface.z-.39);
+      vec3 lacquer=surface-vec3(-.056,-.384,-.847);
+      float glass=1.-smoothstep(.027,.039,length(lacquer.xz));
+      glass *= smoothstep(-.41,-.401,surface.y) * (1.-smoothstep(-.367,-.361,surface.y));
+      diffuseColor.rgb+=vec3(.12,.095,.06)*glass*pow(max(dot(facet,normalize(vec3(-.4,.05,1.))),0.),24.);
+      diffuseColor.rgb += goldLine*vec3(.04,.015,.006)*(.12+.88*grain);
       diffuseColor.rgb += vec3(.007, .006, .012) * (1. - smoothstep(-1.6,-.3,surface.z));
     `);
   };
@@ -116,22 +139,63 @@ function furnish(room, map, lite) {
   // 一盏深绿玻璃罩的小台灯。内沿在黄铜灯芯前挡掉一圈光。
   const x=origin.x, z=origin.z;
   const loop = (h,r,i) => V(x+Math.sin(i*TAU/36)*r, h, z+Math.cos(i*TAU/36)*r);
-  trim(V(x,-.408,z), V(x,-.157,z),.012);
-  trim(V(x,-.409,z), V(x,-.393,z),.074,walnut);
-  trim(V(x,-.39,z),V(x,-.377,z),.051);
-  trim(V(x,-.39,z),V(x,-.354,z),.019);
-  light.rock(0xffdda1, x, -.147, z, .045,.049,.045);
+  const lampBase=V(x,0,z), patina=0x734424, rim=0xf1bc71;
+  turned(objects,lampBase,[
+    [-.41,.071],[-.406,.076,walnut],[-.403,.076,brass],[-.397,.074,patina],
+    [-.394,.072,walnut],[-.39,.068,brass],[-.389,.064,rim],[-.389,.059,patina],
+    [-.386,.055,0x305551],[-.384,.049,0x356a5a],[-.382,.046,brass],[-.382,.041,rim],
+    [-.381,.034,walnut],[-.374,.026,brass],[-.369,.023,patina],[-.365,.021,rim],
+    [-.36,.019,0xb98541],[-.352,.016,patina],[-.347,.018,brass],[-.345,.018,rim],
+    [-.342,.016,brass],[-.33,.012,0x7e5128],[-.321,.009,0x6e4728],
+    [-.28,.009,brass],[-.278,.012,rim],[-.275,.012,patina],[-.273,.009,brass],
+    [-.206,.009,brass],[-.199,.015,patina],[-.187,.015,brass],[-.164,.01,0x865728]
+  ],lite?20:42);
+  // 黄铜灯柱弯到玻璃罩底下。纸上方只能看见拉绳的坠子。
+  for (const sign of [-1,1]) {
+    const arm=(u)=>V(x+sign*.091*Math.sin(Math.PI*u*.82),-.209+.118*u,z);
+    for (let i=0;i<9;i++)trim(arm(i/9),arm((i+1)/9),.0028,patina);
+  }
+  turned(light,lampBase,[[-.19,.002],[-.185,.02,0xfff4ba],[-.165,.04,0xffe49b],[-.129,.035,0xffcd66],[-.116,.015,0xffc874]],24);
   for (let i=0;i<36;i++) {
     const a = (h,r) => loop(h,r,i), b = (h,r) => loop(h,r,i+1);
-    objects.face(i%3===0 ? 0x36756a : 0x2c645b,a(-.068,.051),b(-.068,.051),b(-.141,.141),a(-.141,.141));
+    const curve=(u)=>[-.068-.073*u,.051+.09*u+.011*Math.sin(Math.PI*u)];
+    const teal=[0x246657,0x2f7660,0x36775a,0x26675f,0x245948,0x4d875e][i%6];
+    for(let k=0;k<5;k++) {
+      const u=curve(k/5), v=curve((k+1)/5);
+      objects.face(teal,a(...u),b(...u),b(...v),a(...v));
+      if (i%3===0) trim(a(...u),a(...v),.0016,0x714727);
+    }
+    for(const u of [.16,.8]) trim(a(...curve(u)),b(...curve(u)),.00125,brass);
+    if (i%3===1 && !lite) {
+      const peak = (h,r)=>loop(h,r,i+.5);
+      const high=peak(-.106,.111), low=peak(-.137,.14);
+      objects.face(0x38725a,a(-.123,.13),high,b(-.123,.13),low);
+      trim(high,b(-.123,.13),.0013,brass);
+      trim(b(-.123,.13),low,.0013,brass);
+      trim(high,a(-.123,.13),.0013,brass);
+      trim(a(-.123,.13),low,.0013,brass);
+    }
     light.face(0xffbb58,a(-.139,.137),b(-.139,.137),b(-.152,.137),a(-.152,.137));
     trim(a(-.14,.141),b(-.14,.141),.004);
     trim(a(-.068,.051),b(-.068,.051),.003);
   }
-  trim(V(x,-.074,z), V(x,-.061,z),.052);
-  trim(V(x,-.06,z), V(x,-.043,z),.013);
-  trim(V(x+.09,-.113,z),V(x+.09,-.24,z),.0013);
-  trim(V(x+.09,-.23,z), V(x+.09,-.249,z),.006);
+  turned(objects,lampBase,[[-.076,.047],[-.068,.054,brass],[-.063,.052,rim],[-.058,.037,patina],[-.052,.014,brass],[-.047,.011,rim],[-.034,.009,patina],[-.031,.001,brass]],32);
+  const weight=V(x+.09,0,z+.009);
+  trim(V(weight.x,-.113,weight.z),V(weight.x,-.24,weight.z),.00096);
+  for(let i=0;i<15;i++)objects.rock(rim,weight.x,-.141-.0062*i,weight.z,.00172,.00188,.00171);
+  turned(objects,weight,[[-.253,.002],[-.25,.007,brass],[-.245,.008,rim],[-.238,.006,patina],[-.234,.002,brass]],18);
+  // 钢笔与墨水瓶放在桌缘，给书页留下完整的亮部。
+  const ink=V(-.056,0,-.847);
+  turned(objects,ink,[[-.41,.024],[-.405,.029,0x101e24],[-.37,.027,0x173544],[-.363,.016,0x0f222f],[-.359,.014,0xbe924e],[-.344,.016,0x342524],[-.341,.001,brass]],24);
+  const pen=(u)=>V(-.135+.192*u,-.404+.002*Math.sin(u*3.14),-.73-.038*u);
+  trim(pen(.021),pen(.79),.0056,0x173743);
+  trim(pen(.19),pen(.208),.0064,rim);
+  trim(pen(.76),pen(.8),.0063,brass);
+  trim(pen(.8),pen(.89),.0045,0x211c20);
+  const nib=pen(.917);
+  objects.face(rim,nib.clone().add(V(0,0,.005)),pen(1),nib.clone().add(V(0,0,-.005)),pen(.88));
+  trim(pen(.052).add(V(0,.006,0)),pen(.25).add(V(0,.006,0)),.00143,brass);
+  objects.rock(rim,...pen(.021).toArray(),.004,.005,.005);
   // 暖灯周围有几粒低速的纸尘。
   lamp(room,map,V(x,-.158,z+.052),.78,.72,0xffad43);
   lamp(room,map,V(x,-.141,z+.049),.27,.73,0xffe4a0);

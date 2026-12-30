@@ -2,6 +2,7 @@
 // 来源：澄 preview/cheng/house.js（codex/cheng-tide @ c6e2a25）。
 // 沿用整座建筑。第一间屋子用真窗洞和内墙，窗扇由穿堂风推动。
 import * as T from 'three';
+import { sill } from './sill.js';
 import { createFoliage } from './foliage.js';
 import { Batch, V, random, lamp, smooth } from '../../lib/geometry.js';
 
@@ -47,6 +48,22 @@ function surface(drain,roof = false) {
     ` : `
       float damp = 1.-smoothstep(.1,1.8,vStone.y+.28*fleck(coord*3.));
       diffuseColor.rgb *= mix(vec3(1.), vec3(.37,.59,.55), damp);
+      // 旧屋的窗台和侧墙随镜头靠近。窄缝遮光，透明处和铜边吃到屋里的灯光。
+      vec3 ledge = vStone - vec3(-2.85,1.065,3.9);
+      float room = 1.-smoothstep(.78,1.36,length(ledge.xz));
+      if(room > .001) {
+        float top = room * (1.-smoothstep(.001,.013,abs(ledge.y))) * (1.-smoothstep(.6,.63,abs(ledge.x)));
+        float cup = max(0.,length(ledge.xz-vec2(-.28,.139))-.04);
+        vec2 bound = max(vec2(0.),abs(ledge.xz-vec2(.253,.133))-vec2(.15,.073));
+        vec2 atlas = max(vec2(0.),abs(ledge.xz-vec2(0.,-.353))-vec2(.247,.177));
+        float dark = max(exp(-cup*cup*352.), max(exp(-dot(atlas,atlas)*1380.),exp(-dot(bound,bound)*1790.)));
+        diffuseColor.rgb *= 1.-.81 * dark * top;
+        vec3 shift=ledge-vec3(-.22,.29,-.86);
+        float direct = max(0.,1.-length(shift)*.91);
+        float beam = smoothstep(-.1,.22,ledge.y) * (1.-smoothstep(.42,.88,ledge.y));
+        totalEmissiveRadiance += vec3(.59,.214,.051) * (1.-dark) * top*(.11+.34*direct);
+        totalEmissiveRadiance += vec3(.15,.046,.016)*room*beam*max(.0,.87-abs(ledge.x)) * .81;
+      }
     `) + `
       // 檐下的细流在凹槽内分叉、聚滴，逐渐收窄。近景仍能看到门板的水痕。
       float x=vStone.x+vStone.z*.37;
@@ -125,7 +142,7 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
     for (let j=0;j<w*7;j++) {
       const xx=x+(rng()-.5)*w, len=(.12+rng()**2*1.4)*size;
       const a=V(xx,y,z+.02), b=V(xx+.05*Math.sin(j),y-len,z+.12);
-      line(a,b,green,.012);
+      line(a,b,0x484429,.0048);
       for (let i=0;i<8;i++) {
         const pos=V().lerpVectors(a,b,i/8), r=(.07+rng()*.07)*(1-i*.084);
         const color=picks([0x576839,0x89904e,0x335b53,0x92a146]);
@@ -181,7 +198,7 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
     }
   }
   const hinges = [];
-  let sillGlow;
+  let sillGlow, bowl;
   function windowAt(x,y,z,w,h,lit, hero = false) {
     const frame=hero ? dark : green;
     if (!hero) wall.box(dark,x,y,z,w+.1,h+.12,.1);
@@ -207,7 +224,7 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
         for (const a of [-.5, .19, .5]) sash.box(wood, mid, a * h, .016, .51, .024, .037);
         for (const a of [-1,1]) sash.box(gold, -.053*s, a*.31, .039, .092,.024,.011);
         sash.box(gold,-.46*s,-.11,.04,.02,.084,.014);
-        sash.mesh(leaf,stone);
+        sash.mesh(leaf,stone,false);
         glazing.mesh(leaf,warmPane,false);
         root.add(leaf);
         wall.box(green,x+s*w*.719,y,z+.12,w*.34,h,.05,0,-s*.23);
@@ -215,15 +232,24 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
       }
       sillGlow = lamp(root,halo,V(x,y,z+.24),3.5,.78);
       wall.box(wood,x,y-h*.5-.04,z-.23,1.31,.062,.98);
-      wall.box(0x99714b,x,y-h*.5-.006,z-.22,1.21,.012,.96);
-      // 窗台上一摞书、一只矮花瓶。
-      for(let i=0;i<4;i++) wall.box([wood,green,sand,dark][i],x+.23,y-h/2+i*.042,z+.142,.32-i*.02,.04,.11);
-      wall.rock(green,x-.26,y-h/2+.08,z+.17,.084,.108,.09);
-      for (let j=0;j<5;j++) {
-        const tip=V(x-.26+(j-2)*.061,y-h/2+.22+rng()*.15,z+.17);
-        line(V(x-.26,y-h/2+.1,z+.17),tip,green,.009);
-        wall.rock(0xff5717,tip.x,tip.y,tip.z,.039,.04,.04);
+      wall.box(gold,x,y-h*.5-.045,z+.261,1.196,.005,.004);
+      for(const s of [-1,1]) {
+        const p=V(x+.56*s,y-h*.5-.062,z+.202);
+        line(p,p.clone().add(V(0,-.123,-.174)),wood,.025);
+        wall.box(gold,p.x,p.y-.002,p.z,.064,.019,.064);
+        for (let i=0;i<3;i++) {
+          const a=x+s*(.564+i*.124);
+          wall.box(gold,a,y+.309,z+.211,.013,.016,.011);
+          wall.box(gold,a,y-.297,z+.211,.013,.016,.011);
+        }
+        for (const a of [-1,1]) wall.box(wood,x+s*w*.719,y+a*.389,z+.178,.338,.022,.023,0,-s*.23);
+        for (const a of [-1,1]) {
+          wall.box(green,x+s*w*.719+a*.156,y,z+.162+a*s*.036,.026,h,.044);
+        }
       }
+      wall.box(0x99714b,x,y-h*.5-.006,z-.22,1.21,.012,.96);
+      const heights=Array.from({length:5},()=>.22+rng()*.15);
+      bowl=sill(root,x,y-h/2,z,heights,lite);
     }
     if (!hero && lit && rng()>.74) lamp(root,halo,V(x,y,z+.12),w*3,.53);
   }
@@ -372,6 +398,10 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
   }
   function post(x,y,z,s=1) {
     wall.box(dark,x,y+.4*s,z,.06,.85*s,.06);
+    wall.box(green,x,y+.075*s,z,.13,.209*s,.128);
+    wall.box(gold,x,y+.172*s,z,.148,.045*s,.142);
+    wall.box(gold,x,y+.77*s,z,.184,.025*s,.179);
+    for(const dx of [-.064,.064])for(const dz of [-.064,.064])wall.box(wood,x+dx,y+.9*s,z+dz,.012,.26*s,.012);
     pane.box(0xffec9a,x,y+.9*s,z,.136,.25*s,.136);
     wall.box(gold,x,y+1.04*s,z,.21,.045,.21);
     lamp(root,halo,V(x,y+.92*s,z+.1),1.42*s,.84);
@@ -610,6 +640,7 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
   const cold=new T.Color(0x597783);
   return (progress,push,time,openedAt,air=0,inside=false)=>{
     stir(time,inside);
+    bowl.visible = !inside;
     for (const block of outside) block.visible = !inside;
     for (const {leaf,s} of hinges) leaf.rotation.y = -s * air * (s > 0 ? 1.47 : 1.56);
     sillGlow.material.opacity = .78 * (1 - smooth(0,.75,air));

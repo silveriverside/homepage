@@ -115,6 +115,10 @@ export function createFoliage(lite) {
       const tree=new T.InstancedMesh(shape,material,stamps.length/3);
       tree.instanceMatrix.array.set(matrices);
       tree.instanceColor=new T.InstancedBufferAttribute(new Float32Array(colors),3);
+      // 只在第一帧烘一次日影。深度也要读同一格的透明轮廓，不能把一整张方片印到墙上。
+      tree.castShadow=true;
+      tree.customDepthMaterial=new T.MeshDepthMaterial({map,side:T.DoubleSide,alphaTest:.36,depthPacking:T.RGBADepthPacking});
+      tree.customDepthMaterial.onBeforeCompile=material.onBeforeCompile;
       tree.computeBoundingSphere();
       tree.boundingSphere.radius+=.19;
       parent.add(tree);
