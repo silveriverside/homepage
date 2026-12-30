@@ -29,7 +29,12 @@ function track(keys, initial = V()) {
   };
 }
 
-export function create(ctx) {
+// 首次摆镜前备好书房，只有星图要等到拂过湖面才知道怎么画。
+export function prepare(ctx, previous) {
+  return createStudy(ctx, previous.window);
+}
+
+export function create(ctx, prepared) {
   const { camera } = ctx;
   const pose = { seed: V(), rotation: new T.Quaternion(), scale: 1, air: 0, others: 1, light: 1, water: true };
   const aim = V(), eye = V(), anchor = V(), steer = V(), control = V(), heading = new T.Euler();
@@ -42,7 +47,8 @@ export function create(ctx) {
     if (!previous?.lead || !previous.carry) throw Error('飞行需要水面的导引种子');
     lake = previous;
     exit.stroke = lake.path;
-    study = createStudy(ctx, lake.window, lake.path.trace());
+    study = prepared ?? prepare(ctx, lake);
+    study.write(lake.path.trace());
     exit.book = study.book;
     start = lake.lead;
     // 先低掠过水，再遇到沿桥上升的风。弧廊下回旋，过楼梯，最后沿码头上方进入亮窗。

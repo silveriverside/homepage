@@ -361,6 +361,20 @@ export function createWater(ctx, { backdrop, castle, trace }) {
 
   return {
     surface,
+    // 主屏的 sRGB、倒影和湖底的线性色彩需要不同程序。长镜头期间第一次编译会卡在水丘破开的那一帧。
+    prepare() {
+      const saved = renderer.getRenderTarget();
+      const main = renderer.compileAsync(scene, camera);
+      try {
+        renderer.setRenderTarget(through);
+        // 倒影用的程序会在绒球第一帧里自然就绪。喙和书房很晚才第一次出现在倒影里。
+        const lake = renderer.compileAsync(below.scene, camera);
+        const reflected = renderer.compileAsync(scene, camera);
+        return Promise.all([main, lake, reflected]);
+      } finally {
+        renderer.setRenderTarget(saved);
+      }
+    },
     // 在水面上点一下（世界坐标）：访客的笔迹、落水的种子
     impulse(x, z, amount = 0.49, radius = 2.18) {
       waves.impulse(x - home.x, z - home.z, amount, radius);

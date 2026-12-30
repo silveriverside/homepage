@@ -418,6 +418,7 @@ export function create(ctx) {
     pointer: pointerEvent,
     exit,
     ready: backdrop.ready,
+    prepare: () => water.prepare(),
     get done() { return done; },
     debug: () => ({
       t, hover, flower: CENTER.clone().project(camera).toArray(), deflection: flower.deflection, gusts, pressing: !!press, blowing: !!press?.blowing, pan,

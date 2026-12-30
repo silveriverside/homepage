@@ -46,7 +46,7 @@ async function start() {
   const ctx = { T, scene, camera, renderer, canvas, map: haloTexture(), quality, sun, sky };
 
   const mounted = [];
-  let active = null, nextIndex = 0, loading = null;
+  let active = null, nextIndex = 0, loading = null, prepared = null;
   let running = false, inView = true, last = null, raf = 0;
 
   const stage = (window.__stage = {
@@ -85,10 +85,23 @@ async function start() {
   async function enter(index) {
     const entry = SETS[index];
     const mod = entry.module ?? await entry.load();
-    const set = mod.create(ctx);
+    const set = mod.create(ctx, prepared);
+    const following = SETS[index + 1]?.module;
+    prepared = following?.prepare?.(ctx, set.exit);
     set.meta = mod.meta ?? { id: entry.id };
     // 段落要等素材（画板、贴图）到齐再开演；等不到也照常开始，最多等 8 秒。
-    if (set.ready) await Promise.race([set.ready, new Promise((resolve) => setTimeout(resolve, 8000))]);
+    const materials = !frozen && set.prepare?.();
+    if (set.ready || materials) {
+      let timer;
+      try {
+        await Promise.race([
+          Promise.all([set.ready, materials]),
+          new Promise(resolve => { timer = setTimeout(resolve, 8000); }),
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
     set.enter?.(active?.exit);
     mounted.push(set);
     active = set;
@@ -132,7 +145,7 @@ async function start() {
     tick(Math.min(0.1, real));
   }
   function run() {
-    if (running || frozen) return;
+    if (running || frozen || !stage.ready || !visible()) return;
     running = true;
     last = null;
     raf = requestAnimationFrame(loop);
@@ -201,9 +214,9 @@ async function start() {
   if (frozen) stage.advance(at);
   else {
     tick(0);
-    run();
   }
   stage.ready = true;
+  run();
 }
 
 start().catch((error) => fail('画面启动失败。请通过仓库的静态服务或 GitHub Pages 打开这个页面。', error));

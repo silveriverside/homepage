@@ -214,7 +214,7 @@ function constellation(trace) {
   return trace.map(([u,v])=>[765+(u-x)*k,280+(v-y)*k]);
 }
 
-function endpaper(trace) {
+function endpaper() {
   const canvas=document.createElement('canvas');
   canvas.width=1024; canvas.height=640;
   const g=canvas.getContext('2d'), rng=random(906);
@@ -262,30 +262,7 @@ function endpaper(trace) {
     const x=rng()*393+574,y=61+rng()*510;
     ring(x,y,.42+rng()*1.66,indigo,.62);
   }
-  // 第一颗星到最后一颗星走过的是访客在水面上画的那条线。
-  const points = constellation(trace);
   g.lineJoin = g.lineCap = 'round';
-  g.strokeStyle = trace.length ? '#445464' : '#7d5d41';
-  g.lineWidth = trace.length ? 2.05 : 1.12;
-  g.beginPath();
-  for (const [x,y] of points) g.lineTo(x,y);
-  g.stroke();
-  let prev = null;
-  for(let i=0;i<points.length;i++) {
-    const [x,y] = points[i];
-    const last = i === points.length-1;
-    if(!last && prev && Math.hypot(x-prev[0],y-prev[1])<49) continue;
-    const size = last || i===0 ? 7 : 3.7;
-    if (last || i===0) {
-      ring(x,y,size+3,umber,1.2);
-      g.fillStyle = '#ecc178'; g.fill();
-    }
-    ring(x,y,size,indigo,1.55);
-    line(x-size-5,y,x+size+5,y,umber,1.26);
-    line(x,y-size-5,x,y+size+5,umber,1.26);
-    if (trace.length) { ring(x,y,1.7,indigo); g.fillStyle = indigo;g.fill(); }
-    prev=[x,y];
-  }
   for (const side of [0,512]) {
     for(const sign of [-1,1]) for (let j=0;j<22;j++) {
       const x=side+256+sign*(62+j*6.5);
@@ -306,10 +283,36 @@ function endpaper(trace) {
   const map=new T.CanvasTexture(canvas);
   map.colorSpace=T.SRGBColorSpace;
   map.anisotropy=4;
-  return map;
+  // 第一颗星到最后一颗星走过的是访客在水面上画的那条线。
+  function write(trace) {
+    const points = constellation(trace);
+    g.strokeStyle = trace.length ? '#445464' : '#7d5d41';
+    g.lineWidth = trace.length ? 2.05 : 1.12;
+    g.beginPath();
+    for (const [x,y] of points) g.lineTo(x,y);
+    g.stroke();
+    let prev = null;
+    for(let i=0;i<points.length;i++) {
+      const [x,y] = points[i];
+      const last = i === points.length-1;
+      if(!last && prev && Math.hypot(x-prev[0],y-prev[1])<49) continue;
+      const size = last || i===0 ? 7 : 3.7;
+      if (last || i===0) {
+        ring(x,y,size+3,umber,1.2);
+        g.fillStyle = '#ecc178'; g.fill();
+      }
+      ring(x,y,size,indigo,1.55);
+      line(x-size-5,y,x+size+5,y,umber,1.26);
+      line(x,y-size-5,x,y+size+5,umber,1.26);
+      if (trace.length) { ring(x,y,1.7,indigo); g.fillStyle = indigo;g.fill(); }
+      prev=[x,y];
+    }
+    map.needsUpdate = true;
+  }
+  return {map,write};
 }
 
-function atlas(room,trace) {
+function atlas(room) {
   const binding=new Batch(), pages=new Batch();
   const sheet=(u,v)=>V(.237*u, -.404+.024*Math.sin(Math.abs(u)*2.43) + .004*v*v, -.353+v*.161);
   for(const s of [-1,1]) {
@@ -359,7 +362,8 @@ function atlas(room,trace) {
     p.setXYZ(i,at.x,at.y,at.z);
   }
   geometry.computeVertexNormals();
-  const book=new T.Mesh(geometry,new T.MeshBasicMaterial({map:endpaper(trace),side:T.DoubleSide}));
+  const {map,write}=endpaper();
+  const book=new T.Mesh(geometry,new T.MeshBasicMaterial({map,side:T.DoubleSide}));
   room.add(book);
   // 把种子投影到纸页曲面上。投影来自灯的位置，纸页法线和装订线不会被透明平面切开。
   const heel={value:V()}, head={value:V()}, density={value:0}, curl={value:0};
@@ -400,17 +404,17 @@ function atlas(room,trace) {
     const gust = smooth(13.39,15.14,time) * (1-smooth(15.4,17.24,time));
     curl.value = gust * (.013 + .005 * Math.sin(time*7.2));
   }
-  return {book,shadow,rest:sheet(.16667,.09375)};
+  return {book,write,shadow,rest:sheet(.16667,.09375)};
 }
 
-export function createStudy(ctx, window, trace) {
+export function createStudy(ctx, window) {
   const {scene, map, quality}=ctx;
   const room=new T.Group();
   room.position.copy(window);
   room.visible=false;
   scene.add(room);
   furnish(room,map,quality.detail>0);
-  const { book,shadow,rest }=atlas(room,trace);
+  const { book,write,shadow,rest }=atlas(room);
   rest.add(window);
   const rng=random(2156), specks=new Float32Array(99*3);
   for(let i=0;i<specks.length;i+=3) {
@@ -424,7 +428,11 @@ export function createStudy(ctx, window, trace) {
   dust.geometry.setAttribute('position',new T.BufferAttribute(specks,3));
   room.add(dust);
   return {
-    book, rest, ink:trace.length,
+    book, rest, ink:0,
+    write(trace) {
+      this.ink=trace.length;
+      write(trace);
+    },
     update(t,foot,seed,elapsed) {
       room.visible=t>9.8;
       shadow(foot, seed, smooth(15.7,17.1,t),t);
