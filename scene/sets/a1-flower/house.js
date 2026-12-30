@@ -638,11 +638,19 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
   const stir = foliage.finish(scene);
   const open=withGate ? gate(scene,stone) : ()=>{};
   const cold=new T.Color(0x597783);
+  // 从下面看，只有最早那扇窗里有灯。其余的暮色沿着退水逐渐亮起来。
+  const lanterns = [], white = new T.Color(0xffffff), evening = new T.Color(0x0c1d2b);
+  scene.traverse(obj => {
+    if (obj.isSprite && obj !== sillGlow) lanterns.push([obj.material, obj.material.opacity]);
+  });
   return (progress,push,time,openedAt,air=0,inside=false)=>{
     stir(time,inside);
     bowl.visible = !inside;
     for (const block of outside) block.visible = !inside;
     for (const {leaf,s} of hinges) leaf.rotation.y = -s * air * (s > 0 ? 1.47 : 1.56);
+    const dusk = smooth(2.71, 5.95, progress);
+    glass.color.copy(evening).lerp(white, dusk);
+    for (const [material, glow] of lanterns) material.opacity = glow * dusk;
     sillGlow.material.opacity = .78 * (1 - smooth(0,.75,air));
     warmPane.color.set(0xfff7e1).lerp(cold, smooth(.03,.87,air));
     warmPane.opacity = 1 - .68 * smooth(.03,.91,air);

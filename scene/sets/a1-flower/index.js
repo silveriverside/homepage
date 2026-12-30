@@ -20,6 +20,8 @@ export const meta = { id: 'a1-flower', title: '水边的绒球 → 湖 → 城�
 
 const CENTER = V(-1.03, 1.68, 24);
 const EYE = V(.1, 1.69, 28.1), FOCUS = V(-.7, 1.64, 24);                       // 先偏向蒲公英
+// 第一眼看见水里的两道倒影，才慢慢靠近。竖幅自己就有足够的水面。
+const FIRST_EYE = V(.21, 1.56, 30.04), FIRST_FOCUS = V(.54,.58,24);
 const FOCUS_LAKE = V(2.19, .36, 9.2), FOCUS_NARROW = V(.53, .36, 9.1);            // 再原地转头、压低，看向湖面（竖屏转得少一些）
 const SURGE_EYE = V(.9, 1.5, 22.5), SURGE_FOCUS = V(4.3, 2.6, -.6);               // 水丘起来时贴近看
 const HOME_EYE = V(-.6, 2.4, 31), HOME_FOCUS = V(3.2, 4.2, 0);                    // 水退后拉开：城堡与蒲公英同框
@@ -29,7 +31,7 @@ const WIND = V(.86, 0, -.51).normalize();   // 自然风：向右、远离镜头
 const FRONT = 6.2;                          // 阵风前沿的速度（单位/秒）
 const FIRST_GUST = 7;                       // 不碰的话，第一阵风什么时候来
 const PAN_PAUSE = 1.2;                      // 访客停手多久之后开始摇
-const PAN_LIMIT = 6;                        // 第一批种子离开后最迟多久开始摇
+const HELD_OPEN = 10;                       // 自然开场给足读图时间，主动放飞可以提前离开
 const PAN_SECONDS = 3.6;
 const TAP_SECONDS = .3;
 const HOLD_SECONDS = .35;
@@ -61,8 +63,9 @@ export function create(ctx) {
   const pointer = { nx: 0, ny: 0 }, parallax = { x: 0, y: 0 }, guide = V(), scratch = V();
   const landings = [];
 
+  let byHand = false, approach = 0;
   let t = 0, hoverTarget = 0, hover = 0, idle = 0, done = false, firstAt = null, panAt = null, pan = 0;
-  let press = null, blowAt = 0;
+  let press = null, blowAt = 0, passing = null;
   let gust = null, nextGust = FIRST_GUST, gusts = 0, leadAt = null;
   const breach = new T.Vector2(2.1, 18.6);
   const destination = breach.clone();
@@ -127,10 +130,11 @@ export function create(ctx) {
     return { mode: MODE.away };
   }
 
-  function release(i, when, dir, strength) {
+  function release(i, when, dir, strength, manual = false) {
     if (flower.isReleased(i)) return;
     // 带微光的那一粒永远顺风走：它是导引
     flower.release(i, when, i === flower.lead ? WIND : scratch.copy(dir).multiplyScalar(strength), planFor(i, when));
+    if (manual) byHand = true;
     exit.released++;
     if (i === flower.lead) leadAt = when;
   }
@@ -158,9 +162,49 @@ export function create(ctx) {
 
   function tap() {
     // 先朝按的方向轻轻弹开，再被风带走
-    const dir = scratch.copy(press.dir).multiplyScalar(.6).addScaledVector(WIND, .8).normalize();
-    nearest(press.dir, 3, .3).forEach((i, k) => release(i, t + .03 * k, dir, .7));
+    const dir = press.dir.clone().multiplyScalar(.6).addScaledVector(WIND, .8).normalize();
+    nearest(press.dir, 3, .3).forEach((i, k) => release(i, t + .03 * k, dir, .7, true));
     flower.nod(.6);
+  }
+
+  // 在接触的弧线上等距采样。即使浏览器合并了事件，稀疏的一笔也会扫到中间的冠毛。
+  const tangent = V(), along = V(), touch = V();
+  function comb(info) {
+    const dx = info.x - press.x, dy = info.y - press.y;
+    const distance = Math.hypot(dx, dy);
+    if (!distance || (!press.dragging && distance < 8)) return;
+    idle = 0;
+    press.dragging = true;
+    const n = Math.ceil(Math.min(96, distance / 4));
+    const span = Math.max(.5, info.now - press.stamp) / n;
+    tangent.set(dx, -dy, 0).applyQuaternion(camera.quaternion).normalize();
+    for (let j = 1; j <= n; j++) {
+      const x = press.x + dx * j / n, y = press.y + dy * j / n;
+      const p = hit({ nx: x * 2 / info.w - 1, ny: 1 - y * 2 / info.h });
+      if (!p) {
+        press.touching = false;
+        continue;
+      }
+      touch.copy(p).sub(CENTER).normalize();
+      if (press.touching) {
+        // 02 的路程 × 速度。用事件自己的时间戳，避免把等待绘制的耗时算在手上。
+        const length = Math.acos(T.MathUtils.clamp(press.from.dot(touch), -1, 1)) * .0185;
+        const speed = Math.min(.6, length * 1000 / span);
+        flower.brush(touch, along.copy(tangent).multiplyScalar(length), 1);
+        press.strokes += length * (.5 + 2 * speed) * 2.32;
+        const count = Math.floor(press.strokes / .004);
+        if (count > 0) {
+          press.strokes -= count * .004;
+          along.copy(tangent).addScaledVector(WIND, .41).normalize();
+          for (const i of nearest(touch, count, .69)) release(i, t, along, .69 + speed, true);
+        }
+      }
+      press.from.copy(touch);
+      press.touching = true;
+    }
+    press.stamp = info.now;
+    press.x = info.x;
+    press.y = info.y;
   }
 
   function pointerEvent(type, info) {
@@ -169,9 +213,20 @@ export function create(ctx) {
     const p = type === 'leave' || pan >= 1 ? null : hit(info);
     if (p) contactTarget.copy(p).sub(CENTER).normalize();
     hoverTarget = p ? 1 : 0;
+    if (!press && type === 'move' && p) {
+      if (passing) {
+        tangent.set(info.x - passing.x, passing.y - info.y, 0).applyQuaternion(camera.quaternion);
+        tangent.setLength(Math.min(.004, passing.dir.distanceTo(contactTarget) * .0185));
+        flower.brush(contactTarget, tangent, .34);
+      }
+      passing = { x: info.x, y: info.y, dir: contactTarget.clone() };
+    } else {
+      passing = null;
+    }
     if (type === 'down') {
       if (p) {
-        press = { x: info.x, y: info.y, w: info.w, t0: t, at: t, moved: 0, blowing: false, dir: contactTarget.clone() };
+        press = { x: info.x, y: info.y, t0: t, stamp: info.now, strokes: 0,
+          dragging: false, blowing: false, touching: true, dir: contactTarget.clone(), from: contactTarget.clone() };
         idle = 0;
       } else if (pan >= 1 && emergence < DRAW_UNTIL) {
         // 摇定之后，按在水面上就是画一笔
@@ -191,24 +246,10 @@ export function create(ctx) {
         drawing = false;
       }
     } else if (type === 'move') {
-      if (!press) return;
-      const step = Math.hypot(info.x - press.x, info.y - press.y);
-      const dx = info.x - press.x, dy = info.y - press.y;
-      press.x = info.x;
-      press.y = info.y;
-      press.moved += step;
-      if (step > 0) idle = 0;
-      // 捋：指针经过的地方，种子跟着下来；越快带得越多、飞得越远
-      const speed = step / Math.max(1 / 240, t - press.at) / press.w;
-      press.at = t;
-      if (p && step > 1.5) {
-        const count = 1 + Math.min(3, Math.floor(speed / .9));
-        const dir = V(Math.sign(dx) * .86, Math.sign(dy) * -.3, -.51).normalize();
-        for (const i of nearest(contactTarget, count, .86)) release(i, t, dir, .6 + Math.min(1, speed / 2));
-        flower.nod(.25);
-      }
+      if (press) comb(info);
     } else if (type === 'up') {
-      if (press && !press.blowing && press.moved < 8 && t - press.t0 < TAP_SECONDS) tap();
+      if (press) comb(info);
+      if (press && !press.blowing && !press.dragging && t - press.t0 < TAP_SECONDS) tap();
       press = null;
       idle = 0;
     } else if (type === 'cancel' || type === 'leave') {
@@ -225,17 +266,17 @@ export function create(ctx) {
     contact.lerp(contactTarget, 1 - Math.exp(-dt * 14)).normalize();
 
     // 长按吹气：从按住的那一侧开始，一粒一粒地带走；吹得越久，范围越开
-    if (press && !press.blowing && t - press.t0 >= HOLD_SECONDS && press.moved < 8) {
+    if (press && !press.blowing && t - press.t0 >= HOLD_SECONDS && !press.dragging) {
       press.blowing = true;
       press.since = t;
       blowAt = t;
       blades.gust(t, .5);
       windStrokes.gust(t, .5);
     }
-    if (press?.blowing && t >= blowAt) {
-      blowAt = t + BLOW_EVERY;
+    while (press?.blowing && t >= blowAt) {
+      blowAt += BLOW_EVERY;
       const [i] = nearest(contact, 1, Math.max(-1, .3 - .3 * (t - press.since)));
-      if (i !== undefined) release(i, t, scratch.copy(WIND).addScaledVector(flower.axes[i], .35).normalize(), .95);
+      if (i !== undefined) release(i, t, scratch.copy(WIND).addScaledVector(flower.axes[i], .35).normalize(), .95, true);
       idle = 0;
     }
 
@@ -288,7 +329,8 @@ export function create(ctx) {
     // 镜头：第一批种子离开、访客停手后，原地转头看向湖面；水丘起来时贴近看，水退后拉开。
     // 相机平时不挪位置，近景草叶就仍在两角。另有极慢的推近与漂移，随指针有一点点视差。
     if (firstAt === null && exit.released >= 3) firstAt = t;
-    if (panAt === null && firstAt !== null && (idle >= PAN_PAUSE || t - firstAt >= PAN_LIMIT)) panAt = t;
+    if (panAt === null && !press && firstAt !== null && (byHand || t>=HELD_OPEN)
+      && idle >= PAN_PAUSE && t-firstAt>=PAN_PAUSE) panAt = t;
     pan = panAt === null ? 0 : smooth(panAt, panAt + PAN_SECONDS, t);
     const wide = smooth(.7, 1.4, camera.aspect);
     lakeFocus.lerpVectors(FOCUS_NARROW, FOCUS_LAKE, wide);
@@ -299,17 +341,21 @@ export function create(ctx) {
     const follow = 1 - Math.exp(-dt * 2.2);
     parallax.x += (pointer.nx - parallax.x) * follow;
     parallax.y += (pointer.ny - parallax.y) * follow;
-    eye.copy(EYE);
+    if (!press) approach += dt;
+    const opening = wide * (1 - smooth(1.2, 6.58, approach)) * (1 - pan);
+    eye.copy(EYE).lerp(FIRST_EYE, opening);
     eye.x += .035 * Math.sin(t * .19) - parallax.x * .03;
     eye.y += .012 * Math.sin(t * .23 + 1) + parallax.y * .02;
     eye.z -= .09 * smooth(0, 9, t) * (1 - pan);
     eye.lerp(SURGE_EYE, push * pan).lerp(homeEye, home);
     focus.lerpVectors(FOCUS, lakeFocus, pan).lerp(SURGE_FOCUS, push * pan).lerp(homeFocus, home);
+    focus.x += .32 * wide * (1 - pan);
+    focus.lerp(FIRST_FOCUS, opening);
     eye.y += .39 * glimpse;
     focus.y -= 1.04 * glimpse;
     focus.x += .57 * glimpse;
     camera.position.copy(eye);
-    camera.fov = fovFor(camera.aspect);
+    camera.fov = T.MathUtils.lerp(fovFor(camera.aspect), 48.4, opening);
     camera.updateProjectionMatrix();
     camera.lookAt(focus);
 
@@ -366,7 +412,7 @@ export function create(ctx) {
     ready: backdrop.ready,
     get done() { return done; },
     debug: () => ({
-      t, hover, gusts, pressing: !!press, blowing: !!press?.blowing, pan,
+      t, hover, flower: CENTER.clone().project(camera).toArray(), deflection: flower.deflection, gusts, pressing: !!press, blowing: !!press?.blowing, pan,
       released: exit.released, total: SEEDS, lead: leadAt, leadAge: leadAt === null ? null : t - leadAt, done,
       modes: Array.from(flower.modes).reduce((count, mode, i) => { if (flower.isReleased(i)) count[mode]++; return count; }, [0, 0, 0, 0]),
       landed: landings.filter((l) => l.done).length, lifted, eyes: eyes.state,

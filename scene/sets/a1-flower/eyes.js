@@ -4,7 +4,7 @@ import * as T from 'three';
 import { V, random } from '../../lib/geometry.js';
 
 // 可以待的地方：左边的草丛（两处）、右侧压低的草丛、最右边那丛（镜头摇向湖面之后才进画面）
-const SPOTS = [V(-2.25, .66, 24.9), V(-1.9, 1.25, 24.9), V(.95, .34, 24.95), V(2.15, .95, 24.9)];
+const SPOTS = [V(-2.25, .66, 24.9), V(-1.9, 1.25, 24.9), V(2.61, .37, 25.81), V(3.92, .95, 25.83)];
 
 export function createEyes(ctx) {
   const { scene, map } = ctx;
@@ -74,7 +74,7 @@ export function createEyes(ctx) {
       group.visible = open > .01;
     },
     // 自检用
-    get state() { return { spot, open, shut }; },
+    get state() { return { spot, open, shut, screen: screen.toArray() }; },
     dispose() {
       scene.remove(group);
       left.material.dispose();

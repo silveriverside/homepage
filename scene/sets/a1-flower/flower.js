@@ -20,20 +20,30 @@ const glsl = (x) => (Number.isInteger(x) ? x.toFixed(1) : String(x));
 
 const FLIGHT = `
   uniform sampler2D seedState;
-  uniform float clock, time, hover, breeze, lift, counterTurn;
+  uniform float clock, time, hover, breeze, lift, counterTurn, pixels;
   uniform vec3 contact, guide;
   uniform vec3 anchor, tracked;
   uniform vec4 attitude;
   uniform float sail, others;
   attribute vec3 axis;
   attribute float seed;
-  varying float vAway;
+  varying float vAway, vFibre, vSheer;
   vec3 turn(vec3 v, vec3 k, float a) { float c = cos(a), s = sin(a); return v * c + cross(k, v) * s + k * dot(k, v) * (1. - c); }
   vec3 fly(vec3 p, out float away) {
     ivec2 at = ivec2(int(seed + .5), 0);
     vec4 st = texelFetch(seedState, at, 0);                    // 释放时刻、风向
     vec4 rnd = texelFetch(seedState, at + ivec2(0, 1), 0);     // 两个随机数、去处、落水时刻
     vec4 rest = texelFetch(seedState, at + ivec2(0, 2), 0);    // 去处的位置与半径
+    // assets/02-dandelion 的缘光与远侧衰减。只作用于还在花上的绒丝，
+    // 对飞离的种子逐渐解除，保留湖上和纸上的剪影。
+    float detached = smoothstep(.03,.64,clock-st.x);
+    float facing = dot(normalize(mat3(modelViewMatrix)*axis),normalize(-(modelViewMatrix*vec4(p,1.)).xyz));
+    float opposite = 1. - smoothstep(-.78,-.065,facing);
+    float edge = 1. - abs(facing);
+    vFibre = mix((.62 + .31*edge*edge)*(1.-.72*opposite),1.,detached);
+    // 绒丝固定占一个物理像素。窄屏 / 低画质下，投影密度大时降低累积白度。
+    float density = clamp(pixels * projectionMatrix[1][1] / 2110., .38, 1.);
+    vSheer = mix(.68*(1.-.45*opposite)*density, .65+.35*density, detached);
     // 已经离开绒球的同一粒种子由跟拍段接手，保留全部绒丝、种壳和末梢。
     if (sail > 0. && abs(rnd.z - 2.) < .1) {
       vec3 local = p - anchor;
@@ -52,6 +62,10 @@ const FLIGHT = `
     local -= contact * (.035 * hover * touch * touch * tip);
     local += vec3(sin(time * 23. + axis.x * 23.), cos(time * 19. + axis.z * 19.), sin(time * 27. + axis.y * 17.)) * (.02 * hover * touch * tip);
     float age = max(0., clock - st.x);
+    // 位移与倒伏量起于喙后的柔软处，刚离开时保持形变，继而舒展。
+    vec4 bend = texelFetch(seedState,at+ivec2(0,4),0);
+    float open = 1.-smoothstep(.0,.45,age);
+    local += (bend.xyz - axis * .128 * bend.w) * (tip*tip*open);
     away = 1.;
     if (age > 0.) {
       // 摆正：冠毛朝上，果实垂在下面
@@ -102,16 +116,21 @@ function flyable(material, uniforms) {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = FLIGHT + shader.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = fly(position, vAway);');
     if (material.isPointsMaterial) {
-      shader.vertexShader = shader.vertexShader.replace('gl_PointSize = size;', 'gl_PointSize = size * (sail > 0. ? max(.24, sail) : 1.);');
+      shader.vertexShader = shader.vertexShader.replace('gl_PointSize = size;', 'gl_PointSize = size * min(1., projectionMatrix[1][1]*.38) * (sail > 0. ? max(.24, sail) : 1.);');
     }
-    shader.fragmentShader = 'varying float vAway;\n' + shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vAway;');
+    const fibre = material.isLineBasicMaterial || material.isPointsMaterial;
+    shader.fragmentShader = 'varying float vAway, vFibre, vSheer;\n' + shader.fragmentShader.replace('#include <color_fragment>',
+      '#include <color_fragment>\ndiffuseColor.a *= vAway;' +
+      (fibre ? '\ndiffuseColor.rgb *= vFibre; diffuseColor.a *= vSheer;' : ''));
   };
   return material;
 }
 
 export function createFlower(ctx, center) {
   const { scene, map } = ctx;
-  const rng = random(72);
+  const rng = random(72), barb=random(561), down=random(7721), plumage=random(32112);
+  const scatter = random(8901);
+  const fine = ctx.quality.detail === 0;
   const Z = V(0, 0, 1), up = V(0, 1, 0);
   const group = new T.Group(), head = new T.Group();
   group.position.copy(center);
@@ -140,23 +159,47 @@ export function createFlower(ctx, center) {
   for (let i = 0; i < SEEDS; i++) {
     const inHead = i < HEAD;
     const count = inHead ? HEAD : SEEDS - HEAD, k = inHead ? i : i - HEAD;
-    const h = 1 - (k + .5) / count * 1.9, r = Math.sqrt(1 - h * h), a = k * 2.399963;
+    const h = 1 - (k + .5 + .68 * (scatter() - .5)) / count * 1.9;
+    const r = Math.sqrt(1 - h * h), a = k * 2.399963 + (inHead ? 0 : 1.61) + .28 * (scatter() - .5);
     const out = V(r * Math.cos(a), h, r * Math.sin(a));
     axes.push(out);
     q.setFromUnitVectors(up, out);
-    const radius = .53 + rng() * .13;
+    const radius = .459 + rng() * .127 + .058 * (scatter() - .5);
     radii.push(radius);
     const base = out.clone().multiplyScalar(radius);
-    segment(out.clone().multiplyScalar(ROOT), base, 0xffe2a8, .32, .8, out, i);
+    segment(out.clone().multiplyScalar(ROOT), base, 0xf8d59e, .095, .34, out, i);
+    // 02 按立体角铺满伞面。若让刚毛都在伞沿，逆光下相邻的花簇会排成一圈锯齿。
+    const cosMax = Math.cos(75 * (.78 + .44 * barb()) * Math.PI / 180);
+    const fan = out.y < -.20 ? out.clone().addScaledVector(up, .65).normalize() : out;
+    const shell = new T.Quaternion().setFromUnitVectors(up, fan);
     for (let j = 0; j < FILAMENTS; j++) {
-      const angle = TAU * (j + rng() * .75) / FILAMENTS;
-      const spread = (70 + rng() * 10) * Math.PI / 180;
-      const len = .14 + rng() * .11;
-      const dir = V(Math.sin(spread) * Math.cos(angle), Math.cos(spread), Math.sin(spread) * Math.sin(angle));
-      const end = dir.applyQuaternion(q).multiplyScalar(len).add(base);
-      const mid = V().lerpVectors(base, end, .45).addScaledVector(out, .029);
-      segment(base, mid, 0xfff4d7, .87, .58, out, i);
-      segment(mid, end, 0xfffdf2, .58, .14, out, i);
+      const angle = TAU * rng();
+      const c = 1 - (j + .7 * rng()) / FILAMENTS * (1 - cosMax);
+      const r = Math.sqrt(1 - c*c);
+      const len = .305 * (.66 + .54 * rng());
+      const jp = () => (barb() - .5) * .17;
+      const dir = V(r * Math.cos(angle) + jp(), c + jp(), r * Math.sin(angle) + jp()).normalize();
+      const end = dir.applyQuaternion(shell).multiplyScalar(len).add(base);
+      // 伞骨从根到梢的弯曲各异。个别绒丝略垂，不让所有拐点串成一圈白边。
+      end.addScaledVector(out,(down()-.43)*.066);
+      const mid = V().lerpVectors(base, end, .36+.24*down()).addScaledVector(out, (down()-.23)*.034);
+      mid.x += .031 * (down()-.5);
+      mid.z += .029 * (down()-.5);
+      segment(base, mid, 0xfff4d7, .55, .43, out, i);
+      segment(mid, end, 0xfffdf2, .43, .091, out, i);
+      // 羽支短于刚毛。两侧错开起笔，相邻伞簇会透出背景，背面不糊成白片。
+      const tangent = V().subVectors(end, base).normalize();
+      const normal = V().crossVectors(tangent, out).normalize();
+      const pairs = fine ? 4 : 1;
+      for (let k = 0; k < pairs; k++) {
+        for (const sign of [-1, 1]) {
+          const s = .17 + .76 * (k + plumage()) / pairs;
+          const start = s > .5 ? mid.clone().lerp(end, 2*s-1) : base.clone().lerp(mid, 2*s);
+          const tuft = start.clone().addScaledVector(tangent, .008 + .015*plumage())
+            .addScaledVector(normal, sign * (.009 + .012*plumage())).addScaledVector(out, .009*plumage());
+          segment(start, tuft, 0xfff6dd, .24, .046, out, i);
+        }
+      }
       if (j % 3 === 1) {
         tip.position.push(end.x, end.y, end.z);
         tip.axis.push(out.x, out.y, out.z);
@@ -189,9 +232,33 @@ export function createFlower(ctx, center) {
     return g;
   }
 
-  // —— 每粒的状态：释放与风向 / 随机数、去处、落水时刻 / 目标与半径 / 水面位置与可见度 ——
+  // 每粒的五行状态依次为释放与风向、随机数与去处、目标、浮水位置和冠毛弹簧位移。
   const ROW = SEEDS * 4;
-  const state = new Float32Array(ROW * 4);
+  const state = new Float32Array(ROW * 5);
+  const bend = state.subarray(ROW*4);
+  const velocity = new Float32Array(ROW);
+  let lean=0, push=0, settling=false;
+  // 刚度与阻尼沿用 assets/02-dandelion 的三组值。变步长时分小步，低帧率也能回正。
+  function spring(dt) {
+    if (!settling || dt<=0) return;
+    const steps=Math.ceil(dt*120), h=dt/steps;
+    let wake=0;
+    for(let s=0;s<steps;s++) {
+      push += (-95*lean-7.5*push)*h;
+      lean += push*h;
+      for(let i=0;i<ROW;i++) {
+        const pressed = i%4===3;
+        velocity[i] -= ((pressed?220:130)*bend[i]+(pressed?18:11)*velocity[i])*h;
+        bend[i] += velocity[i]*h;
+        wake=Math.max(wake,Math.abs(velocity[i]),Math.abs(bend[i]));
+      }
+    }
+    if(wake<.00009 && Math.abs(push)+Math.abs(lean)<.00007) {
+      velocity.fill(0);bend.fill(0);
+      push=lean=0;settling=false;
+    }
+    texture.needsUpdate=true;
+  }
   const t0 = new Float64Array(SEEDS).fill(Infinity);
   const gusts = Array.from({ length: SEEDS }, () => V());
   const r1 = new Float32Array(SEEDS), r2 = new Float32Array(SEEDS);
@@ -204,12 +271,13 @@ export function createFlower(ctx, center) {
     state[ROW + i * 4] = r1[i];
     state[ROW + i * 4 + 1] = r2[i];
   }
-  const texture = new T.DataTexture(state, SEEDS, 4, T.RGBAFormat, T.FloatType);
+  const texture = new T.DataTexture(state, SEEDS, 5, T.RGBAFormat, T.FloatType);
   texture.minFilter = texture.magFilter = T.NearestFilter;
   texture.generateMipmaps = false;
   texture.needsUpdate = true;
 
   const uniforms = {
+    pixels: { value: 720 },
     seedState: { value: texture },
     sail: { value: 0 }, others: { value: 1 },
     anchor: { value: V() }, tracked: { value: V() },
@@ -379,10 +447,33 @@ export function createFlower(ctx, center) {
       state[p + 3] = 1 - .9 * smooth(4.6, 8.8, emergence) * smooth(1, 3.9, afloat);
       texture.needsUpdate = true;
     },
+    brush(direction, movement, strength) {
+      const length=movement.length()*strength;
+      if(!length) return;
+      push=T.MathUtils.clamp(push-movement.x*36*strength,-.77,.77);
+      settling=true;
+      for (let i=0;i<SEEDS;i++) {
+        if(t0[i]!==Infinity)continue;
+        const d=direction.distanceTo(axes[i]);
+        const f=(1-smooth(0,.61,d))*length;
+        if(f<=0)continue;
+        const k=i*4;
+        const v=scratch.copy(movement).normalize().multiplyScalar(f*15*.88/.0185);
+        velocity[k]+=v.x;velocity[k+1]+=v.y;velocity[k+2]+=v.z;
+        velocity[k+3]=Math.min(24,velocity[k+3]+500*f);
+      }
+    },
+    get deflection() {
+      let value=Math.abs(lean);
+      for(const k of bend) value=Math.max(value,Math.abs(k));
+      return value;
+    },
     // 轻震一下花球（被碰到时）
     nod(amount) { nod = amount; nodAt = now; },
     // guideWorld：导引点（世界坐标），带微光的那粒种子悬在它上面
     update(t, hover, contact, guideWorld, lift = 0) {
+      uniforms.pixels.value = ctx.canvas.height;
+      spring(t-now);
       now = t;
       uniforms.lift.value = lift;
       uniforms.clock.value = t;
@@ -391,8 +482,8 @@ export function createFlower(ctx, center) {
       uniforms.contact.value.copy(contact).applyAxisAngle(Z, -head.rotation.z);
       uniforms.guide.value.copy(guideWorld).sub(center);
       const since = t - nodAt;
-      // 风很轻：0.14Hz、约 1.7°；悬停时再轻轻点一下头
-      head.rotation.z = .03 * Math.sin(t * .88) + hover * .018 * Math.sin(t * 8.5)
+      // 采用 02 的 0.11Hz、约 0.7°，悬停和捋动再叠加各自的位移。
+      head.rotation.z = .012 * Math.sin(t * .691) + hover * .011 * Math.sin(t * 8.5) + lean
         + (since >= 0 ? nod * .028 * Math.sin(since * 21) * Math.exp(-since * 5.5) : 0);
       uniforms.counterTurn.value = -head.rotation.z;
       head.updateMatrixWorld(true);
@@ -407,6 +498,7 @@ export function createFlower(ctx, center) {
     carry(position, rotation, scale, time, fade, light) {
       // 坐标回到绒球的局部空间，飞行不再受旧花茎摆动影响。
       uniforms.clock.value = uniforms.time.value = time;
+      uniforms.pixels.value = ctx.canvas.height;
       uniforms.sail.value = scale;
       if (fade <= 0 && uniforms.others.value > 0) {
         for (const {geometry, start, count} of ranges) geometry.setDrawRange(start, count);

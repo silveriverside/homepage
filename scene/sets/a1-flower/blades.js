@@ -4,7 +4,7 @@
 // 水面以下不画（主画面里草叶从水里长出来，倒影那一遍拍不到水下的根）；
 // 右侧那丛压低，镜头摇向湖面时不挡湖心；更右边另有一小丛高的，摇过去之后压住右角。
 import * as T from 'three';
-import { V, random } from '../../lib/geometry.js';
+import { Batch, V, random, TAU } from '../../lib/geometry.js';
 
 const LOW = .62;   // 右侧那丛的高度上限
 
@@ -24,20 +24,21 @@ export function createBlades(scene, wind) {
     ink.push(u, v, key);
   }
 
-  function blade(j, x, z, h, w, lean, dew) {
+  function blade(j, x, z, h, w, lean, dew, foot = .13) {
     along.push(x * dir.x + z * dir.y);
     const key = brush(), bow = (brush() - .55) * .32, tilt = brush() * 1.38 - .69;
     const step = (t, f) => {
       const s = Math.max(0, t), curl = s * s;
-      const width = w * (1 - Math.pow(s, 1.48)) * (.56 + .35 * key) * (.81 + .24 * Math.sin(s * 4));
+      const below = t < 0 ? Math.min(1, -t*h / (foot + .02)) : 0;
+      const width = w * (1 - .59*below) * (1 - Math.pow(s, 1.48)) * (.56 + .35 * key) * (.81 + .24 * Math.sin(s * 4));
       const twist = tilt + s * (key - .5) * 2.3;
-      return V(x + lean * curl + bow * s + f * width * Math.cos(twist),
-        .13 + h * t - .11 * Math.abs(lean) * curl * curl,
-        z - .21 * s + f * width * Math.sin(twist) + .28 * width * (1 - Math.abs(f)));
+      return V(x + lean * curl + bow * s + f * width * Math.cos(twist) - .058*below*(key-.5),
+        foot + h * t - Math.min(.11 * Math.abs(lean), h*.39) * curl * curl,
+        z - Math.min(.21, h * .75) * s + f * width * Math.sin(twist) + .28 * width * (1 - Math.abs(f)));
     };
     const baseColor = new T.Color([0x214341, 0x182e35, 0x314635, 0x102831, 0x214037][j % 5]);
     for (let i = -1; i < 10; i++) {
-      const a = i < 0 ? -.15 / h : i / 10, b = (i + 1) / 10;
+      const a = i < 0 ? -(foot + .02) / h : i / 10, b = (i + 1) / 10;
       for (const f of [-1, 1]) {
         tint.copy(baseColor).multiplyScalar(f < 0 ? .46 : .98);
         for (const [s, u] of [[a,f],[a,0],[b,0],[b,0],[b,f],[a,f]]) {
@@ -60,9 +61,12 @@ export function createBlades(scene, wind) {
     }
   }
 
+  // 中间的浅水留给弧廊的倒影。右边的草贴近相机，转头时才逐渐入镜。
+  const bank = (side, offset) => side < 0 ? -1.92 - offset : 2.28 + offset;
+  const shoreZ = side => side < 0 ? 24.71 : 25.46;
   for (let j = 0; j < 94; j++) {
     const s = j % 2 ? -1 : 1;
-    const x = -.72 + s * (.91 + rng() * 1.49), z = 24.53 + rng() * .78;
+    const x = bank(s, rng() * 1.49), z = shoreZ(s) + rng() * .78;
     const h = .51 + rng() ** 3 * 1.36;
     const w = .021 + rng() * .037, lean = .69 * rng() - .16;
     const height = s > 0 ? Math.min(h, LOW * (.59 + .48 * brush())) : h;
@@ -76,22 +80,51 @@ export function createBlades(scene, wind) {
     }
   }
   for (let j = 0; j < 9; j++) {
-    blade(j + 1, 1.95 + rng() * .7, 24.5 + rng() * .8, .95 + rng() ** 2 * .85, .024 + rng() * .03, .5 * rng() - .2, false);
+    blade(j + 1, 3.6 + rng() * .7, 25.63 + rng() * .8, .95 + rng() ** 2 * .85, .024 + rng() * .03, .5 * rng() - .2, false);
   }
 
   // 同一株的枯梗与弯下来的幼叶贴着水，打破齐刷刷的截口。独立随机序列不改变阵风时刻。
   for (let j = 0; j < 85; j++) {
-    const x = -.72 + (j % 2 ? -1 : 1) * (.93 + brush() * 1.45);
-    blade(j, x, 24.6 + brush() * .73, .06 + brush() * .18, .025 + brush() * .027,
-      (brush() - .5) * .82, false);
+    const side = j % 2 ? -1 : 1;
+    const x = bank(side, .02 + brush() * 1.45);
+    blade(j, x, shoreZ(side) + .07 + brush() * .73, .06 + brush() * .18, .025 + brush() * .027,
+      (brush() - .5) * .76, false, .029 + brush()*.042);
   }
 
   // 花茎所在的小土洲。细草从根下穿过镜头下边缘，露出的花脚落在水际的暗色里。
   for (let j=0;j<87;j++) {
-    const x = -1.41 + (brush()-.5)*1.06, z = 24.05 + brush()*.55;
+    const x = -1.64 + (brush()-.5)*1.19, z = 24.05 + brush()*.66;
     const size = brush() ** 2;
     blade(j+3, x, z, .16+.29*size, .021 + .035 * brush(), (brush()-.52)*.72, j%21===0);
   }
+  // 竖幅低头看水时，草根下有断续的浅滩。远离草根的部分没入湖里，倒影沿着石头外侧断开。
+  const mud = new Batch(true), slate = new T.SphereGeometry(1, 7, 4);
+  const moss = random(11579), up = V(0, 1, 0), yaw = new T.Quaternion();
+  for (const [cx, cz, w, d] of [[-2.76,25.11,1.06,.62],[-1.66,24.39,.69,.51],[3.19,25.94,.98,.58],[4.04,25.96,.55,.61]]) {
+    function soil(a, r) {
+      const edge = 1 + .093 * Math.sin(6*a + cx) + .073 * Math.sin(9*a);
+      return V(cx + Math.cos(a)*w*edge*r, .062 - .068*r**3 + .016*Math.cos(5*a)*r, cz + Math.sin(a)*d*r);
+    }
+    for (let j = 0; j < 48; j++) {
+      const a = j * TAU / 48, b = a + TAU / 48;
+      mud.face(0x0d1f1d, soil(a,0), soil(b,.7), soil(a,.7));
+      mud.face(0x10201e, soil(a,.7), soil(b,.7), soil(b,1.18), soil(a,1.18));
+    }
+    for (let j = 0; j < 145; j++) {
+      const r = .49 + .68*moss(), angle = TAU*moss(), p = soil(angle, r);
+      if (p.y < -.023) continue;
+      const h = .013 + .057*moss()**2;
+      // 低矮的水洗卵石斜插进泥里，不露平齐的截面。
+      const color = [0x122824,0x192e28,0x263735,0x192422,0x384238][j%5];
+      mud.add(slate, color, p, V(h*(1.27+1.2*moss()), h*.51, h), yaw.setFromAxisAngle(up,angle), .24);
+      if (j % 2 === 0) {
+        blade(j, p.x, p.z, .021 + moss()*.125, .007 + .017*moss(), (moss()-.5)*.22, false, Math.max(.008,p.y));
+      }
+    }
+  }
+  slate.dispose();
+  const shoal = mud.mesh(scene, new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: .82 }), false);
+  shoal.material.clippingPlanes = [new T.Plane(V(0,1,0),0)];
   const geometry = new T.BufferGeometry();
   geometry.setAttribute('position', new T.Float32BufferAttribute(pts, 3));
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
@@ -179,7 +212,9 @@ export function createBlades(scene, wind) {
       material.uniforms.gustAmp.value = gustAmp;
     },
     dispose() {
-      scene.remove(mesh);
+      scene.remove(mesh,shoal);
+      shoal.geometry.dispose();
+      shoal.material.dispose();
       geometry.dispose();
       material.dispose();
     },

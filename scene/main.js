@@ -168,7 +168,7 @@ async function start() {
     const rect = canvas.getBoundingClientRect();
     const w = Math.max(1, rect.width), h = Math.max(1, rect.height);
     const x = e.clientX - rect.left, y = e.clientY - rect.top;
-    return { x, y, w, h, nx: (x / w) * 2 - 1, ny: 1 - (y / h) * 2, pointerType: e.pointerType, now: performance.now() };
+    return { x, y, w, h, nx: (x / w) * 2 - 1, ny: 1 - (y / h) * 2, pointerType: e.pointerType, now: e.timeStamp };
   }
   canvas.addEventListener('pointerdown', (e) => {
     if (!e.isPrimary || e.button !== 0) return;

@@ -118,7 +118,14 @@ function serve() {
     const page = await open('/scene/index.html?at=0');
     await ready(page);
 
-    await page.mouse.move(410, 255);
+    const start = await state(page);
+    check('开场花心落在左边三分之一，花下有余地留给倒影',
+      near((1+start.flower[0])*.5, 1/3, .027) && start.flower[1] > .31);
+    await page.mouse.move(302, 151);
+    await page.mouse.move(351, 171, { steps: 6 });
+    await advance(page, .0667);
+    const ruffle = await state(page);
+    check('掠过时有弹性形变，没有种子离开', ruffle.deflection > .001 && ruffle.released === 0);
     await advance(page, 0.5);
     let s = await state(page);
     check('悬停在绒球上：进入悬停状态', s.hover > 0.9, 'hover=' + s.hover.toFixed(3));
@@ -128,7 +135,7 @@ function serve() {
     check('移开指针：悬停状态退去', s.hover < 0.05, 'hover=' + s.hover.toFixed(3));
 
     // 下面的动作都赶在第一阵风（7 秒）之前
-    await page.mouse.move(380, 230);
+    await page.mouse.move(331, 161);
     await advance(page, 0.1);
     await page.mouse.down();
     await page.mouse.up();
@@ -136,7 +143,7 @@ function serve() {
     s = await state(page);
     check('轻点绒球：抖落 3 粒', s.released === 3, 'released=' + s.released);
 
-    await page.mouse.move(350, 250);
+    await page.mouse.move(343, 183);
     await page.mouse.down();
     await advance(page, 0.3);
     s = await state(page);
@@ -148,10 +155,10 @@ function serve() {
     await advance(page, 0.1);
 
     const before = (await state(page)).released;
-    await page.mouse.move(300, 250);
+    await page.mouse.move(248, 172);
     await page.mouse.down();
     for (let k = 1; k <= 15; k++) {
-      await page.mouse.move(300 + 16 * k, 250 - 1.3 * k);
+      await page.mouse.move(248 + 11 * k, 172 - .57 * k);
       await advance(page, 1 / 30);
     }
     await page.mouse.up();
@@ -160,16 +167,21 @@ function serve() {
     check('横捋绒球：沿途的种子分批下来', s.released >= before + 8, 'released=' + before + ' → ' + s.released);
 
     // 一直吹到只剩留在原地的那一粒
-    await page.mouse.move(350, 250);
+    await page.mouse.move(312, 185);
     await page.mouse.down();
     for (let k = 0; k < 26; k++) await advance(page, 0.5);
     await page.mouse.up();
     await advance(page, 0.2);
     s = await state(page);
+    check('按住时镜头不会自行离开', s.pan === 0);
     check('吹到底：只剩留在原地的那一粒', s.released === s.total - 1 && s.lead !== null, 'released=' + s.released + '/' + s.total);
     await advance(page, 0, true);
     await settle(page);
     await page.screenshot({ path: path.join(shots, 'test-bare.png') });
+    await advance(page, 1.4);
+    check('长按松手后继续摇向湖面', (await state(page)).pan > 0);
+    await advance(page, 19);
+    check('长按不会把后续合浪卡住', (await info(page)).set === 'a6-flight');
     await page.close();
   }
 
@@ -185,8 +197,13 @@ function serve() {
     check('不碰：前 6.9 秒一粒没走', s.released === 0 && s.gusts === 0 && s.pan === 0, JSON.stringify({ released: s.released, gusts: s.gusts }));
     await advance(page, 1.3);
     s = await state(page);
-    check('不碰：8.2 秒时第一阵风已过，近草先动、绒球后剥，镜头开始摇', s.gusts === 1 && s.released === 5 && s.lead !== null && s.pan > 0 && s.pan < 0.5, 'released=' + s.released + ' pan=' + s.pan.toFixed(2));
-    await advance(page, 3.2);
+    check('第一阵风已过，近草先动、绒球后剥，仍给访客时间看花', s.gusts === 1 && s.released === 5 && s.lead !== null && s.pan === 0, 'released=' + s.released + ' pan=' + s.pan.toFixed(2));
+    await advance(page, 1.7);
+    check('不碰时保留至少十秒的开场', (await state(page)).pan === 0);
+    await advance(page,.9);
+    const pan=(await state(page)).pan;
+    check('自然风吹过以后才缓缓转头', pan>0 && pan<.5);
+    await advance(page, 3.6);
     s = await state(page);
     const speed = s.exit ? Math.hypot(...s.exit.v) : 0;
     check('镜头已摇向湖面；带微光的那一粒交出位置与速度', s.pan === 1 && s.done === false && s.exit && s.exit.p.every(Number.isFinite) && speed < 3, 'pan=' + s.pan + ' speed=' + speed.toFixed(2));
@@ -197,7 +214,7 @@ function serve() {
     await advance(page, 3);
     s = await state(page);
     check('水在合浪之前合上', s.glimpse === 0 && s.emergence === 0);
-    check('16 秒后：还有种子留在空中，已有种子落到水里荡开涟漪', s.gusts >= 3 && s.modes[0] > 0 && s.landed >= 1 && s.released > 5, 'gusts=' + s.gusts + ' modes=' + JSON.stringify(s.modes) + ' landed=' + s.landed);
+    check('摇定后还有种子留在空中，已有种子落到水里荡开涟漪', s.gusts >= 3 && s.modes[0] > 0 && s.landed >= 1 && s.released > 5, 'gusts=' + s.gusts + ' modes=' + JSON.stringify(s.modes) + ' landed=' + s.landed);
     check('湖面阶段已开始：画外来的波到了，尚未起水丘', s.lake !== null && s.emergence === 0 && s.energy > 0 && s.castle === false, 'energy=' + s.energy.toFixed(2));
     await advance(page, 2.6, true);
     s = await state(page);
@@ -215,7 +232,7 @@ function serve() {
   {
     const page = await open('/scene/index.html?at=0');
     await ready(page);
-    await advance(page, 12);
+    await advance(page, 14);
     await page.mouse.move(520, 400);
     await page.mouse.down();
     for (let k = 1; k <= 20; k++) {
@@ -248,11 +265,12 @@ function serve() {
       const c = document.querySelector('#stage');
       return { w: c.clientWidth, h: c.clientHeight };
     });
-    await page.mouse.move(at.w * 0.07, at.h * 0.88);
+    const [x,y] = s.eyes.screen;
+    await page.mouse.move(at.w * (x+1) / 2, at.h * (1-y) / 2);
     await advance(page, 0.4);
     s = await state(page);
     check('指针靠近：眼睛闭上', s.eyes.shut === true && s.eyes.open < 0.1, JSON.stringify(s.eyes));
-    await page.mouse.move(at.w * 0.5, at.h * 0.2);
+    await page.mouse.move(at.w * 0.66, at.h * 0.2);
     await advance(page, 4.5);
     s = await state(page);
     check('指针离开一会儿：在别处再睁开', s.eyes.shut === false && s.eyes.open > 0.9 && s.eyes.spot !== 0 && s.eyes.spot <= 2, JSON.stringify(s.eyes));
