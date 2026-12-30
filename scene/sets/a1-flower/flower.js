@@ -59,7 +59,7 @@ const FLIGHT = `
       vSheer = mix(1.54, 1.67, near) + throat * .34;
       vec3 local = p - anchor;
       float flutter = smoothstep(-.073,.02,dot(local,axis)) * .002 * sin(time * 6. + 8. * p.x);
-      local += axis * flutter;
+      local += axis * flutter * breeze;
       local += 2. * cross(attitude.xyz, cross(attitude.xyz,local) + attitude.w * local);
       result = tracked + sail * local;
     } else {
@@ -70,7 +70,7 @@ const FLIGHT = `
       // 没离开时：微风里轻轻颤；悬停时，指针一侧的冠毛轻轻让开一点，并颤起来
       local += vec3(sin(time * 1.7 + axis.z * 9.), sin(time * 1.3 + axis.x * 7.), cos(time * 1.9 + axis.y * 8.)) * (.004 * breeze * tip);
       local -= contact * (.035 * hover * touch * touch * tip);
-      local += vec3(sin(time * 23. + axis.x * 23.), cos(time * 19. + axis.z * 19.), sin(time * 27. + axis.y * 17.)) * (.02 * hover * touch * tip);
+      local += vec3(sin(time * 23. + axis.x * 23.), cos(time * 19. + axis.z * 19.), sin(time * 27. + axis.y * 17.)) * (.02 * breeze * hover * touch * tip);
       float age = max(0., clock - st.x);
       // 位移与倒伏量起于喙后的柔软处，刚离开时保持形变，继而舒展。
       vec4 bend = texelFetch(seedState,at+ivec2(0,4),0);
@@ -507,19 +507,20 @@ export function createFlower(ctx, center) {
       uniforms.clock.value = t;
       uniforms.time.value = t;
       uniforms.hover.value = hover;
+      uniforms.breeze.value = ctx.motion;
       uniforms.contact.value.copy(contact).applyAxisAngle(Z, -head.rotation.z);
       uniforms.guide.value.copy(guideWorld).sub(center);
       const since = t - nodAt;
       // 采用 02 的 0.11Hz、约 0.7°，悬停和捋动再叠加各自的位移。
-      head.rotation.z = .012 * Math.sin(t * .691) + hover * .011 * Math.sin(t * 8.5) + lean
-        + (since >= 0 ? nod * .028 * Math.sin(since * 21) * Math.exp(-since * 5.5) : 0);
+      head.rotation.z = lean + ctx.motion * (.012 * Math.sin(t * .691) + hover * .011 * Math.sin(t * 8.5)
+        + (since >= 0 ? nod * .028 * Math.sin(since * 21) * Math.exp(-since * 5.5) : 0));
       uniforms.counterTurn.value = -head.rotation.z;
       head.updateMatrixWorld(true);
       if (t0[lead] !== Infinity) {
         flight(lead, t, scratch);
         leadGlow.position.copy(head.localToWorld(scratch));
         // 离开花球之后才带一点光；它是导引，光要一直亮着
-        leadGlow.material.opacity = (.65 + .13 * Math.sin(t * 3.1)) * smooth(.6, 1.6, t - t0[lead]);
+        leadGlow.material.opacity = (.65 + .13 * ctx.motion * Math.sin(t * 3.1)) * smooth(.6, 1.6, t - t0[lead]);
         leadGlow.visible = true;
       }
     },
@@ -528,6 +529,7 @@ export function createFlower(ctx, center) {
       uniforms.clock.value = uniforms.time.value = time;
       uniforms.pixels.value = ctx.canvas.height;
       uniforms.sail.value = scale;
+      uniforms.breeze.value = ctx.motion;
       if (fade <= 0 && uniforms.others.value > 0) {
         for (const {geometry, start, count} of ranges) geometry.setDrawRange(start, count);
       }
@@ -543,7 +545,7 @@ export function createFlower(ctx, center) {
       lines.material.color.setRGB(1-.063*inside, 1-.183*inside, 1-.35*inside);
       tips.material.opacity = .86 * (1 - .59*inside);
       leadGlow.scale.setScalar(1.06 * scale);
-      leadGlow.material.opacity = (.65 + .13 * Math.sin(time * 3.1)) * light;
+      leadGlow.material.opacity = (.65 + .13 * ctx.motion * Math.sin(time * 3.1)) * light;
     },
     // 交给下一段：带微光的那一粒此刻在哪、往哪去
     leadState(t) {

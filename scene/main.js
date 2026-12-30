@@ -43,7 +43,8 @@ async function start() {
   const sky = new T.HemisphereLight(0x9cbff5, 0x3e679b, 1.02);
   scene.add(sun, sky);
   const camera = new T.PerspectiveCamera(38, 1, 0.035, 310);
-  const ctx = { T, scene, camera, renderer, canvas, map: haloTexture(), quality, sun, sky };
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const ctx = { T, scene, camera, renderer, canvas, map: haloTexture(), quality, sun, sky, motion: calm.matches ? .23 : 1 };
 
   const mounted = [];
   let active = null, nextIndex = 0, loading = null, prepared = null;
@@ -64,6 +65,7 @@ async function start() {
         detail: quality.detail,
         scale: quality.scale,
         ratio: renderer.getPixelRatio(),
+        motion: ctx.motion,
         calls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,
         state: active?.debug?.() ?? null,
@@ -113,6 +115,7 @@ async function start() {
 
   function tick(dt, draw = true) {
     stage.time += dt;
+    ctx.motion = T.MathUtils.lerp(ctx.motion, calm.matches ? .23 : 1, 1 - Math.exp(-dt * 6));
     for (const set of mounted) set.update(dt, { time: stage.time, active: set === active, draw });
     if (active?.done && !loading && nextIndex < SETS.length) {
       loading = enter(nextIndex)

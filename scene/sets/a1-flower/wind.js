@@ -49,10 +49,10 @@ export function createWind(ctx, wind) {
     update(t, dt) {
       const since = t - gustAt;
       const surge = since >= 0 ? since / .4 * Math.exp(1 - since / .4) * gustAmp : 0;   // 阵风：先冲一下再回落
-      flow += dt * (.35 + 2.2 * surge);
+      flow += dt * (.35 + 2.2 * surge) * ctx.motion;
       for (const material of materials) {
         material.uniforms.flow.value = flow;
-        material.uniforms.strength.value = .048 + .205 * surge;
+        material.uniforms.strength.value = .048 + .205 * surge * ctx.motion;
       }
     },
     dispose() {

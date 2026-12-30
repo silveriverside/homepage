@@ -137,7 +137,7 @@ export function createBlades(scene, wind) {
     clipping: true,
     clippingPlanes: [new T.Plane(new T.Vector3(0, 1, 0), 0)],
     uniforms: {
-      time: { value: 0 },
+      time: { value: 0 }, motion: { value: 1 },
       gustT: { value: -1 }, gustAmp: { value: 0 }, gustSpeed: { value: 6.2 },
       gustDir: { value: dir }, gustFrom: { value: Math.min(...along) - .3 },
     },
@@ -145,7 +145,7 @@ export function createBlades(scene, wind) {
       attribute vec3 root, ink;
       varying vec3 vInk;
       varying float vBend;
-      uniform float time, gustT, gustAmp, gustSpeed, gustFrom;
+      uniform float motion, time, gustT, gustAmp, gustSpeed, gustFrom;
       uniform vec2 gustDir;
       varying vec3 vColor;
       #include <clipping_planes_pars_vertex>
@@ -156,6 +156,7 @@ export function createBlades(scene, wind) {
         float env = tau > 0. ? tau / .3 * exp(1. - tau / .3) : 0.;
         float bend = .028 * sin(time * .9 + root.x * 1.9 + root.z * 1.3) + .011 * sin(time * 2.3 + root.x * 4.3)
                    + gustAmp * env * (.22 + .08 * sin(time * 6.3 + root.x * 5.1));
+        bend *= motion;
         p.xz += gustDir * (bend * flex);
         p.y -= .5 * bend * bend * flex;
         vColor = color;
@@ -206,8 +207,9 @@ export function createBlades(scene, wind) {
     from: material.uniforms.gustFrom.value,
     // 阵风从 t0 这一刻起，从迎风一侧扫进来
     gust(t0, strength) { gustAt = t0; gustAmp = strength; },
-    update(t) {
+    update(t, motion = 1) {
       material.uniforms.time.value = t;
+      material.uniforms.motion.value = motion;
       material.uniforms.gustT.value = gustAt === null ? -1 : t - gustAt;
       material.uniforms.gustAmp.value = gustAmp;
     },

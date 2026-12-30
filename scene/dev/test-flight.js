@@ -51,9 +51,9 @@ async function main() {
   const server = await serve();
   const http = 'http://127.0.0.1:' + server.address().port + '/scene/index.html';
   let browser;
-  async function open(url, viewport = size, hasTouch = false) {
+  async function open(url, viewport = size, hasTouch = false, reducedMotion = 'no-preference') {
     const local = url.startsWith('file:');
-    const page = await browser.newPage({ viewport, hasTouch, offline: local, deviceScaleFactor: 1 });
+    const page = await browser.newPage({ viewport, hasTouch, reducedMotion, offline: local, deviceScaleFactor: 1 });
     page.setDefaultTimeout(240000);
     page.on('pageerror', e => errors.push(e.message.slice(0,250)));
     page.on('console', m => {
@@ -252,6 +252,20 @@ async function main() {
       const next = await info(p);
       check('任意时长只走请求的秒数', Math.abs(next.time-orig.time-.013)<1e-8);
       check('超宽屏的飞行定帧仍有楼与种子', last.visibleHouse && inView(last));
+      await finish(p);
+    }
+    {
+      const p = await open(file+'?at=0&embed=1&q=low',phone,true,'reduce');
+      const first = await info(p);
+      await p.emulateMedia({reducedMotion:'no-preference'});
+      await run(p,1.2);
+      const full = await info(p);
+      await p.emulateMedia({reducedMotion:'reduce'});
+      const s = await run(p,31.9,true);
+      check('系统减少动态效果可在中途切换，降低摆幅与上升加速',
+        first.motion<.26 && full.motion>.98 && (await info(p)).motion<.26 && inView(s) && s.speed<1.13);
+      const hold = await run(p,13,true);
+      check('弱动态竖屏仍然能落书',onSheet(hold) && inView(hold));
       await finish(p);
     }
     check('所有页面、着色器与 WebGL 检查无错误', errors.length === 0);

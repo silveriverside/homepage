@@ -338,7 +338,7 @@ export function create(ctx) {
     // 镜头：第一批种子离开、访客停手后，原地转头看向湖面；水丘起来时贴近看，水退后拉开。
     moveCamera(dt);
     flower.update(t, hover, contact, guide, lift);
-    blades.update(t);
+    blades.update(t, ctx.motion);
     windStrokes.update(t, dt);
     eyes.update(t, dt, pointer, camera);
     backdrop.update(t, 1, 0);
@@ -385,8 +385,8 @@ export function create(ctx) {
     if (!press) approach += dt;
     const opening = wide * (1 - smooth(1.2, 6.58, approach)) * (1 - pan);
     eye.copy(EYE).lerp(FIRST_EYE, opening);
-    eye.x += .035 * Math.sin(t * .19) - parallax.x * .03;
-    eye.y += .012 * Math.sin(t * .23 + 1) + parallax.y * .02;
+    eye.x += ctx.motion*(.035 * Math.sin(t * .19) - parallax.x * .03);
+    eye.y += ctx.motion*(.012 * Math.sin(t * .23 + 1) + parallax.y * .02);
     eye.z -= .09 * smooth(0, 9, t) * (1 - pan);
     eye.lerp(SURGE_EYE, push * pan).lerp(homeEye, home);
     focus.lerpVectors(FOCUS, lakeFocus, pan).lerp(SURGE_FOCUS, push * pan).lerp(homeFocus, home);
@@ -395,12 +395,13 @@ export function create(ctx) {
     // 合浪时从绒球的右侧经过。收回时让花稍后才进前景，不让最近的绒丝横扫弧廊。
     eye.x -= .22 * crest;
     eye.x += .91 * smooth(2.45,3.12,emergence) * (1.-smooth(3.27,4.84,emergence));
-    eye.z += (4.21 - 3.51*wide) * crest;
+    eye.z += (4.21 - 3.51*wide + 3.47*(1-ctx.motion)*wide) * crest;
     focus.y += (2.88 + wide*1.85) * crest;
     focus.x -= .45 * crest;
-    eye.y += .39 * glimpse;
-    focus.y -= 1.04 * glimpse;
-    focus.x += .57 * glimpse;
+    const dip = glimpse * (.45+.55*ctx.motion);
+    eye.y += .39 * dip;
+    focus.y -= 1.04 * dip;
+    focus.x += .57 * dip;
     camera.position.copy(eye);
     camera.fov = T.MathUtils.lerp(fovFor(camera.aspect), 48.4, opening) + 8.91 * crest * wide;
     camera.updateProjectionMatrix();
@@ -440,7 +441,7 @@ export function create(ctx) {
       if (pose.others > 0) floatSeeds();
     }
     flower.carry(pose.seed, pose.rotation, pose.scale, t, pose.others, pose.light);
-    blades.update(t);
+    blades.update(t, ctx.motion);
     eyes.update(t, dt, pointer, camera);
     windStrokes.update(t, dt);
     backdrop.update(t, 1, 0);

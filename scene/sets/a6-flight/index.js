@@ -112,7 +112,8 @@ export function create(ctx, prepared) {
     steer.lerp(control, 1 - Math.exp(-4.3 * dt));
     const updraft = smooth(4.15,5.06,t) * (1 - smooth(6.11,7.15,t));
     const gust = smooth(11.2,12.49,t) * (1 - smooth(12.8,13.91,t));
-    speed = 1 + .48 * updraft + .33 * gust + sail * steer.y * .16;
+    const motion = ctx.motion;
+    speed = 1 + motion*(.48 * updraft + .33 * gust) + sail * steer.y * .16;
     t = Math.min(DOWN, t + speed * dt);
     seedPath(t, pose.seed);
     eyePath(t, eye);
@@ -120,14 +121,14 @@ export function create(ctx, prepared) {
     const near = smooth(12.7, 15.7, t);
     const strength = sail * (1 - smooth(9.96,13.74,t) * .82);
     const width = Math.min(1,camera.aspect / 1.4);
-    anchor.set(1.79 * width * steer.x, .92 * steer.y, .086 * Math.sin(2.8*t)).multiplyScalar(strength);
+    anchor.set(1.79 * width * steer.x, .92 * steer.y, .086 * motion * Math.sin(2.8*t)).multiplyScalar(strength);
     // 风沿着水面和高廊外侧走。贴水时压低的行程收短，转弯时向外绕，避开廊檐。
     const surface = smooth(.2,1.72,t) * (1 - smooth(3.77,5.31,t));
     const gallery = smooth(6.3,7.63,t) * (1 - smooth(8.71,9.92,t));
     if (anchor.y < 0) anchor.y *= 1 - .38 * surface - .18 * gallery;
     if (anchor.x < 0) anchor.z -= anchor.x * gallery * .62;
-    anchor.x += strength * .114 * Math.sin(3.1 * t);
-    anchor.y += strength * .14 * Math.sin(2.13 * t);
+    anchor.x += strength * motion * .114 * Math.sin(3.1 * t);
+    anchor.y += strength * motion * .14 * Math.sin(2.13 * t);
     pose.seed.add(anchor);
     eye.addScaledVector(anchor,.36);
     aim.addScaledVector(anchor,.52);
@@ -148,9 +149,10 @@ export function create(ctx, prepared) {
     const rest = smooth(16.3, CONTACT, t);
     const tip = smooth(CONTACT, DOWN - .16, t);
     const settle = (t-CONTACT) * 13;
-    const nod = t>CONTACT ? .091 * Math.sin(settle) * Math.exp(-settle * .19) : 0;
-    heading.set(.13 * Math.cos(t*2.8) * (1-rest) + .14*tip, .3*Math.sin(t*2.1)*(1-rest) + tip*.19,
-      -.19 * Math.sin(t*2.85) * (1-rest) - .21 * steer.x * strength - tip * 1.075 + nod);
+    const nod = t>CONTACT ? .091 * motion * Math.sin(settle) * Math.exp(-settle * .19) : 0;
+    const rustle = (1-rest) * motion;
+    heading.set(.13 * Math.cos(t*2.8) * rustle + .14*tip, .3*Math.sin(t*2.1)*rustle + tip*.19,
+      -.19 * Math.sin(t*2.85) * rustle - .21 * steer.x * strength - tip * 1.075 + nod);
     pose.rotation.copy(start.rotation).slerp(normal.setFromEuler(heading),turn);
     axis.set(0,1,0).applyQuaternion(pose.rotation).multiplyScalar(start.reach * scale);
     if (t >= CONTACT) pose.seed.copy(study.rest).add(axis);
