@@ -64,6 +64,8 @@ export function create(ctx) {
   let t = 0, hoverTarget = 0, hover = 0, idle = 0, done = false, firstAt = null, panAt = null, pan = 0;
   let press = null, blowAt = 0;
   let gust = null, nextGust = FIRST_GUST, gusts = 0, leadAt = null;
+  const breach = new T.Vector2(2.1, 18.6);
+  let glimpse = 0, openedAt = null;
   let lakeAt = null, lifted = 0, emergence = 0, energy = 0, peak = 0, drawing = false, lastPoint = null;
   const exit = { lead: null, kept: flower.kept, released: 0, total: SEEDS, guide: null, window: castle.window.clone(), emergence: 0, castle: false, stroke: 0 };
 
@@ -88,6 +90,10 @@ export function create(ctx) {
     lastPoint = p.clone();
     stroke.record(info.x / info.w, info.y / info.h, p);
     water.impulse(p.x, p.z);
+    if (emergence <= 0 && openedAt === null) {
+      openedAt = t;
+      breach.set(T.MathUtils.clamp(p.x, -1, 5), T.MathUtils.clamp(p.z, 16.6, 20.3));
+    }
   }
 
   // 没离开的种子里，离 dir 最近的前 count 粒
@@ -227,7 +233,7 @@ export function create(ctx) {
     }
 
     if (t >= nextGust && emergence < .25) startGust();
-    if (drawing && emergence >= DRAW_UNTIL) drawing = false;
+
     // 落到水里的种子各荡开一圈涟漪
     for (const landing of landings) {
       if (!landing.done && t >= landing.at) {
@@ -245,6 +251,13 @@ export function create(ctx) {
       peak = sim.peak;
     }
 
+    if (drawing && emergence >= DRAW_UNTIL) drawing = false;
+    // 拂水从落笔处透开，没落笔时风也会带来一次短暂的透视。
+    if (lakeAt !== null && openedAt === null && t - lakeAt > 1.15) openedAt = t;
+    const age = openedAt === null ? 0 : t - openedAt;
+    // 模拟在湖面时钟到 5.4 秒后才可能触发合浪，提前收拢透视，避免晚落笔时突然抬头。
+    const returnToLake = lakeAt === null ? 0 : smooth(4.12, 5.34, t - lakeAt);
+    glimpse = smooth(0, 1.41, age) * (1 - smooth(2.15, 3.51, age)) * (1 - returnToLake);
     // 触水时刻同时决定波源和落点。合浪传到落点后再托起，水退时迎来一股向外的回水。
     lifted = 0;
     for (const landing of landings) {
@@ -280,6 +293,9 @@ export function create(ctx) {
     eye.z -= .09 * smooth(0, 9, t) * (1 - pan);
     eye.lerp(SURGE_EYE, push * pan).lerp(homeEye, home);
     focus.lerpVectors(FOCUS, lakeFocus, pan).lerp(SURGE_FOCUS, push * pan).lerp(homeFocus, home);
+    eye.y += .39 * glimpse;
+    focus.y -= 1.04 * glimpse;
+    focus.x += .57 * glimpse;
     camera.position.copy(eye);
     camera.fov = fovFor(camera.aspect);
     camera.updateProjectionMatrix();
@@ -298,7 +314,7 @@ export function create(ctx) {
     backdrop.update(t, 1, 0);   // 镜头摆好之后再摆背景
     trace(emergence);            // 访客画的那一笔留在水面上，水丘起来时淡掉
     castle.update(emergence, 0, t, Infinity);
-    if (env?.draw !== false) water.render(t, emergence);   // 出画面之前，先从镜像相机画一遍倒影
+    if (env?.draw !== false) water.render(t, emergence, glimpse, breach);   // 出画面之前，先从镜像相机画一遍倒影
 
     if (leadAt !== null) exit.lead = flower.leadState(t);
     exit.emergence = emergence;
@@ -318,7 +334,7 @@ export function create(ctx) {
       released: exit.released, total: SEEDS, lead: leadAt, leadAge: leadAt === null ? null : t - leadAt, done,
       modes: Array.from(flower.modes).reduce((count, mode, i) => { if (flower.isReleased(i)) count[mode]++; return count; }, [0, 0, 0, 0]),
       landed: landings.filter((l) => l.done).length, lifted, eyes: eyes.state,
-      lake: lakeAt, emergence, energy, peak, drawing, stroke: stroke.count(), castle: emergence >= 2.46,
+      lake: lakeAt, glimpse, emergence, energy, peak, drawing, stroke: stroke.count(), castle: emergence >= 2.46,
       exit: exit.lead && { p: exit.lead.position.toArray(), v: exit.lead.velocity.toArray() },
     }),
     dispose() {

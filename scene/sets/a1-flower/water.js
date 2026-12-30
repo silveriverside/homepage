@@ -4,6 +4,7 @@
 import * as T from 'three';
 import { V } from '../../lib/geometry.js';
 import { pigment } from './pigment.js';
+import { depths } from './depths.js';
 import { basin, cells } from './waves.js';
 
 const NOISE = `
@@ -81,7 +82,8 @@ const FRAGMENT = NOISE + `
 varying vec3 world, slope;
 uniform sampler2D reflection, through, field, paint;
 uniform vec2 resolution, home;
-uniform float time, horizon, sunX, sunGlow, emergence, raw;
+uniform float time, horizon, sunX, sunGlow, emergence, raw, glimpse;
+uniform vec2 breach;
 void main() {
   vec2 uv = gl_FragCoord.xy / resolution;
   // 调试：?water=raw 时直接显示未加笔触的倒影，用来对位置
@@ -134,6 +136,23 @@ void main() {
   col += honey * path * (.032 + .083 * tooth + .35 * bristle) * (.78 + .22 * graze);
   col += vec3(.034, .057, .071) * (tooth * .63 + bristle * .84) * (.26 + graze);
   col = mix(col, vec3(.095, .139, .171), .23 * (1. - smoothstep(0., .037, below)));
+  // 拂水时在波前后露出远近不同的建筑。保留波纹和光斑，等水合上，才让那扇窗回到倒影中。
+  if (glimpse > .001) {
+    float ray = n(p * vec2(.29, .097) - time * vec2(.043, .12));
+    float curtain = n(vec2(p.x * .83 + .29 * p.y, p.y * .42 + time * .29));
+    float caustic = (ray - .5) * .29 + .13 * (curtain - .5) + .089 * b;
+    vec2 spread = (p - breach) / vec2(7.9, 6.2);
+    float hole = 1. - smoothstep(.13, .95, length(spread) + caustic + .4 - glimpse * .97 - .5 * length(h.yz));
+    float reveal = hole * glimpse * smoothstep(.035, .113, below);
+    vec2 refractAt = uv + vec2(.18 * offset.x, -.31 * offset.y) + vec2(.005 * b,.006 * a);
+    vec3 still = texture2D(through, clamp(refractAt,.001,.999)).rgb;
+    float shaft = smoothstep(.47,.91, ray + .12 * b);
+    still *= vec3(.67,.81,1.) * (.82 + .48 * shaft);
+    float sunbeam = n(vec2(7.2 * p.x + 2.9 * p.y - time * .17, p.y * .13));
+    still += vec3(.016,.067,.105) * shaft * (.42 + .51 * curtain + .43 * sunbeam);
+    still += vec3(.009,.024,.033) * (1. - smoothstep(.14,.55,below));
+    col = mix(col, still, (.9 + .079 * shaft) * reveal);
+  }
   // 厚水吃掉暖色，薄处留下背光。笔触随表面倾角从横向反光转成下淌的水丝。
   if (world.y > .012 && emergence > .001 && emergence < 4.5) {
     float y = world.y;
@@ -194,7 +213,9 @@ export function createWater(ctx, { backdrop, castle }) {
   const hdr = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
   const type = hdr ? T.HalfFloatType : T.UnsignedByteType;
   const target = new T.WebGLRenderTarget(1, 1, { type });
+  // 湖底和水丘不会同时出现，复用一张离屏画布。
   const through = new T.WebGLRenderTarget(1, 1, { type });
+  const below = depths(castle.group, ctx.map, quality.detail > 0);
   const twin = camera.clone();
   const size = new T.Vector2(), forward = V();
   const home = castle.offset;
@@ -214,6 +235,8 @@ export function createWater(ctx, { backdrop, castle }) {
     sunX: { value: 0.7 },
     sunGlow: { value: 1 },
     emergence: { value: 0 },
+    glimpse: { value: 0 },
+    breach: { value: new T.Vector2() },
     bias: { value: 0 },
     home: { value: new T.Vector2(home.x, home.z) },
     raw: { value: new URLSearchParams(location.search).get('water') === 'raw' ? 1 : 0 },
@@ -249,7 +272,9 @@ export function createWater(ctx, { backdrop, castle }) {
       return state;
     },
     // 在主画面渲染之前调用：先从镜像相机画一遍倒影；水丘期间再画一遍「透过水帘看到的城堡」
-    render(time, emergence = 0) {
+    render(time, emergence, glimpse, breach) {
+      uniforms.glimpse.value = glimpse;
+      uniforms.breach.value.copy(breach);
       uniforms.time.value = time;
       uniforms.emergence.value = emergence;
       renderer.getDrawingBufferSize(size);
@@ -280,7 +305,12 @@ export function createWater(ctx, { backdrop, castle }) {
       renderer.setRenderTarget(null);
 
       backdrop.aim(camera);
-      if (emergence > 0.001 && emergence < 4.5) {
+      if (glimpse > .001) {
+        below.update(time);
+        renderer.setRenderTarget(through);
+        renderer.render(below.scene, camera);
+        renderer.setRenderTarget(null);
+      } else if (emergence > 0.001 && emergence < 4.5) {
         const mask = camera.layers.mask;
         camera.layers.set(1);
         try {
@@ -303,6 +333,7 @@ export function createWater(ctx, { backdrop, castle }) {
       field.dispose();
       target.dispose();
       through.dispose();
+      below.dispose();
     },
   };
 }

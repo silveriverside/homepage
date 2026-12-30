@@ -191,8 +191,12 @@ function serve() {
     const speed = s.exit ? Math.hypot(...s.exit.v) : 0;
     check('镜头已摇向湖面；带微光的那一粒交出位置与速度', s.pan === 1 && s.done === false && s.exit && s.exit.p.every(Number.isFinite) && speed < 3, 'pan=' + s.pan + ' speed=' + speed.toFixed(2));
     check('离开的种子有去处：盘旋、落水、导引、飘走', s.modes[0] + s.modes[1] + s.modes[2] + s.modes[3] === s.released && s.modes[0] > 0 && s.modes[1] > 0 && s.modes[2] === 1 && s.modes[3] > 0, JSON.stringify(s.modes));
-    await advance(page, 5);
+    await advance(page, 2, true);
     s = await state(page);
+    check('拂开水纹，湖底短暂显现，岸上仍空', s.glimpse > .88 && !s.castle, 'glimpse=' + s.glimpse.toFixed(2));
+    await advance(page, 3);
+    s = await state(page);
+    check('水在合浪之前合上', s.glimpse === 0 && s.emergence === 0);
     check('16 秒后：还有种子留在空中，已有种子落到水里荡开涟漪', s.gusts >= 3 && s.modes[0] > 0 && s.landed >= 1 && s.released > 5, 'gusts=' + s.gusts + ' modes=' + JSON.stringify(s.modes) + ' landed=' + s.landed);
     check('湖面阶段已开始：画外来的波到了，尚未起水丘', s.lake !== null && s.emergence === 0 && s.energy > 0 && s.castle === false, 'energy=' + s.energy.toFixed(2));
     await advance(page, 2.6, true);
@@ -222,6 +226,7 @@ function serve() {
     await advance(page, 0.2);
     let s = await state(page);
     check('摇定之后在湖上画一笔：留下笔迹并激起波纹', s.stroke >= 3 && s.peak > 0.02 && s.drawing === false, 'stroke=' + s.stroke + ' peak=' + s.peak.toFixed(3));
+    check('落笔时透出湖底，仍能收笔', s.glimpse > .25 && !s.drawing);
     const before = s.stroke;
     await page.mouse.move(300, 420);
     await page.mouse.down();
