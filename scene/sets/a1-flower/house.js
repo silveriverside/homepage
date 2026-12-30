@@ -50,6 +50,7 @@ function surface(drain,roof = false) {
       diffuseColor.rgb *= mix(vec3(1.), vec3(.37,.59,.55), damp);
       // 旧屋的窗台和侧墙随镜头靠近。窄缝遮光，透明处和铜边吃到屋里的灯光。
       vec3 ledge = vStone - vec3(-2.85,1.065,3.9);
+      float closeWood = 1.-smoothstep(.0024,.012,max(fwidth(ledge.x),fwidth(ledge.z)));
       float room = 1.-smoothstep(.78,1.36,length(ledge.xz));
       if(room > .001) {
         float top = room * (1.-smoothstep(.001,.013,abs(ledge.y))) * (1.-smoothstep(.6,.63,abs(ledge.x)));
@@ -58,10 +59,32 @@ function surface(drain,roof = false) {
         vec2 atlas = max(vec2(0.),abs(ledge.xz-vec2(0.,-.353))-vec2(.247,.177));
         float dark = max(exp(-cup*cup*352.), max(exp(-dot(atlas,atlas)*1380.),exp(-dot(bound,bound)*1790.)));
         diffuseColor.rgb *= 1.-.81 * dark * top;
+        // 锯出的纹理沿着窗沿，积水在迎风的一边。两只器物压住反光，往里到摊开的书就干了。
+        vec2 wood = ledge.xz * vec2(7.1,23.);
+        float swale = fleck(wood*.37) + .17*fleck(wood*1.79);
+        float oak = fleck(vec2(wood.x,wood.y*7.1+5.4*swale));
+        float edge = smoothstep(-.062,.14,ledge.z);
+        float puddle = smoothstep(.46,.68,swale+.17*oak-.11) * edge * (1.-dark);
+        float ridge = smoothstep(.058,.23,ledge.z) * fleck(wood * vec2(3.9,2.4));
+        vec2 lampSpot = (ledge.xz - vec2(-.184,.098)) * vec2(6.77,2.32);
+        float angle = pow(1.-min(1.,abs(dot(normalize(vViewPosition), normalize(vNormal)))),3.);
+        float light = exp(-dot(lampSpot,lampSpot)) * (.33+.67*oak);
+        float oil = smoothstep(.67,.92,ridge+.19*oak);
+        vec3 honey = vec3(.99,.58,.16) * light + vec3(.128,.216,.304)*(.14+angle);
+        float board = top * (1.-dark);
+        float varnish = closeWood*(.5*oil+.83*puddle);
+        diffuseColor.rgb *= 1.-top*(.28*varnish+.32*(.89-oak)*closeWood);
+        totalEmissiveRadiance += board * honey * (.18 + .8*varnish);
         vec3 shift=ledge-vec3(-.22,.29,-.86);
         float direct = max(0.,1.-length(shift)*.91);
         float beam = smoothstep(-.1,.22,ledge.y) * (1.-smoothstep(.42,.88,ledge.y));
-        totalEmissiveRadiance += vec3(.59,.214,.051) * (1.-dark) * top*(.11+.34*direct);
+        totalEmissiveRadiance += vec3(.59,.214,.051) * board * (.079+.35*direct) * (.61+.43*oak);
+        // 不规则的退水线。墙脚有溅上去的水斑，两侧窗框留着深色的水痕。
+        float wall = room * smoothstep(-.13,-.024,ledge.z) * (1.-smoothstep(.042,.1,ledge.z));
+        float ran = fleck(vec2(ledge.x*55.,ledge.y*4.3+runoff*.28));
+        float base = 1.-smoothstep(-.29,-.11,ledge.y+.062*ran);
+        diffuseColor.rgb *= 1.-wall*(.31*base+.19*smoothstep(.61,.91,ran));
+        totalEmissiveRadiance += vec3(.05,.037,.028)*room*max(0.,.62-abs(ledge.x))*smoothstep(.47,.99,ledge.y);
         totalEmissiveRadiance += vec3(.15,.046,.016)*room*beam*max(.0,.87-abs(ledge.x)) * .81;
       }
     `) + `
@@ -104,15 +127,57 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
     `);
   };
   // 只调节首窗的透光。灯芯本身不会跟窗扇转动。
+  const wetGlass = {value:0};
   const warmPane = new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true});
   warmPane.onBeforeCompile = shader => {
-    shader.vertexShader='varying vec2 glazing;\n' + shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\n glazing = position.xy;');
-    shader.fragmentShader='varying vec2 glazing;\n' + shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.uniforms.wetGlass = wetGlass;
+    shader.vertexShader='varying vec3 glazing;\n' + shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n glazing = position;');
+    shader.fragmentShader=`varying vec3 glazing;
+      uniform float wetGlass;
+      float mottled(vec2 p) {
+        vec3 h=fract(p.xyx*vec3(.1031,.1030,.0973));
+        h+=dot(h,h.yzx+33.33);
+        return fract((h.x+h.y)*h.z);
+      }
+      // 水只落在外表面，随着窗扇一起转动。较大的水珠逐渐下滑，留一段亮痕。
+      vec3 glassDrop(vec2 st, float t) {
+        vec2 cell=floor(st), q=fract(st)-.5;
+        float k=mottled(cell);
+        float age=fract(t*(.076+.039*k)+17.*k);
+        float wake=smoothstep(.62,.95,age);
+        q.x-=(mottled(cell+13.)-.5)*.58;
+        q.y-=(mottled(cell+7.)-.5)*.18+.24-.55*wake;
+        float s=(.027+.115*k*k)*(.64+.36*smoothstep(.1,.49,age));
+        q.x*=1.+.21*age;
+        float show=smoothstep(.04,.17,age)*(1.-smoothstep(.91,1.,age))*smoothstep(.15,.64,k);
+        float d=length(q);
+        float w=max(.007,fwidth(d));
+        float bead=(1.-smoothstep(s-.5*w,s+.5*w,d))*show;
+        float thread=(1.-smoothstep(.006,.018+w,abs(q.x)))*smoothstep(0.,.04,q.y)
+            *(1.-smoothstep(.0,.38*wake+.003,q.y))*show*wake;
+        vec2 ball=q/s;
+        float light=1.-smoothstep(.08,.52+w/s,length(ball-vec2(-.32,.46)));
+        float ring=smoothstep(.46,1.,d/s)*(.5-.45*ball.y);
+        return vec3(bead, bead*(light+.55*ring), thread);
+      }
+    ` + shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       float rim = smoothstep(.11,.41,abs(glazing.y));
       float streak = sin(glazing.x * 222. + .9 * sin(glazing.y * 21.));
       diffuseColor.rgb *= 1. - .4 * rim + .018 * streak;
+      // 微小偏角打破水痕整齐的行列。
+      vec2 uv = glazing.xy * vec2(12.5,8.7);
+      float detail = 1.-smoothstep(.08,.34,length(fwidth(uv)));
+      uv.y += 2.6*mottled(vec2(floor(uv.x),.4));
+      vec3 film=glassDrop(uv,wetGlass);
+      film+=glassDrop(uv*vec2(1.87,2.32)+.63,wetGlass*.54)*.46;
+      film *= detail * step(-.008,glazing.z);
+      float sky=smoothstep(-.37,.24,glazing.y);
+      float oblique=1.-opacity;
+      diffuseColor.rgb *= 1.-.36*film.x;
+      diffuseColor.rgb += vec3(.55,.76,1.) * (.19*sky*oblique + .87*film.y + .21*film.z);
+      diffuseColor.a = clamp(diffuseColor.a + .66*film.x + .24*film.z,0.,1.);
     `);
   };
   const chalk = 0xc1bdb6, sand = 0xaaa4a3, old = 0x766b69, mortar = 0x494556;
@@ -225,11 +290,26 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
         for (const a of [-.5, .19, .5]) sash.box(wood, mid, a * h, .016, .51, .024, .037);
         for (const a of [-1,1]) sash.box(gold, -.053*s, a*.31, .039, .092,.024,.011);
         sash.box(gold,-.46*s,-.11,.04,.02,.084,.014);
+        for(const yPin of [-.31,.31]) {
+          for (const d of [-1,1]) sash.rock(0xf5c76f,(-.05+d*.024)*s,yPin,.045,.0052,.0049,.0049);
+          sash.beam(0xd59b48,V(0,yPin-.034,.04),V(0,yPin+.034,.04),.009);
+        }
+        sash.beam(0xefbc66,V(-.46*s,-.116,.04),V(-.46*s,-.116,.066),.0068);
+        sash.beam(0xbd8947,V(-.46*s,-.12,.064),V(-.46*s,-.079,.065),.006);
+        for(const k of [0,1]) sash.box(0x976337,-s*(.017+.476*k),0,.0288,.0024,.86,.002);
+        for(const k of [-1,1]) sash.box(0x754838,mid,h*.19+k*.017,.031,.49,.004,.004);
         sash.mesh(leaf,stone,false);
         glazing.mesh(leaf,warmPane,false);
         root.add(leaf);
-        wall.box(green,x+s*w*.719,y,z+.12,w*.34,h,.05,0,-s*.23);
-        for(let i=0;i<10;i++) wall.box(0x347378,x+s*w*.719,y+h*(i/10-.46),z+.151,w*.31,.032,.04,0,-s*.23);
+        const shutter=x+s*w*.719;
+        wall.box(green,shutter,y,z+.12,w*.34,h,.05,0,-s*.23);
+        for(let i=0;i<10;i++) {
+          const at = y+h*(i/10-.46);
+          const zLou = z+.169;
+          wall.box(i%4 ? 0x347378:0x376968,shutter,at,zLou,w*.309,.041,.044,0,-s*.23);
+          wall.box(0x639796,shutter,at+.017,zLou+.021,w*.306,.004,.008,0,-s*.23);
+          wall.box(0x143632,shutter,at-.019,zLou+.013,w*.31,.007,.024,0,-s*.23);
+        }
       }
       sillGlow = lamp(root,halo,V(x,y,z+.24),3.5,.78);
       wall.box(wood,x,y-h*.5-.04,z-.23,1.31,.062,.98);
@@ -238,16 +318,40 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
         const p=V(x+.56*s,y-h*.5-.062,z+.202);
         line(p,p.clone().add(V(0,-.123,-.174)),wood,.025);
         wall.box(gold,p.x,p.y-.002,p.z,.064,.019,.064);
-        for (let i=0;i<3;i++) {
-          const a=x+s*(.564+i*.124);
-          wall.box(gold,a,y+.309,z+.211,.013,.016,.011);
-          wall.box(gold,a,y-.297,z+.211,.013,.016,.011);
-        }
-        for (const a of [-1,1]) wall.box(wood,x+s*w*.719,y+a*.389,z+.178,.338,.022,.023,0,-s*.23);
+        const shutter=x+s*w*.719;
         for (const a of [-1,1]) {
-          wall.box(green,x+s*w*.719+a*.156,y,z+.162+a*s*.036,.026,h,.044);
+          wall.box(0x204841,shutter+a*s*.16,y,z+.172+a*.037,.026,h,.068,0,-s*.23);
+          wall.box(0x427168,shutter+a*s*.16,y,z+.207+a*.037,.019,h,.004,0,-s*.23);
+        }
+        for (const side of [-1,1]) {
+          const at=y+side*.387;
+          wall.box(wood,shutter,at,z+.211,.347,.042,.029,0,-s*.23);
+          wall.box(0x94612f,shutter,at,z+.226,.346,.018,.004,0,-s*.23);
+          for(let j=0;j<3;j++) {
+            const t=(j-1)*.137, u=shutter+t*s, v=z+.228+t*.234;
+            wall.rock(0xd1a161,u,at,v,.007,.006,.009,t);
+          }
+        }
+        for(const hPin of [-.31,.31]) {
+          const at=x+.532*s;
+          wall.box(0x865e3d,at,y+hPin,z+.127,.096,.035,.009);
+          wall.box(0xd8a55b,at,y+hPin,z+.132,.078,.008,.004);
+          line(V(at,y+hPin-.037,z+.139),V(at,y+hPin+.037,z+.139),gold,.012);
         }
       }
+      // 窗楣的老铜条与窗台两端磨光的包角。水只挂在下唇。
+      for (const s of [-1,1]) {
+        const u=x+s*.579;
+        wall.box(0xa46e35,u,y-h*.5-.039,z+.228,.045,.062,.071);
+        wall.box(0xeab769,u,y-h*.5-.039,z+.264,.02,.016,.006);
+        for(const a of [-1,1]) {
+          const dy=y+h*.5+.051;
+          wall.box(0x945836,u,dy+a*.028,z+.172,.088,.009,.014);
+          wall.rock(gold,u,dy+a*.025,z+.182,.006,.007,.008);
+        }
+      }
+      wall.box(0x86532e,x,y+h*.5+.045,z+.172,1.12,.009,.011);
+      wall.box(0x3e2522,x,y+h*.5+.015,z+.151,1.27,.013,.044);
       wall.box(0x99714b,x,y-h*.5-.006,z-.22,1.21,.012,.96);
       const heights=Array.from({length:5},()=>.22+rng()*.15);
       bowl=sill(root,x,y-h/2,z,heights,lite);
@@ -510,10 +614,6 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
       line(V(x,.247,z),V(x+.006,.247,z-.085*detail()),dark,.002);
     }
     for(const s of [-1,1]) {
-      for(let i=0;i<8;i++) {
-        const x=-2.85+s*(.63+.069*i);
-        for(const h of [1.04,1.95]) wall.rock(gold,x,h,4.079,.009,.009,.011,h);
-      }
       for(let i=0;i<7;i++) {
         const a=V(-2.85+s*1.212,.94+i*.152,3.995);
         line(a,a.clone().add(V(s*.017,.109,0)),dark,.004);
@@ -724,7 +824,8 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
     for (const [material, glow] of lanterns) material.opacity = glow * dusk;
     sillGlow.material.opacity = .78 * (1 - smooth(0,.75,air));
     warmPane.color.set(0xfff7e1).lerp(cold, smooth(.03,.87,air));
-    warmPane.opacity = 1 - .68 * smooth(.03,.91,air);
+    warmPane.opacity = 1 - .78 * smooth(.03,.91,air);
+    wetGlass.value = Math.max(0,progress-2.46);
     drain.value=Math.max(0,progress-2.46);
     runoff(progress, inside);
     open(push,time,openedAt);
@@ -784,11 +885,16 @@ const swing=q=>-.08-Math.sin(q*Math.PI*3)*.34*(1-q);
 function eaveWater(root, lips, lite) {
   const rng = random(11342);
   const sources = lips.map(({point,near}) => ({
-    point, near, radius: near ? .007 + .006*rng() : .018 + .013*rng(),
+    point, near, radius: near ? .0052 + .0047*rng() : .018 + .013*rng(),
     lag: .21*rng(), phase: rng(), rate: 1.32 + .87*rng(),
     end: near ? 18.1 + rng()*3 : 7.1 + rng()*3.4,
     floor: near ? .75 : Math.max(0, point.y - 1.45 - 2.63*rng()),
   }));
+  // 横着的铜包边聚水，滴子依次离开窗台底部。和瓦上同一份时钟、同一套落体。
+  for(const offset of [-.53,-.33,-.284,-.132,.076,.155,.42,.521]) {
+    sources.push({point:V(-2.85+offset,.998,4.145),near:true,radius:.0048+.003*rng(),
+      lag:rng()*.26,phase:rng(),rate:.76+.46*rng(),end:20.1+rng()*1.9,floor:.75});
+  }
   const drops = ringWater(root, sources.length * 8, lite);
   const p = V();
   return (progress, inside) => {
@@ -841,17 +947,19 @@ function ringWater(root, capacity=48, lite=false){
     transparent:true,depthWrite:false,
     vertexShader:`varying vec3 n;
       void main(){
-        n=normalMatrix*normalize(mat3(instanceMatrix)*normal);
+        // 椭球的法线按三个主轴的倒数缩放。
+        vec3 size=vec3(instanceMatrix[0].x,instanceMatrix[1].y,instanceMatrix[2].z);
+        n=normalMatrix*normalize(normal/max(size,vec3(.00001)));
         gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
       }`,
     fragmentShader:`varying vec3 n;
       void main(){
         vec3 u=normalize(n);
-        float edge=pow(1.-abs(u.z),2.);
+        float edge=pow(max(0.,1.-abs(u.z)),2.);
         float glint=pow(max(0.,dot(u,normalize(vec3(-.52,.65,1.)))),12.);
         vec3 c=mix(vec3(.009,.037,.054),vec3(.47,.81,.99),edge);
         c+=vec3(1.,.89,.66)*(2.1*glint+.43*smoothstep(.49,.94,-u.y));
-        gl_FragColor=vec4(c,.69+.26*edge+.29*glint);
+        gl_FragColor=vec4(c,.39+.36*edge+.57*glint);
         #include <colorspace_fragment>
       }`
   });

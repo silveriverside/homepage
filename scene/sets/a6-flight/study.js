@@ -73,6 +73,13 @@ function aged() {
       float glass=1.-smoothstep(.027,.039,length(lacquer.xz));
       glass *= smoothstep(-.41,-.401,surface.y) * (1.-smoothstep(-.367,-.361,surface.y));
       diffuseColor.rgb+=vec3(.12,.095,.06)*glass*pow(max(dot(facet,normalize(vec3(-.4,.05,1.))),0.),24.);
+      if (surface.y > .42) {
+        float sky = smoothstep(.42,.61,surface.y)*smoothstep(-1.62,.08,surface.z);
+        float shaft = 1. - smoothstep(.14,.62,abs(surface.x+.39*surface.z));
+        float panel = .54 + .38*oak + .29*grain;
+        diffuseColor.rgb += sky*panel*vec3(.016,.027,.048)*(.33 + .67*shaft);
+        diffuseColor.rgb *= 1.-.23*smoothstep(.31,.61,surface.y)*wall;
+      }
       diffuseColor.rgb += goldLine*vec3(.04,.015,.006)*(.12+.88*grain);
       diffuseColor.rgb += vec3(.007, .006, .012) * (1. - smoothstep(-1.6,-.3,surface.z));
     `);
@@ -107,6 +114,28 @@ function furnish(room, map, lite) {
         }
         u+=width+.002;
       }
+    }
+  }
+  // 书架上缘与屋顶之间有一小段退台，承接窗外的冷光。能看见梁底，也能看见屋内的纵深。
+  for (let j=0; j<3; j++) {
+    const x=(j-1)*.723;
+    objects.box(walnut,x,.666,-1.504,.726,.049,.312);
+    objects.box(timber,x,.671,-1.344,.729,.016,.013);
+    objects.box(brass,x,.649,-1.358,.688,.003,.027);
+    for (let k=0;k<11;k++) objects.box(0x7e4926,x+.0602*(k-5),.634,-1.4,.032,.018,.057);
+  }
+  for (let j=0;j<13;j++) {
+    const x=.174*(j-6);
+    objects.box(j%3===0?0x715041:0x7b5642,x,.632,-.653,.17,.026,1.27);
+    if(!lite) objects.box(0x90563a,x-.072,.617,-.653,.004,.006,1.26);
+  }
+  for (const z of [-.209,-.804,-1.263]) {
+    objects.box(walnut,0,.602,z,2.29,.074,.07);
+    objects.box(timber,0,.563,z,2.24,.01,.074);
+    objects.box(0xcc8741,0,.566,z+.038,2.24,.006,.005);
+    for (let k=-3;k<=3;k++) {
+      objects.box(0x7c4532,k*.349,.593,z,.06,.081,.081);
+      objects.box(brass,k*.349,.554,z,.034,.008,.036);
     }
   }
   // 梯子、横梁和窗台后的一张长桌。

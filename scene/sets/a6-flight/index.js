@@ -133,6 +133,9 @@ export function create(ctx, prepared) {
     aim.addScaledVector(anchor,.52);
     // 竖屏让目光跟到绒丝末端，留出它倒向右页的空间。
     aim.x += .102 * (1-width) * smooth(16.5,DOWN,t);
+    // 穿窗时提前跟向灯下。窄屏原来会有近四分之一的画面看着黑暗的天花板。
+    const glance = smooth(13.41,14.98,t) * (1-smooth(15.38,16.71,t));
+    aim.y -= .114 * (1-width) * glance;
     const turn = smooth(.2,1.8,t);
     const scale = 1 - .22 * smooth(1.,5.5,t) - .42 * smooth(9.,13.6,t) - (.36 - REST_SIZE) * smooth(13.5,16.3,t);
     pose.scale = scale;
@@ -156,7 +159,7 @@ export function create(ctx, prepared) {
     const initial = 2 * Math.atan(.344 * Math.max(1, 1.32 / camera.aspect)) * 180 / Math.PI;
     const moving = 47.5 + (1-width) * (1 - .31 * near) * 49.9 - 4.5 * smooth(16.12,DOWN,t) * width;
     camera.fov = T.MathUtils.lerp(Math.min(78, initial), moving, smooth(1.,5.3,t));
-    camera.fov = Math.min(78, camera.fov);
+    camera.fov = Math.min(78, camera.fov - 9 * glance * (1-width));
     camera.updateProjectionMatrix();
     camera.lookAt(aim);
     camera.updateMatrixWorld();
