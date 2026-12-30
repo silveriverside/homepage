@@ -177,7 +177,7 @@ export function create(ctx, prepared) {
     dispose() { study?.dispose(); },
     debug() {
       const point = pose.seed;
-      return { castle: lake.castle, emergence: lake.emergence, flight: +t.toFixed(3), elapsed, speed, air: pose.air, scale: pose.scale, steer: steer.toArray(),
+      return { castle: lake.castle, emergence: lake.emergence, peak: lake.peak, flight: +t.toFixed(3), elapsed, speed, air: pose.air, scale: pose.scale, steer: steer.toArray(),
         lead: point.toArray(), projected: projected.copy(point).project(camera).toArray(), eye: camera.position.toArray(),
         visibleHouse: lake.visible(), crossing: point.z < aperture.z, rising: altitude, stroke: exit.stroke.count(), ink: study.ink,
         target: study.rest.toArray(), foot: foot.toArray(), contact: t >= CONTACT, landed: t >= DOWN, done: t >= DOWN };

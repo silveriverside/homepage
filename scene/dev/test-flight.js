@@ -181,6 +181,7 @@ async function main() {
       });
       check('交接一帧的位置连续', frame && delta(frame.prev.p,frame.now.lead) < .026, frame?.now.flight);
       const fly = await run(p,2.6,true);
+      check('交接后波纹仍在传播', fly.peak>0 && fly.peak!==frame.now.peak);
       check('真实笔迹随同一粒种子进入下一段', fly.visibleHouse && fly.stroke === water.stroke && fly.ink === water.stroke);
       await p.mouse.move(81,464);
       await p.mouse.down();
@@ -192,6 +193,7 @@ async function main() {
       const up = await run(p,.74);
       check('放开后回到风里', Math.abs(up.steer[0]) < .06 && up.speed > 1.1 && up.rising > 0);
       const win = await run(p,8.27,true);
+      check('回水在入窗前安静下来', win.peak===0);
       check('窗扇已开，种子仍在画内', win.air > .83 && inView(win),win.flight);
       const at = await run(p,5.2,true);
       const more = await run(p,.67);

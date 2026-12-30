@@ -333,7 +333,22 @@ export function create(ctx) {
     // 风开的第一道缝合上后，迟来的手也能拨开一小片。合浪前把视线交回水面。
     response += (.78 * (1-smooth(.36,1.43,after)) - response) * (1-Math.exp(-dt*4.28));
     glimpse = Math.max(windGap, response) * (1 - returnToLake);
-    // 触水时刻同时决定波源和落点。合浪传到落点后再托起，水退时迎来一股向外的回水。
+    floatSeeds();
+
+    // 镜头：第一批种子离开、访客停手后，原地转头看向湖面；水丘起来时贴近看，水退后拉开。
+    moveCamera(dt);
+    flower.update(t, hover, contact, guide, lift);
+    blades.update(t);
+    windStrokes.update(t, dt);
+    eyes.update(t, dt, pointer, camera);
+    backdrop.update(t, 1, 0);
+    castle.update(emergence, 0, t, Infinity);
+    if (env.draw) water.render(t, emergence, glimpse, breach);
+    handover();
+  }
+
+  // 触水时刻同时决定波源和落点。合浪传到落点后再托起，水退时迎来一股向外的回水。
+  function floatSeeds() {
     lifted = 0;
     for (const landing of landings) {
       const { i, x, z, at } = landing;
@@ -347,8 +362,10 @@ export function create(ctx) {
       flower.floatOnLake(i, skim + rise, takeoff, t - at, emergence);
       if (rise > .23) lifted++;
     }
+  }
 
-    // 镜头：第一批种子离开、访客停手后，原地转头看向湖面；水丘起来时贴近看，水退后拉开。
+  let lift = 0;
+  function moveCamera(dt) {
     // 相机平时不挪位置，近景草叶就仍在两角。另有极慢的推近与漂移，随指针有一点点视差。
     if (firstAt === null && exit.released >= 3) firstAt = t;
     if (panAt === null && !press && firstAt !== null && (byHand || t>=HELD_OPEN)
@@ -375,7 +392,9 @@ export function create(ctx) {
     focus.lerpVectors(FOCUS, lakeFocus, pan).lerp(SURGE_FOCUS, push * pan).lerp(homeFocus, home);
     focus.x += .32 * wide * (1 - pan);
     focus.lerp(FIRST_FOCUS, opening);
-    eye.x -= 1.34 * crest;
+    // 合浪时从绒球的右侧经过。收回时让花稍后才进前景，不让最近的绒丝横扫弧廊。
+    eye.x -= .22 * crest;
+    eye.x += .91 * smooth(2.45,3.12,emergence) * (1.-smooth(3.27,4.84,emergence));
     eye.z += (4.21 - 3.51*wide) * crest;
     focus.y += (2.88 + wide*1.85) * crest;
     focus.x -= .45 * crest;
@@ -390,19 +409,14 @@ export function create(ctx) {
     // 导引点：最早那扇窗的倒影落在水面的位置，带微光的那粒种子悬在它上方；水丘起来时，空中的种子被托高
     const k = (camera.position.y - GUIDE_HEIGHT) / (camera.position.y + castle.window.y);
     guide.set(castle.window.x, -castle.window.y, castle.window.z).sub(camera.position).multiplyScalar(k).add(camera.position);
-    const lift = 1.6 * smooth(0, 2.2, emergence) * (1 - .45 * smooth(2.6, 4.6, emergence));
-    exit.guide = guide.clone();
+    lift = 1.6 * smooth(0, 2.2, emergence) * (1 - .45 * smooth(2.6, 4.6, emergence));
+    exit.guide = guide;
+  }
 
-    flower.update(t, hover, contact, guide, lift);
-    blades.update(t);
-    windStrokes.update(t, dt);
-    eyes.update(t, dt, pointer, camera);
-    backdrop.update(t, 1, 0);   // 镜头摆好之后再摆背景
-    castle.update(emergence, 0, t, Infinity);
-    if (env?.draw !== false) water.render(t, emergence, glimpse, breach);   // 出画面之前，先从镜像相机画一遍倒影
-
+  function handover() {
     if (leadAt !== null) exit.lead = flower.leadState(t);
     exit.emergence = emergence;
+    exit.peak = peak;
     exit.castle = emergence >= 2.46;
     exit.stroke = stroke.count();
     done = emergence > 5.8;
@@ -419,6 +433,12 @@ export function create(ctx) {
   function carry(dt, draw, pose) {
     t += dt;
     emergence += dt;
+    // 握住种子之后，身后的浅水波仍要走完，不能把最后一帧的波纹冻在湖上。
+    if (pose.water) {
+      const sim = water.advance(SIM_LEAD + (t - lakeAt));
+      exit.peak = sim.peak;
+      if (pose.others > 0) floatSeeds();
+    }
     flower.carry(pose.seed, pose.rotation, pose.scale, t, pose.others, pose.light);
     blades.update(t);
     eyes.update(t, dt, pointer, camera);

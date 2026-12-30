@@ -46,10 +46,18 @@ vec3 surgeAt(vec3 pos, float t, float time, float bias, vec2 home) {
   float wall = surge * (core * (13.45 + 1.39 * curl + .91 * crossSea + .73 * fold
       + .38 * q.x * lean - .19 * r * (1. - rise) - roll * (1.22 + 1.76 * smoothstep(1.72, 2.48, t)))
     + crest * (1.21 + .67 * fold) * rise);
-  float skirt = exp(-abs(r - foot + .72 + .29 * fold) * .94);
+  // 回水遇到不同方向的浅滩，分成先后两道裙边。中间留出一段较早退下去的缺口。
+  float spur = .52*sin(2.68*dir.x+1.77*dir.y) + .34*cos(5.2*dir.x-3.39*dir.y) + .61*curl;
+  float rim = r - foot + .72 + .29*fold + tear*(.96*spur+.48*crossSea);
+  float skirt = exp(-abs(rim) * .94);
+  float shallows = smoothstep(-.14,.63,spur-.2*fold);
+  float split = tear*rise*(1.-collapse);
+  float second = exp(-abs(rim+2.3-.69*spur)*1.56)*split;
+  pos.y += second * (.32+.41*shallows);
+  pos.xz += split*dir*(.83*skirt*shallows + .18*second);
   pos.xz += dir * surge * (1.13 * crest + .31 * fold);
   pos.xz += vec2(lean * .16 - .105*rise, .103) * wall;
-  pos.y += wall + skirt * rise * (1. - collapse) * (.86 + .41 * fold + 1.7 * tear);
+  pos.y += wall + skirt * rise * (1. - collapse) * (.86 + .41 * fold + (1.78 * shallows + .21) * tear) * (1. - .49*tear*(1.-shallows));
   return pos;
 }`;
 
@@ -58,6 +66,7 @@ uniform sampler2D field;
 uniform float emergence, time, bias;
 uniform vec2 home;
 varying vec3 world, slope;
+varying vec2 foamFront;
 void main() {
   vec4 pos = modelMatrix * vec4(position, 1.);
   vec2 p = pos.xz;
@@ -73,16 +82,30 @@ void main() {
     vec3 bitangent = surgeAt(base + vec3(0.,0.,.075), t, time, bias, home) - pos.xyz;
     slope = normalize(cross(bitangent, tangent));
   }
-  float radius = length((p - home - vec2(-.4, -1.1)) / vec2(1., .82));
-  float wake = radius - 8. - max(0., t - 3.3) * 5.;
-  float ring = smoothstep(3.3, 4.4, t) * (1. - smoothstep(4.5, 6.5, t));
-  pos.y += ripple * .37 + ring * sin(wake * 2.) * exp(-abs(wake) * .31) * .74;
+  pos.y += ripple * .37;
+  foamFront = vec2(0.);
+  if(t>3.3 && t<6.5) {
+    // 回波的进度同时交给细浪和泡沫，种子的浮动从 level 读同一组值。
+    vec2 q = (p - home - vec2(-.4,-1.1)) / vec2(1.,.82);
+    float r = length(q);
+    vec2 dir = q/max(.001,r);
+    float lag = .73*sin(5.1*dir.x+1.96*dir.y) + .47*cos(7.56*dir.y-3.1*dir.x);
+    float wake = r - 8. - (t-3.3)*5. + lag;
+    float ring = smoothstep(3.3,4.4,t)*(1.-smoothstep(4.5,6.5,t));
+    float strain = .5 + .5*sin(dir.x*13.11+dir.y*4.41+lag+t*.74);
+    float amp = ring * (.28 + .72*strain);
+    float first = sin(wake*2.)*exp(-abs(wake)*.39);
+    float second = sin(wake*3.22+.9*lag)*exp(-abs(wake+2.4)*.72);
+    pos.y += amp * (.51*first + .24*second);
+    foamFront = vec2(wake,amp);
+  }
   world = pos.xyz;
   gl_Position = projectionMatrix * viewMatrix * pos;
 }`;
 
 const FRAGMENT = NOISE + `
 varying vec3 world, slope;
+varying vec2 foamFront;
 uniform sampler2D reflection, through, field, paint, trail;
 uniform float penned;
 uniform vec2 resolution, home;
@@ -116,9 +139,10 @@ void main() {
   vec3 h = texture2D(field, (p - home - vec2(0., 12.)) * 3. / 97. + .5).rgb - 128. / 255.;
   offset += h.yz * vec2(.088, .13);
   float shine = smoothstep(.048, .36, length(h.yz)) * (.34 + .42 * a + .54 * wash.g);
-  float wave = length((p - home - vec2(-.4, -1.1)) * vec2(1., 1.22)) - 8. - max(0., emergence - 3.3) * 5.;
-  float impact = exp(-abs(wave) * .45) * smoothstep(3.3, 4.4, emergence) * (1. - smoothstep(4.5, 6.5, emergence));
-  offset.y += impact * .038 * sin(wave * 9. + a);
+  float wave = foamFront.x + .32*a + .61*b;
+  float impact = exp(-abs(wave)*.57) * foamFront.y;
+  offset.y += impact * .038 * sin(wave * 5. + a);
+  offset.x += impact * .021 * (a + fleck);
 
   // 横向只拖一两像素。连续的明暗保住窗棂与树影，避免对 RGB 逐通道取整产生色阶。
   vec2 suv = clamp(vec2(uv.x, 1. - uv.y) + offset * (.64 + .78 * graze), .001, .999);
@@ -209,8 +233,13 @@ void main() {
     col = mix(col, veil, smoothstep(.015, .78, y) * (1. - smoothstep(4., 4.45, emergence)));
   }
   float froth = smoothstep(.1,.49, b + .56*tooth + .64*bristle + .28*fleck);
-  float foam = .21 + .46*froth + .33*smoothstep(.31,.75, wash.b + comb.g);
-  col += vec3(.16,.32,.35) * shine + vec3(.34,.46,.43) * impact * foam;
+  float foam = .15 + .52*froth + .33*smoothstep(.31,.75, wash.b + comb.g);
+  float boil = smoothstep(.12,.67,wash.b+comb.g+.28*b);
+  float dent = 1.-smoothstep(.14,.71,abs(wave-.78-.14*fleck));
+  float broken = smoothstep(-.11,.36,b + .71*fleck + .1*a);
+  float drawBack = foamFront.y * exp(-abs(wave+2.49+.66*b)*.74);
+  col += vec3(.16,.32,.35)*shine + vec3(.29,.43,.46)*impact*foam;
+  col += vec3(.48,.64,.68) * (impact*dent*(.21+.79*boil) + drawBack*.41*broken*foam);
   if (penned > .001) {
     vec2 nib = (p - home - vec2(0.,12.)) / 32. + .5;
     float layer = texture2D(trail, nib).a;
@@ -387,15 +416,22 @@ export function createWater(ctx, { backdrop, castle, trace }) {
     level(x, z, t, radius) {
       const u = Math.round((x - home.x) * 3 + 48), v = Math.round((z - home.z - 12) * 3 + 48);
       const y = (waves.image[(v * cells + u) * 4] - 128) * .37 / 255;
-      const wake = radius - 8 - Math.max(0, t - 3.3) * 5;
+      if (t<=3.3 || t>=6.5) return y;
+      const inv = 1/Math.max(.001,radius);
+      const dx = (x-home.x+.4)*inv, dz = (z-home.z+1.1)*inv/.82;
+      const lag = .73*Math.sin(5.1*dx+1.96*dz) + .47*Math.cos(7.56*dz-3.1*dx);
+      const wake = radius-8-(t-3.3)*5 + lag;
       const ring = T.MathUtils.smoothstep(t, 3.3, 4.4) * (1 - T.MathUtils.smoothstep(t, 4.5, 6.5));
-      return y + ring * Math.sin(wake * 2) * Math.exp(-Math.abs(wake) * .31) * .74;
+      const strain = .5+.5*Math.sin(dx*13.11+dz*4.41+lag+t*.74);
+      const first = Math.sin(wake*2)*Math.exp(-Math.abs(wake)*.39);
+      const second = Math.sin(wake*3.22+.9*lag)*Math.exp(-Math.abs(wake+2.4)*.72);
+      return y + ring*(.28+.72*strain)*(.51*first+.24*second);
     },
     // 推进波纹模拟；返回是否已起水丘（crest）、水丘的重心偏向、能量
     advance(simTime) {
       const state = waves.advance(simTime);
       uniforms.bias.value = state.bias;
-      field.needsUpdate = true;
+      if (state.changed) field.needsUpdate = true;
       return state;
     },
     // 在主画面渲染之前调用：先从镜像相机画一遍倒影；水丘期间再画一遍「透过水帘看到的城堡」

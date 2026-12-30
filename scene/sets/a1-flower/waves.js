@@ -17,7 +17,7 @@ export function basin(){
   const shore=new Uint8Array(count);
   const h=new Float32Array(count),v=new Float32Array(count);
   const image=new Uint8Array(count*4);
-  let until,tick,crest,strength,center,bias,energy,preRoll,remaining;
+  let until,tick,crest,strength,center,bias,energy,preRoll,remaining,idle;
   for(let j=0;j<cells;j++) for(let i=0;i<cells;i++){
     const x=(i-48)*dx,z=(j-48)*dx+12;
     shore[i+j*cells]=i===0 || i===cells-1 || j===0 || j===cells-1 ||
@@ -25,7 +25,7 @@ export function basin(){
       (Math.abs(x+8.2+.22*z)<.28 && z>-.7 && z<3.1);
   }
   function clear(){
-    h.fill(0);v.fill(0);preRoll=remaining=0;
+    h.fill(0);v.fill(0);preRoll=remaining=0;idle=false;
     // 时钟从 3.2 秒起走（主线里湖面阶段一开始就用它；画外来的第一道波在 6.82 秒）
     until=23;tick=Math.round(3.2*rate);crest=Infinity;strength=center=bias=energy=0;
   }
@@ -34,6 +34,7 @@ export function basin(){
     if(Math.abs(x)>15.8 || Math.abs(z-12)>15.8) return;
     until=Math.max(until,tick/rate+6);
     remaining=rate*7;
+    idle=false;
     const mid=index(x,z);
     const width=Math.ceil(2.4*r);
     for(let j=-width;j<=width;j++) for(let i=-width;i<=width;i++){
@@ -86,25 +87,31 @@ export function basin(){
   }
   function advance(t){
     // 审片时允许直接定位。远景闲置时不追算已经衰减完的波。
-    while(tick<Math.floor(Math.min(t,until)*rate)) step();
-    if(t>until) clearIdle(t);
-    pack();
-    return {crest,bias,strength,energy,peak};
+    const next = Math.floor(Math.min(t,until)*rate);
+    const changed = !image[0] || tick<next || (t>=until && !idle);
+    if (changed) {
+      while(tick<next) step();
+      if(t>=until) { clearIdle(t); idle=true; }
+      // 最后一段波要先散去再歇下来。空中回望时不突然切回平水。
+      const k = Math.min(1,Math.max(0,(until-tick/rate)/2.1));
+      pack(k*k*(3-2*k));
+    }
+    return {crest,bias,strength,energy,peak,changed};
   }
   function clearIdle(t){
     tick=Math.floor(t*rate);h.fill(0);v.fill(0);
   }
   const channel=a=>Math.min(255,Math.max(0,128+Math.round(155*a)));
   let peak=0;   // 全网格最高波峰：自检用它判断一笔有没有激起波纹（energy 只统计城堡附近）
-  function pack(){
+  function pack(gain=1){
     if(!image[0]) image.fill(128);
     peak=0;
     for(let j=cells;j<count-cells;j++){
       const a=Math.abs(h[j]);
       if(a>peak) peak=a;
-      image[4*j]=channel(h[j]);
-      image[4*j+1]=channel(h[j+1]-h[j-1]);
-      image[4*j+2]=channel(h[j+cells]-h[j-cells]);
+      image[4*j]=channel(h[j]*gain);
+      image[4*j+1]=channel((h[j+1]-h[j-1])*gain);
+      image[4*j+2]=channel((h[j+cells]-h[j-cells])*gain);
       image[4*j+3]=255;
     }
   }
