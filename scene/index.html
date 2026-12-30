@@ -2,24 +2,46 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>世界骨架</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>刘锐 · 弄清世界和人</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
 <style>
-  html, body { margin: 0; height: 100%; background: #0b0f14; overflow: hidden; }
-  canvas { display: block; width: 100vw; height: 100vh; }
-  .hud {
-    position: fixed; left: 12px; top: 10px; margin: 0;
-    font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace;
-    color: #dfe7ee; opacity: .8; pointer-events: none; white-space: pre;
-  }
+  :root { color-scheme: dark; background: #0c1718; color: #fff2d6; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  /* 下面的 display 会盖掉浏览器对 [hidden] 的默认规则，这里显式补回来。 */
+  [hidden] { display: none !important; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+  /* 嵌进别的页面时，纵向滑动留给宿主页面，横向与轻点仍交给场景。 */
+  body.embed canvas { touch-action: pan-y; }
+  #message { position: fixed; inset: 0; display: grid; place-content: center; margin: 0; padding: 9vw;
+    background: #0c1718; color: #fff2d6; font: 16px/2 system-ui, sans-serif; text-align: center; }
+  #hud { position: fixed; left: 12px; top: 10px; margin: 0; pointer-events: none; white-space: pre;
+    font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; color: #dfe7ee; opacity: .8; }
 </style>
 <script type="importmap">
 { "imports": { "three": "../vendor/three/build/three.module.js" } }
 </script>
 </head>
 <body>
-<canvas id="c"></canvas>
-<pre class="hud" id="hud"></pre>
-<script type="module" src="./main.js?v=20261219-3"></script>
+<canvas id="stage" aria-label="一片逆光的蒲公英绒球。碰一碰，种子会离开。"></canvas>
+<pre id="hud" hidden></pre>
+<p id="message" role="status" hidden></p>
+<script>
+  const surface = document.querySelector('#stage');
+  const message = document.querySelector('#message');
+  function explain(text, error) {
+    if (error) console.error(error);
+    document.querySelector('#hud').hidden = true;
+    message.textContent = text;
+    message.hidden = false;
+  }
+  if (!HTMLScriptElement.supports?.('importmap')) {
+    explain('这里需要支持导入映射的浏览器。可以更新浏览器后重试。');
+  } else if (!surface.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' })) {
+    explain('没能开启 WebGL 2。请检查浏览器的图形加速设置，或换一台支持 WebGL 2 的设备。');
+  } else {
+    import('./main.js').catch((error) => explain('画面启动失败。请通过仓库的静态服务或 GitHub Pages 打开这个页面。', error));
+  }
+</script>
 </body>
 </html>

@@ -1,0 +1,313 @@
+// A1–A5 水边的绒球 → 湖 → 城堡升起：一条不切的长镜头。
+// 逆光的蒲公英站在湖边，旁边就是湖里的倒影（它自己的，和整座城堡）。访客碰、捋、长按吹气，种子分批离开；
+// 不碰，7 秒后风也会带走一些。种子之后留在湖面上空或落到水里，镜头顺着它们飘的方向原地摇向湖面。
+// 摇定之后可以在倒影上画一笔；画外来的波、岸边回波、笔迹和落水种子的涟漪叠到阈值，水面隆起成水丘，
+// 裹住城堡再退去，城堡留在原地。带微光的那粒种子（lead）悬在最早那扇窗的倒影上方，下一段从这里接。
+// 来源：澄 preview/cheng/flower.js、lake.js、waves.js、echo.js、house.js（codex/cheng-tide @ c6e2a25），
+// 按 docs/打磨计划.md 第 2 节（2026-12-29 定稿）改造。
+import * as T from 'three';
+import { V, smooth, random } from '../../lib/geometry.js';
+import { createFlower, SEEDS, MODE } from './flower.js';
+import { createBackdrop } from './backdrop.js';
+import { createWater } from './water.js';
+import { createCastle } from './castle.js';
+import { createBlades } from './blades.js';
+import { createEyes } from './eyes.js';
+import { createWind } from './wind.js';
+import { echo } from './echo.js';
+
+export const meta = { id: 'a1-flower', title: '水边的绒球 → 湖 → 城堡升起' };
+
+const CENTER = V(-1.03, 1.68, 24);
+const EYE = V(.1, 1.69, 28.1), FOCUS = V(-.7, 1.64, 24);                       // 先偏向蒲公英
+const FOCUS_LAKE = V(2.19, .36, 9.2), FOCUS_NARROW = V(.53, .36, 9.1);            // 再原地转头、压低，看向湖面（竖屏转得少一些）
+const SURGE_EYE = V(.9, 1.5, 22.5), SURGE_FOCUS = V(4.3, 2.6, -.6);               // 水丘起来时贴近看
+const HOME_EYE = V(-.6, 2.4, 31), HOME_FOCUS = V(3.2, 4.2, 0);                    // 水退后拉开：城堡与蒲公英同框
+const HOME_EYE_NARROW = V(-.6, 2.6, 34), HOME_FOCUS_NARROW = V(6, 6, 0);          // 竖屏的同一时刻
+const REACH = .88;                          // 拾取半径：略大于绒球
+const WIND = V(.86, 0, -.51).normalize();   // 自然风：向右、远离镜头
+const FRONT = 6.2;                          // 阵风前沿的速度（单位/秒）
+const FIRST_GUST = 7;                       // 不碰的话，第一阵风什么时候来
+const PAN_PAUSE = 1.2;                      // 访客停手多久之后开始摇
+const PAN_LIMIT = 6;                        // 第一批种子离开后最迟多久开始摇
+const PAN_SECONDS = 3.6;
+const TAP_SECONDS = .3;
+const HOLD_SECONDS = .35;
+const BLOW_EVERY = .085;
+const GUIDE_HEIGHT = .75;                   // 导引的种子悬在倒影上方多高
+const SIM_LEAD = 3.2;                       // 摇定之后波纹模拟的时钟从 3.2 秒起算：画外来的第一道波约 3.6 秒后到
+const DRAW_UNTIL = .6;                      // 水丘开始隆起之后就不能再画了
+const fovFor = (aspect) => Math.min(78, 2 * Math.atan(.344 * Math.max(1, 1.32 / aspect)) * 180 / Math.PI);
+
+export function create(ctx) {
+  const { scene, camera } = ctx;
+  ctx.sun.position.set(8.2, 9.4, -13);
+  const flower = createFlower(ctx, CENTER);
+  const backdrop = createBackdrop(ctx);
+  const castle = createCastle(ctx);
+  const water = createWater(ctx, { backdrop, castle });
+  const blades = createBlades(scene, WIND);
+  const eyes = createEyes(ctx);
+  const windStrokes = createWind(ctx, WIND);
+  const stroke = echo(), trace = stroke.onLake(scene);
+  const rng = random(20261229);
+  const ray = new T.Raycaster(), ndc = new T.Vector2(), spot = V();
+  const sphere = new T.Sphere(CENTER.clone(), REACH), lakePlane = new T.Plane(V(0, 1, 0), 0);
+  const contactTarget = V(0, 1, 0), contact = V(0, 1, 0), eye = V(), focus = V(), lakeFocus = V(), homeEye = V(), homeFocus = V();
+  const pointer = { nx: 0, ny: 0 }, parallax = { x: 0, y: 0 }, guide = V(), scratch = V();
+  const landings = [];
+
+  let t = 0, hoverTarget = 0, hover = 0, idle = 0, done = false, firstAt = null, panAt = null, pan = 0;
+  let press = null, blowAt = 0;
+  let gust = null, nextGust = FIRST_GUST, gusts = 0, leadAt = null;
+  let lakeAt = null, emergence = 0, energy = 0, peak = 0, drawing = false, lastPoint = null;
+  const exit = { lead: null, kept: flower.kept, released: 0, total: SEEDS, guide: null, window: castle.window.clone(), emergence: 0, castle: false, stroke: 0 };
+
+  function aim(info) {
+    ndc.set(info.nx, info.ny);
+    camera.updateMatrixWorld();
+    ray.setFromCamera(ndc, camera);
+    return ray.ray;
+  }
+  function hit(info) {
+    return aim(info).intersectSphere(sphere, spot);
+  }
+  // 指针落在水面上的哪一点（只算波纹模拟范围内的）
+  function lakePoint(info) {
+    const p = aim(info).intersectPlane(lakePlane, spot);
+    if (!p) return null;
+    return Math.abs(p.x - castle.offset.x) < 15.5 && Math.abs(p.z - castle.offset.z - 12) < 15.5 ? p : null;
+  }
+  // 画一笔：记下笔迹（长廊里会重放），并激起波纹
+  function mark(info, p) {
+    if (lastPoint && p.distanceTo(lastPoint) < .23) return;
+    lastPoint = p.clone();
+    stroke.record(info.x / info.w, info.y / info.h, p);
+    water.impulse(p.x, p.z);
+  }
+
+  // 没离开的种子里，离 dir 最近的前 count 粒
+  function nearest(dir, count, minDot = -1) {
+    const list = [];
+    for (let i = 0; i < SEEDS; i++) {
+      if (flower.isReleased(i) || i === flower.kept) continue;
+      const d = flower.axes[i].dot(dir);
+      if (d > minDot) list.push([d, i]);
+    }
+    list.sort((a, b) => b[0] - a[0]);
+    return list.slice(0, count).map(([, i]) => i);
+  }
+
+  // 每粒种子离开后的去处：多数留在湖面上空或落到水里，少数随风飘走；带微光的那粒去当导引
+  function planFor(i) {
+    if (i === flower.lead) return { mode: MODE.guide };
+    const roll = rng();
+    if (roll < .38) return { mode: MODE.hover, rest: V(-1 + rng() * 7.5, 1 + rng() * 2.2, 14.5 + rng() * 7.5), radius: .7 + rng() * 1.5 };
+    if (roll < .66) {
+      const rest = V(-2 + rng() * 9, 0, 11 + rng() * 10), landAge = 4.5 + rng() * 5;
+      landings.push({ at: t + landAge, x: rest.x, z: rest.z, done: false });
+      return { mode: MODE.land, rest, landAge };
+    }
+    return { mode: MODE.away };
+  }
+
+  function release(i, when, dir, strength) {
+    if (flower.isReleased(i)) return;
+    // 带微光的那一粒永远顺风走：它是导引
+    flower.release(i, when, i === flower.lead ? WIND : scratch.copy(dir).multiplyScalar(strength), planFor(i));
+    exit.released++;
+    if (i === flower.lead) leadAt = when;
+  }
+
+  // 一阵风：前沿先扫过近草，再到绒球迎风的一侧，种子从那一侧开始剥开
+  function startGust() {
+    const strength = gusts ? .62 + rng() * .38 : .8;
+    const count = gusts ? 3 + Math.round(strength * 6) : 4;
+    gust = { t0: t, strength, from: blades.from };
+    gusts++;
+    nextGust = t + 1.9 + rng() * 1.3;
+    blades.gust(t, strength);
+    windStrokes.gust(t, strength);
+    const order = [];
+    for (let i = 0; i < SEEDS; i++) {
+      if (flower.isReleased(i) || i === flower.kept || i === flower.lead) continue;
+      const a = flower.axes[i];
+      order.push([CENTER.x * WIND.x + CENTER.z * WIND.z + (a.x * WIND.x + a.z * WIND.z) * .66 + rng() * .12, i]);
+    }
+    order.sort((a, b) => a[0] - b[0]);
+    const leadAlong = CENTER.x * WIND.x + CENTER.z * WIND.z + (flower.axes[flower.lead].x * WIND.x + flower.axes[flower.lead].z * WIND.z) * .66;
+    if (!flower.isReleased(flower.lead)) release(flower.lead, t + (leadAlong - gust.from) / FRONT, WIND, 1);
+    for (const [along, i] of order.slice(0, count)) release(i, t + (along - gust.from) / FRONT + rng() * .1, WIND, strength);
+  }
+
+  function tap() {
+    // 先朝按的方向轻轻弹开，再被风带走
+    const dir = scratch.copy(press.dir).multiplyScalar(.6).addScaledVector(WIND, .8).normalize();
+    nearest(press.dir, 3, .3).forEach((i, k) => release(i, t + .03 * k, dir, .7));
+    flower.nod(.6);
+  }
+
+  function pointerEvent(type, info) {
+    pointer.nx = info.nx;
+    pointer.ny = info.ny;
+    const p = type === 'leave' ? null : hit(info);
+    if (p) contactTarget.copy(p).sub(CENTER).normalize();
+    hoverTarget = p ? 1 : 0;
+    if (type === 'down') {
+      if (p) {
+        press = { x: info.x, y: info.y, w: info.w, t0: t, at: t, moved: 0, blowing: false, dir: contactTarget.clone() };
+        idle = 0;
+      } else if (pan >= 1 && emergence < DRAW_UNTIL) {
+        // 摇定之后，按在水面上就是画一笔
+        const at = lakePoint(info);
+        if (at) {
+          drawing = true;
+          lastPoint = null;
+          stroke.draft();
+          mark(info, at);
+        }
+      }
+    } else if (drawing) {
+      if (type === 'move') {
+        const at = lakePoint(info);
+        if (at) mark(info, at);
+      } else {
+        drawing = false;
+      }
+    } else if (type === 'move') {
+      if (!press) return;
+      const step = Math.hypot(info.x - press.x, info.y - press.y);
+      const dx = info.x - press.x, dy = info.y - press.y;
+      press.x = info.x;
+      press.y = info.y;
+      press.moved += step;
+      if (step > 0) idle = 0;
+      // 捋：指针经过的地方，种子跟着下来；越快带得越多、飞得越远
+      const speed = step / Math.max(1 / 240, t - press.at) / press.w;
+      press.at = t;
+      if (p && step > 1.5) {
+        const count = 1 + Math.min(3, Math.floor(speed / .9));
+        const dir = V(Math.sign(dx) * .86, Math.sign(dy) * -.3, -.51).normalize();
+        for (const i of nearest(contactTarget, count, .86)) release(i, t, dir, .6 + Math.min(1, speed / 2));
+        flower.nod(.25);
+      }
+    } else if (type === 'up') {
+      if (press && !press.blowing && press.moved < 8 && t - press.t0 < TAP_SECONDS) tap();
+      press = null;
+      idle = 0;
+    } else if (type === 'cancel' || type === 'leave') {
+      press = null;
+    }
+  }
+
+  function update(dt, env) {
+    t += dt;
+    idle += dt;
+    hover += (hoverTarget - hover) * (1 - Math.exp(-dt * 10));
+    contact.lerp(contactTarget, 1 - Math.exp(-dt * 14)).normalize();
+
+    // 长按吹气：从按住的那一侧开始，一粒一粒地带走；吹得越久，范围越开
+    if (press && !press.blowing && t - press.t0 >= HOLD_SECONDS && press.moved < 8) {
+      press.blowing = true;
+      press.since = t;
+      blowAt = t;
+      blades.gust(t, .5);
+      windStrokes.gust(t, .5);
+    }
+    if (press?.blowing && t >= blowAt) {
+      blowAt = t + BLOW_EVERY;
+      const [i] = nearest(contact, 1, Math.max(-1, .3 - .3 * (t - press.since)));
+      if (i !== undefined) release(i, t, scratch.copy(WIND).addScaledVector(flower.axes[i], .35).normalize(), .95);
+      idle = 0;
+    }
+
+    if (t >= nextGust) startGust();
+    // 落到水里的种子各荡开一圈涟漪
+    for (const landing of landings) {
+      if (!landing.done && t >= landing.at) {
+        landing.done = true;
+        water.impulse(landing.x, landing.z, .5, 1.2);
+      }
+    }
+
+    // 湖面：摇定之后波纹模拟开始走；叠到阈值，水面隆起成水丘，裹住城堡再退去
+    if (lakeAt === null && pan >= 1) lakeAt = t;
+    if (lakeAt !== null) {
+      const sim = water.advance(SIM_LEAD + (t - lakeAt));
+      emergence = sim.crest === Infinity ? 0 : Math.max(0, SIM_LEAD + (t - lakeAt) - sim.crest);
+      energy = sim.energy;
+      peak = sim.peak;
+    }
+
+    // 镜头：第一批种子离开、访客停手后，原地转头看向湖面；水丘起来时贴近看，水退后拉开。
+    // 相机平时不挪位置，近景草叶就仍在两角。另有极慢的推近与漂移，随指针有一点点视差。
+    if (firstAt === null && exit.released >= 3) firstAt = t;
+    if (panAt === null && firstAt !== null && (idle >= PAN_PAUSE || t - firstAt >= PAN_LIMIT)) panAt = t;
+    pan = panAt === null ? 0 : smooth(panAt, panAt + PAN_SECONDS, t);
+    const wide = smooth(.7, 1.4, camera.aspect);
+    lakeFocus.lerpVectors(FOCUS_NARROW, FOCUS_LAKE, wide);
+    homeEye.lerpVectors(HOME_EYE_NARROW, HOME_EYE, wide);
+    homeFocus.lerpVectors(HOME_FOCUS_NARROW, HOME_FOCUS, wide);
+    const push = smooth(0, 2.1, emergence) * (1 - smooth(2.6, 4.8, emergence));
+    const home = smooth(2.6, 5, emergence);
+    const follow = 1 - Math.exp(-dt * 2.2);
+    parallax.x += (pointer.nx - parallax.x) * follow;
+    parallax.y += (pointer.ny - parallax.y) * follow;
+    eye.copy(EYE);
+    eye.x += .035 * Math.sin(t * .19) - parallax.x * .03;
+    eye.y += .012 * Math.sin(t * .23 + 1) + parallax.y * .02;
+    eye.z -= .09 * smooth(0, 9, t) * (1 - pan);
+    eye.lerp(SURGE_EYE, push * pan).lerp(homeEye, home);
+    focus.lerpVectors(FOCUS, lakeFocus, pan).lerp(SURGE_FOCUS, push * pan).lerp(homeFocus, home);
+    camera.position.copy(eye);
+    camera.fov = fovFor(camera.aspect);
+    camera.updateProjectionMatrix();
+    camera.lookAt(focus);
+
+    // 导引点：最早那扇窗的倒影落在水面的位置，带微光的那粒种子悬在它上方；水丘起来时，空中的种子被托高
+    const k = (camera.position.y - GUIDE_HEIGHT) / (camera.position.y + castle.window.y);
+    guide.set(castle.window.x, -castle.window.y, castle.window.z).sub(camera.position).multiplyScalar(k).add(camera.position);
+    const lift = 1.6 * smooth(0, 2.2, emergence) * (1 - .45 * smooth(2.6, 4.6, emergence));
+    exit.guide = guide.clone();
+
+    flower.update(t, hover, contact, guide, lift);
+    blades.update(t);
+    windStrokes.update(t, dt);
+    eyes.update(t, dt, pointer, camera);
+    backdrop.update(t, 1, 0);   // 镜头摆好之后再摆背景
+    trace(emergence);            // 访客画的那一笔留在水面上，水丘起来时淡掉
+    castle.update(emergence, 0, t, Infinity);
+    if (env?.draw !== false) water.render(t, emergence);   // 出画面之前，先从镜像相机画一遍倒影
+
+    if (leadAt !== null) exit.lead = flower.leadState(t);
+    exit.emergence = emergence;
+    exit.castle = emergence >= 2.46;
+    exit.stroke = stroke.count();
+    done = emergence > 4.6;
+  }
+
+  return {
+    update,
+    pointer: pointerEvent,
+    exit,
+    ready: backdrop.ready,
+    get done() { return done; },
+    debug: () => ({
+      t, hover, gusts, pressing: !!press, blowing: !!press?.blowing, pan,
+      released: exit.released, total: SEEDS, lead: leadAt, leadAge: leadAt === null ? null : t - leadAt, done,
+      modes: Array.from(flower.modes).reduce((count, mode, i) => { if (flower.isReleased(i)) count[mode]++; return count; }, [0, 0, 0, 0]),
+      landed: landings.filter((l) => l.done).length, eyes: eyes.state,
+      lake: lakeAt, emergence, energy, peak, drawing, stroke: stroke.count(), castle: emergence >= 2.46,
+      exit: exit.lead && { p: exit.lead.position.toArray(), v: exit.lead.velocity.toArray() },
+    }),
+    dispose() {
+      flower.dispose();
+      backdrop.dispose();
+      water.dispose();
+      castle.dispose();
+      blades.dispose();
+      eyes.dispose();
+      windStrokes.dispose();
+    },
+  };
+}

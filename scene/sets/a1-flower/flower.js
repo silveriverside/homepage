@@ -1,0 +1,379 @@
+// 蒲公英绒球：129 粒种子，逆光。
+// 来源：澄 preview/cheng/flower.js（codex/cheng-tide @ c6e2a25）。
+// 改造：全部种子并进三张几何（绒丝、末梢、果实），每粒的状态放在一张浮点贴图里，
+// 顶点着色器完成「摆正 → 离花 → 去处」；交互只改这张贴图。飞行公式在 JS 里有一份镜像，供交接与自检用。
+// 去处有四种：盘旋在湖面上空、落到水里、悬在导引点（带微光的那一粒）、随风飘走。
+import * as T from 'three';
+import { V, TAU, smooth, random, lamp } from '../../lib/geometry.js';
+
+export const SEEDS = 129;
+const HEAD = 105;          // 绒球内部的种子（斐波那契分布），其余 24 粒补在外层
+const FILAMENTS = 32;      // 每粒的冠毛丝数
+const RECEPTACLE = .1;     // 花托半径
+const ROOT = .2;           // 果实与喙相接处到花心的距离
+const WATER = .02;         // 落水的种子浮在水面多高（世界坐标）
+
+// 飞行参数：着色器与 JS 镜像共用同一组数。
+export const FLY = { ease: .55, speed: 1.05, lift: .34, sink: .05, sway: .085, near: 6, far: 10 };
+export const MODE = { hover: 0, land: 1, guide: 2, away: 3 };
+const glsl = (x) => (Number.isInteger(x) ? x.toFixed(1) : String(x));
+
+const FLIGHT = `
+  uniform sampler2D seedState;
+  uniform float clock, time, hover, breeze, waterY, lift;
+  uniform vec3 contact, guide;
+  attribute vec3 axis;
+  attribute float seed;
+  varying float vAway;
+  vec3 turn(vec3 v, vec3 k, float a) { float c = cos(a), s = sin(a); return v * c + cross(k, v) * s + k * dot(k, v) * (1. - c); }
+  vec3 fly(vec3 p, out float away) {
+    ivec2 at = ivec2(int(seed + .5), 0);
+    vec4 st = texelFetch(seedState, at, 0);                    // 释放时刻、风向
+    vec4 rnd = texelFetch(seedState, at + ivec2(0, 1), 0);     // 两个随机数、去处、落水时刻
+    vec4 rest = texelFetch(seedState, at + ivec2(0, 2), 0);    // 去处的位置与半径
+    vec3 base = axis * ${glsl(ROOT)};
+    vec3 local = p - base;
+    float tip = clamp(length(local) / .5, 0., 1.);
+    float touch = max(0., dot(axis, contact));
+    // 没离开时：微风里轻轻颤；悬停时，指针一侧的冠毛轻轻让开一点，并颤起来
+    local += vec3(sin(time * 1.7 + axis.z * 9.), sin(time * 1.3 + axis.x * 7.), cos(time * 1.9 + axis.y * 8.)) * (.004 * breeze * tip);
+    local -= contact * (.035 * hover * touch * touch * tip);
+    local += vec3(sin(time * 23. + axis.x * 23.), cos(time * 19. + axis.z * 19.), sin(time * 27. + axis.y * 17.)) * (.02 * hover * touch * tip);
+    float age = max(0., clock - st.x);
+    away = 1.;
+    if (age > 0.) {
+      // 摆正：冠毛朝上，果实垂在下面
+      vec3 k = vec3(-axis.z, 0., axis.x);
+      float kl = length(k);
+      k = kl > 1e-4 ? k / kl : vec3(1., 0., 0.);
+      local = turn(local, k, acos(clamp(axis.y, -1., 1.)) * .87 * smoothstep(0., 1.2, age));
+      // 离花：先被托起，再被风带着走
+      float d = age - ${glsl(FLY.ease)} * (1. - exp(-age / ${glsl(FLY.ease)}));
+      vec3 drift = st.yzw * (d * ${glsl(FLY.speed)});
+      drift += axis * (.06 * smoothstep(0., .3, age));
+      drift.y += ${glsl(FLY.lift)} * smoothstep(0., 1.4, age) - ${glsl(FLY.sink)} * age;
+      drift += vec3(sin(age * 1.9 + rnd.x * 40.), sin(age * 1.5 + rnd.y * 40.) * .6, cos(age * 1.7 + rnd.x * 31.)) * (${glsl(FLY.sway)} * smoothstep(0., 1.2, age));
+      if (rnd.z < 2.5) {
+        // 之后：盘旋在湖面上空、落到水里，或悬在导引点
+        vec3 goal;
+        if (rnd.z < .5) {
+          float th = age * (.21 + .13 * rnd.x) + rnd.y * 6.283;
+          goal = rest.xyz + vec3(cos(th) * rest.w, .22 * sin(th * 1.7 + rnd.x * 9.), sin(th) * rest.w * .62);
+          goal.y += lift;
+        } else if (rnd.z < 1.5) {
+          goal = mix(rest.xyz, vec3(rest.x, waterY, rest.z), smoothstep(rnd.w - 2.6, rnd.w, age));
+          goal.xz += st.yzw.xz * (.04 * max(0., age - rnd.w));
+          away = 1. - smoothstep(rnd.w + 1.5, rnd.w + 5., age);
+        } else {
+          goal = guide + vec3(.22 * sin(age * .7), .1 * sin(age * 1.3), .16 * cos(age * .9));
+          goal.y += lift;
+        }
+        drift = mix(drift, goal - base, smoothstep(1.1, 3.4, age));
+      } else {
+        // 随风飘走：离得越远越淡
+        away = 1. - smoothstep(${glsl(FLY.near)}, ${glsl(FLY.far)}, length(drift));
+      }
+      local += drift;
+    }
+    return base + local;
+  }
+`;
+
+function flyable(material, uniforms) {
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = FLIGHT + shader.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = fly(position, vAway);');
+    shader.fragmentShader = 'varying float vAway;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', 'diffuseColor.a *= vAway;\n#include <opaque_fragment>');
+  };
+  return material;
+}
+
+export function createFlower(ctx, center) {
+  const { scene, map } = ctx;
+  const rng = random(72);
+  const Z = V(0, 0, 1), up = V(0, 1, 0);
+  const group = new T.Group(), head = new T.Group();
+  group.position.copy(center);
+  group.add(head);
+  scene.add(group);
+
+  // —— 几何：绒丝、末梢、果实 ——
+  const axes = [], radii = [];
+  const line = { position: [], color: [], axis: [], seed: [] };
+  const tip = { position: [], axis: [], seed: [] };
+  const fruit = { position: [], normal: [], axis: [], seed: [], index: [] };
+  const q = new T.Quaternion(), m = new T.Matrix4(), n3 = new T.Matrix3(), v = V(), n = V(), tint = new T.Color();
+  const grain = new T.SphereGeometry(.021, 7, 5);
+  const grainPos = grain.attributes.position, grainNor = grain.attributes.normal, grainIdx = grain.index.array;
+
+  function segment(a, b, color, alphaA, alphaB, axis, seed) {
+    tint.set(color);
+    for (const [p, alpha] of [[a, alphaA], [b, alphaB]]) {
+      line.position.push(p.x, p.y, p.z);
+      line.color.push(tint.r, tint.g, tint.b, alpha);
+      line.axis.push(axis.x, axis.y, axis.z);
+      line.seed.push(seed);
+    }
+  }
+
+  for (let i = 0; i < SEEDS; i++) {
+    const inHead = i < HEAD;
+    const count = inHead ? HEAD : SEEDS - HEAD, k = inHead ? i : i - HEAD;
+    const h = 1 - (k + .5) / count * 1.9, r = Math.sqrt(1 - h * h), a = k * 2.399963;
+    const out = V(r * Math.cos(a), h, r * Math.sin(a));
+    axes.push(out);
+    q.setFromUnitVectors(up, out);
+    const radius = .53 + rng() * .13;
+    radii.push(radius);
+    const base = out.clone().multiplyScalar(radius);
+    segment(out.clone().multiplyScalar(ROOT), base, 0xffe2a8, .32, .8, out, i);
+    for (let j = 0; j < FILAMENTS; j++) {
+      const angle = TAU * (j + rng() * .75) / FILAMENTS;
+      const spread = (70 + rng() * 10) * Math.PI / 180;
+      const len = .14 + rng() * .11;
+      const dir = V(Math.sin(spread) * Math.cos(angle), Math.cos(spread), Math.sin(spread) * Math.sin(angle));
+      const end = dir.applyQuaternion(q).multiplyScalar(len).add(base);
+      const mid = V().lerpVectors(base, end, .45).addScaledVector(out, .029);
+      segment(base, mid, 0xfff4d7, .87, .58, out, i);
+      segment(mid, end, 0xfffdf2, .58, .14, out, i);
+      if (j % 3 === 1) {
+        tip.position.push(end.x, end.y, end.z);
+        tip.axis.push(out.x, out.y, out.z);
+        tip.seed.push(i);
+      }
+    }
+    // 果实：细长的瘦果，根部贴着花托
+    m.compose(out.clone().multiplyScalar((RECEPTACLE + ROOT) / 2), q, V(.5, 2.6, .5));
+    n3.getNormalMatrix(m);
+    const start = fruit.position.length / 3;
+    for (let p = 0; p < grainPos.count; p++) {
+      v.fromBufferAttribute(grainPos, p).applyMatrix4(m);
+      n.fromBufferAttribute(grainNor, p).applyMatrix3(n3).normalize();
+      fruit.position.push(v.x, v.y, v.z);
+      fruit.normal.push(n.x, n.y, n.z);
+      fruit.axis.push(out.x, out.y, out.z);
+      fruit.seed.push(i);
+    }
+    for (const index of grainIdx) fruit.index.push(start + index);
+  }
+  grain.dispose();
+
+  function geometry(data, sizes) {
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(data.position, 3));
+    for (const [name, size] of sizes) g.setAttribute(name, new T.Float32BufferAttribute(data[name], size));
+    g.setAttribute('axis', new T.Float32BufferAttribute(data.axis, 3));
+    g.setAttribute('seed', new T.Float32BufferAttribute(data.seed, 1));
+    if (data.index) g.setIndex(data.index);
+    return g;
+  }
+
+  // —— 每粒的状态（三行）：释放时刻与风向 / 随机数、去处、落水时刻 / 去处的位置与半径 ——
+  const ROW = SEEDS * 4;
+  const state = new Float32Array(ROW * 3);
+  const t0 = new Float64Array(SEEDS).fill(Infinity);
+  const gusts = Array.from({ length: SEEDS }, () => V());
+  const r1 = new Float32Array(SEEDS), r2 = new Float32Array(SEEDS);
+  const modes = new Uint8Array(SEEDS).fill(MODE.away), landAges = new Float32Array(SEEDS), rests = new Float32Array(SEEDS * 4);
+  const prng = random(977);
+  for (let i = 0; i < SEEDS; i++) {
+    state[i * 4] = 1e9;
+    r1[i] = prng();
+    r2[i] = prng();
+    state[ROW + i * 4] = r1[i];
+    state[ROW + i * 4 + 1] = r2[i];
+  }
+  const texture = new T.DataTexture(state, SEEDS, 3, T.RGBAFormat, T.FloatType);
+  texture.minFilter = texture.magFilter = T.NearestFilter;
+  texture.generateMipmaps = false;
+  texture.needsUpdate = true;
+
+  const uniforms = {
+    seedState: { value: texture },
+    clock: { value: 0 },
+    time: { value: 0 },
+    hover: { value: 0 },
+    breeze: { value: 1 },
+    waterY: { value: WATER - center.y },
+    lift: { value: 0 },
+    contact: { value: V(0, 1, 0) },
+    guide: { value: V() },
+  };
+
+  const lines = new T.LineSegments(
+    geometry(line, [['color', 4]]),
+    flyable(new T.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }), uniforms));
+  const tips = new T.Points(
+    geometry(tip, []),
+    flyable(new T.PointsMaterial({ map, color: 0xfff9df, transparent: true, opacity: .86, blending: T.AdditiveBlending, depthWrite: false, size: .077 }), uniforms));
+  const fruits = new T.Mesh(
+    geometry(fruit, [['normal', 3]]),
+    // 逆光下朝向镜头的一面照不到太阳：给一点自发光当作透光，花心才不会黑成一团。
+    flyable(new T.MeshStandardMaterial({ color: 0x9a7448, roughness: .9, emissive: 0x5a3d22, emissiveIntensity: .6, transparent: true }), uniforms));
+  fruits.renderOrder = -1;
+  for (const part of [lines, tips, fruits]) {
+    part.frustumCulled = false;
+    head.add(part);
+  }
+
+  // —— 茎与花托 ——
+  const green = new T.MeshStandardMaterial({ color: 0x698744, transparent: true });
+  const stem = new T.Mesh(new T.TubeGeometry(new T.QuadraticBezierCurve3(V(-.45, -1.8, 0), V(.13, -.69, 0), V(0, 0, 0)), 20, .032, 9), green);
+  stem.material.depthTest = false;
+  stem.renderOrder = -1.5;
+  group.add(stem);
+  // 微距竖屏时把茎延伸到画外
+  const lower = new T.Mesh(new T.TubeGeometry(new T.QuadraticBezierCurve3(V(-.445, -1.791, 0), V(-.92, -2.7, 0), V(-.43, -4.22, .15)), 20, .032, 9), green.clone());
+  lower.material.depthTest = false;
+  lower.material.depthWrite = false;
+  lower.material.clippingPlanes = [new T.Plane(new T.Vector3(0, 1, 0), 0)];   // 水面以下不画，倒影那一遍拍不到它
+  lower.renderOrder = -2;
+  lower.position.copy(center);
+  scene.add(lower);
+  // 花托要和果实、绒丝一样放进透明队列：背景那块平面不做深度测试，会盖掉不透明物体。
+  const core = new T.Mesh(new T.SphereGeometry(RECEPTACLE, 20, 14), new T.MeshStandardMaterial({ color: 0xa9b88a, roughness: .95, emissive: 0x46552f, emissiveIntensity: .45, transparent: true }));
+  core.scale.y = .85;
+  core.renderOrder = -1;
+  head.add(core);
+
+  // —— 两粒有名字的种子：带微光、去当导引的 lead，和留在原地的 kept ——
+  function pick(dir) {
+    let best = 0, top = -2;
+    for (let i = 0; i < SEEDS; i++) {
+      const d = axes[i].dot(dir);
+      if (d > top) { top = d; best = i; }
+    }
+    return best;
+  }
+  const lead = pick(V(-.5, .6, .62).normalize()), kept = pick(V(.2, .95, .25).normalize());
+  const keptGlow = lamp(head, map, axes[kept].clone().multiplyScalar(radii[kept] + .08), .9, .09, 0xfff0cc);
+  const leadGlow = lamp(scene, map, center, .6, 0, 0xfff0cc);
+  leadGlow.visible = false;
+
+  // —— JS 镜像：与着色器里的 fly() 同一套公式（取冠毛盘中心） ——
+  let drifted = 0;
+  function flight(i, t, out) {
+    const axis = axes[i], g = gusts[i];
+    const age = Math.max(0, t - t0[i]);
+    const bx = axis.x * ROOT, by = axis.y * ROOT, bz = axis.z * ROOT;
+    drifted = 0;
+    if (age <= 0) return out.set(bx, by, bz);
+    const reach = radii[i] - ROOT + .08;
+    let x = axis.x * reach, y = axis.y * reach, z = axis.z * reach;
+    let kx = -axis.z, kz = axis.x;
+    const kl = Math.hypot(kx, kz);
+    if (kl > 1e-4) { kx /= kl; kz /= kl; } else { kx = 1; kz = 0; }
+    const a = Math.acos(Math.min(1, Math.max(-1, axis.y))) * .87 * smooth(0, 1.2, age);
+    const c = Math.cos(a), s = Math.sin(a), dot = kx * x + kz * z;
+    const tx = x * c + (-kz * y) * s + kx * dot * (1 - c);
+    const ty = y * c + (kz * x - kx * z) * s;
+    const tz = z * c + (kx * y) * s + kz * dot * (1 - c);
+    const d = age - FLY.ease * (1 - Math.exp(-age / FLY.ease));
+    const pop = .06 * smooth(0, .3, age), wobble = FLY.sway * smooth(0, 1.2, age);
+    let dx = g.x * d * FLY.speed + axis.x * pop + Math.sin(age * 1.9 + r1[i] * 40) * wobble;
+    let dy = g.y * d * FLY.speed + axis.y * pop + FLY.lift * smooth(0, 1.4, age) - FLY.sink * age + Math.sin(age * 1.5 + r2[i] * 40) * .6 * wobble;
+    let dz = g.z * d * FLY.speed + axis.z * pop + Math.cos(age * 1.7 + r1[i] * 31) * wobble;
+    const mode = modes[i];
+    if (mode < 2.5) {
+      let gx, gy, gz;
+      if (mode < .5) {
+        const th = age * (.21 + .13 * r1[i]) + r2[i] * 6.283;
+        gx = rests[i * 4] + Math.cos(th) * rests[i * 4 + 3];
+        gy = rests[i * 4 + 1] + .22 * Math.sin(th * 1.7 + r1[i] * 9) + uniforms.lift.value;
+        gz = rests[i * 4 + 2] + Math.sin(th) * rests[i * 4 + 3] * .62;
+      } else if (mode < 1.5) {
+        const fall = smooth(landAges[i] - 2.6, landAges[i], age), afloat = .04 * Math.max(0, age - landAges[i]);
+        gx = rests[i * 4] + g.x * afloat;
+        gy = rests[i * 4 + 1] + (uniforms.waterY.value - rests[i * 4 + 1]) * fall;
+        gz = rests[i * 4 + 2] + g.z * afloat;
+      } else {
+        const at = uniforms.guide.value;
+        gx = at.x + .22 * Math.sin(age * .7);
+        gy = at.y + .1 * Math.sin(age * 1.3) + uniforms.lift.value;
+        gz = at.z + .16 * Math.cos(age * .9);
+      }
+      const k = smooth(1.1, 3.4, age);
+      dx += (gx - bx - dx) * k;
+      dy += (gy - by - dy) * k;
+      dz += (gz - bz - dz) * k;
+    }
+    drifted = Math.hypot(dx, dy, dz);
+    return out.set(bx + tx + dx, by + ty + dy, bz + tz + dz);
+  }
+
+  let now = 0, nod = 0, nodAt = -10;
+  const scratch = V();
+
+  return {
+    group,
+    head,
+    axes,
+    radii,
+    lead,
+    kept,
+    modes,
+    isReleased: (i) => t0[i] !== Infinity,
+    // plan = { mode, rest（世界坐标）, radius, landAge }
+    release(i, when, gust, plan) {
+      t0[i] = when;
+      gusts[i].copy(gust).applyAxisAngle(Z, -head.rotation.z);
+      modes[i] = plan.mode;
+      landAges[i] = plan.landAge || 0;
+      const at = i * 4;
+      state[at] = when;
+      state[at + 1] = gusts[i].x;
+      state[at + 2] = gusts[i].y;
+      state[at + 3] = gusts[i].z;
+      state[ROW + at + 2] = plan.mode;
+      state[ROW + at + 3] = landAges[i];
+      if (plan.rest) {
+        rests[at] = state[ROW * 2 + at] = plan.rest.x - center.x;
+        rests[at + 1] = state[ROW * 2 + at + 1] = plan.rest.y - center.y;
+        rests[at + 2] = state[ROW * 2 + at + 2] = plan.rest.z - center.z;
+        rests[at + 3] = state[ROW * 2 + at + 3] = plan.radius || 0;
+      }
+      texture.needsUpdate = true;
+    },
+    // 轻震一下花球（被碰到时）
+    nod(amount) { nod = amount; nodAt = now; },
+    // guideWorld：导引点（世界坐标），带微光的那粒种子悬在它上面
+    update(t, hover, contact, guideWorld, lift = 0) {
+      now = t;
+      uniforms.lift.value = lift;
+      uniforms.clock.value = t;
+      uniforms.time.value = t;
+      uniforms.hover.value = hover;
+      uniforms.contact.value.copy(contact).applyAxisAngle(Z, -head.rotation.z);
+      uniforms.guide.value.copy(guideWorld).sub(center);
+      const since = t - nodAt;
+      // 风很轻：0.14Hz、约 1.7°；悬停时再轻轻点一下头
+      head.rotation.z = .03 * Math.sin(t * .88) + hover * .018 * Math.sin(t * 8.5)
+        + (since >= 0 ? nod * .028 * Math.sin(since * 21) * Math.exp(-since * 5.5) : 0);
+      head.updateMatrixWorld(true);
+      if (t0[lead] !== Infinity) {
+        flight(lead, t, scratch);
+        leadGlow.position.copy(head.localToWorld(scratch));
+        // 离开花球之后才带一点光；它是导引，光要一直亮着
+        leadGlow.material.opacity = .32 * smooth(.6, 1.6, t - t0[lead]);
+        leadGlow.visible = true;
+      }
+    },
+    // 交给下一段：带微光的那一粒此刻在哪、往哪去
+    leadState(t) {
+      if (t0[lead] === Infinity) return null;
+      const position = flight(lead, t, V()).applyMatrix4(head.matrixWorld);
+      const before = flight(lead, t - 1 / 30, V()).applyMatrix4(head.matrixWorld);
+      return { position, velocity: position.clone().sub(before).multiplyScalar(30), age: t - t0[lead] };
+    },
+    dispose() {
+      scene.remove(group, lower, leadGlow);
+      for (const part of [lines, tips, fruits, stem, lower, core]) {
+        part.geometry.dispose();
+        part.material.dispose();
+      }
+      keptGlow.material.dispose();
+      leadGlow.material.dispose();
+      texture.dispose();
+    },
+  };
+}
