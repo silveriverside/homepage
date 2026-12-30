@@ -90,6 +90,7 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
   const rng = random(402);
   const foliage = createFoliage(lite);
   const drain={value:0};
+  const lips = [];
   const stone=surface(drain),tile=surface(drain,true);
   const glass = new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
   glass.onBeforeCompile=shader=>{
@@ -270,6 +271,10 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
           const p=point(a,t,s,.017), q=point(e,t,s,.017);
           const left=point(a,b,s,off), right=point(e,b,s,off);
           const ridge=point(mid,t,s,.024), end=point(mid,tip,s,off+.023);
+          // 真实檐口的瓦尖就是滴水的出发点。前窗隔几片瓦留一股水，远处只留长檐的几处。
+          if (s > 0 && j === rows - 1 && (z === 2.96 || (i%3 === 1 && z > -2.2))) {
+            lips.push({ point: end, near: z === 2.96 });
+          }
           roof.face(0xffffff,p,left,end,ridge);
           roof.face(0xffffff,ridge,end,right,q);
         }
@@ -404,7 +409,7 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
     for(const dx of [-.064,.064])for(const dz of [-.064,.064])wall.box(wood,x+dx,y+.9*s,z+dz,.012,.26*s,.012);
     pane.box(0xffec9a,x,y+.9*s,z,.136,.25*s,.136);
     wall.box(gold,x,y+1.04*s,z,.21,.045,.21);
-    lamp(root,halo,V(x,y+.92*s,z+.1),1.42*s,.84);
+    lamp(root,halo,V(x,y+.92*s,z+.1),1.21*s,.62);
   }
 
   // 码头、矮屋与窗从头到尾固定在原地。
@@ -637,6 +642,7 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
   // 门可以不要：主线里进城堡走窗（2026-12-29 用户裁决取消进城堡时的门）
   const stir = foliage.finish(scene);
   const open=withGate ? gate(scene,stone) : ()=>{};
+  const runoff = eaveWater(scene, lips, lite);
   const cold=new T.Color(0x597783);
   // 从下面看，只有最早那扇窗里有灯。其余的暮色沿着退水逐渐亮起来。
   const lanterns = [], white = new T.Color(0xffffff), evening = new T.Color(0x0c1d2b);
@@ -655,6 +661,7 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
     warmPane.color.set(0xfff7e1).lerp(cold, smooth(.03,.87,air));
     warmPane.opacity = 1 - .68 * smooth(.03,.91,air);
     drain.value=Math.max(0,progress-2.46);
+    runoff(progress, inside);
     open(push,time,openedAt);
   };
 }
@@ -707,7 +714,64 @@ function gate(scene,stone){
 const turn=(sign,q)=>-sign*1.43*smooth(sign<0 ? .09 : 0,sign<0 ? 1 : .89,q);
 const swing=q=>-.08-Math.sin(q*Math.PI*3)*.34*(1-q);
 
-function ringWater(root){
+// 水线越过每一道檐口之后，先是急落的短串，近窗的一两股拖到最后才脱离。
+// 屋瓦的落点、挂滴处的鼓起与下落都用同一处坐标。飞进窗以后不再计算。
+function eaveWater(root, lips, lite) {
+  const rng = random(11342);
+  const sources = lips.map(({point,near}) => ({
+    point, near, radius: near ? .007 + .006*rng() : .018 + .013*rng(),
+    lag: .21*rng(), phase: rng(), rate: 1.32 + .87*rng(),
+    end: near ? 18.1 + rng()*3 : 7.1 + rng()*3.4,
+    floor: near ? .75 : Math.max(0, point.y - 1.45 - 2.63*rng()),
+  }));
+  const drops = ringWater(root, sources.length * 8, lite);
+  const p = V();
+  return (progress, inside) => {
+    drops.begin();
+    if (!inside && progress > 2.51) {
+      for (const {point,near,radius,lag,phase,rate,end,floor} of sources) {
+        const age = progress - (3.9 - .101 * point.y) - lag;
+        if (age < 0 || age >= end) continue;
+        const wet = smooth(0,.36,age) * (1 - smooth(end - 2.1,end,age));
+        const rush = 1 - smooth(.12,2.64,age);
+        // 前一阵流得快，此后水珠在瓦沿越挂越久。用周期积分避免变速时跳帧。
+        const cycles = u => phase + rate * (.58*u + 2.31*(1-Math.exp(-u*1.31)));
+        const clock = cycles(age), current = Math.floor(clock);
+        const mass = smooth(.06,.91,clock - current);
+        const size = radius * wet * (.77 + .59*rush);
+        p.copy(point);
+        p.y -= .032 + size * (1.24 + .91 * mass);
+        p.z += .013;
+        drops.bead(p, size * (.49 + .51 * mass), size * (.66 + 1.69 * mass));
+        for (let j = 0; j < 3; j++) {
+          const cycle = current - j;
+          if (cycle <= phase || cycles(Math.max(0,age-1)) > cycle) continue;
+          let birth = age;
+          for (let i = 0; i < 4; i++) {
+            birth -= (cycles(birth)-cycle) / (rate * (.58 + 3.0261 * Math.exp(-1.31*birth)));
+            birth = Math.max(0,birth);
+          }
+          const dt = Math.max(0, age-birth);
+          const fall = (near ? .14 : .27) + .95*rush;
+          for (let k = 0; k < 2; k++) {
+            const t = dt - .049*k;
+            if (t < 0 || (k && rush < .083)) continue;
+            p.copy(point);
+            p.x += t * (.031 + .13*rush) * Math.sin(25*phase + cycle);
+            p.y -= .041 + size*1.56 + (4.905*t + fall)*t;
+            p.z += .013 + (.073 + .26*rush) * t;
+            if (p.y < floor) continue;
+            const r = size * (1-.56*k) * smooth(0,.15,p.y-floor);
+            drops.bead(p, r, r * (1.46 + .92*t + 3.21*rush));
+          }
+        }
+      }
+    }
+    drops.end();
+  };
+}
+
+function ringWater(root, capacity=48, lite=false){
   const mat=new T.ShaderMaterial({
     transparent:true,depthWrite:false,
     vertexShader:`varying vec3 n;
@@ -726,7 +790,7 @@ function ringWater(root){
         #include <colorspace_fragment>
       }`
   });
-  const beads=new T.InstancedMesh(new T.SphereGeometry(1,12,10),mat,48);
+  const beads=new T.InstancedMesh(new T.SphereGeometry(1,lite ? 5 : 8,lite ? 4 : 6),mat,capacity);
   beads.frustumCulled=false;
   root.add(beads);
   const m=new T.Matrix4();
@@ -767,5 +831,8 @@ function ringWater(root){
       }
     }
   }
-  return {begin(){beads.count=0;},trace,end(){beads.instanceMatrix.needsUpdate=true;}};
+  return {begin(){beads.count=0;},trace,bead,end(){
+    beads.visible = beads.count > 0;
+    if (beads.visible) beads.instanceMatrix.needsUpdate=true;
+  }};
 }

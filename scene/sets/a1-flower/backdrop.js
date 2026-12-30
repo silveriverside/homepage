@@ -15,14 +15,16 @@ const PLATES = {
 // 两台相机关于水面对称。各自按俯仰反推远山在画幅中的位置，
 // 这样湖中太阳、天空的太阳和光路都由同一组坐标得到。留少量余边给推摇。
 function fit(plate, cam, dir, horizon, out) {
-  const scale = plate === PLATES.portrait ? .94 : .86;
+  // 仰望波峰也让两岸相接。天顶不够时只取有效画幅，避免把一条平直的远岸挂在半空。
+  const maxScale = (.998 - .438) / Math.max(.08, 1 - horizon) * Math.max(1, cam.aspect / plate.aspect);
+  const scale = Math.min(plate === PLATES.portrait ? .94 : .86, maxScale);
   const su = scale * Math.min(1, cam.aspect / plate.aspect);
   const sv = scale * Math.min(1, plate.aspect / cam.aspect);
   const yaw = Math.atan2(dir.x, -dir.z) + .193;
   const shift = .47 * yaw / (2 * Math.tan(cam.fov * Math.PI / 360) * cam.aspect);
   const ox = T.MathUtils.clamp(plate.sun[0] - (plate.screen[0] - shift) * su, 0, 1 - su);
   // 把远岸压在同一条水线上。镜头贴地仰视时在天顶留余量。
-  const oy = Math.min(1 - sv, .438 - horizon * sv);
+  const oy = .438 - horizon * sv;
   return out.set(su, sv, ox, oy);
 }
 

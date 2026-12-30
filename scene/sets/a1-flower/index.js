@@ -92,7 +92,7 @@ export function create(ctx) {
   function mark(info, p) {
     if (lastPoint && p.distanceTo(lastPoint) < .23) return;
     lastPoint = p.clone();
-    stroke.record(info.x / info.w, info.y / info.h, p);
+    stroke.record(info.x / info.w, info.y / info.h, p, info.now);
     water.impulse(p.x, p.z);
     if (emergence <= 0 && lakeAt !== null && t-lakeAt < 4.9) {
       lastTouch = t;
@@ -234,7 +234,7 @@ export function create(ctx) {
         if (at) {
           drawing = true;
           lastPoint = null;
-          stroke.draft();
+          stroke.draft(info.now);
           mark(info, at);
         }
       }
@@ -297,6 +297,8 @@ export function create(ctx) {
       emergence = sim.crest === Infinity ? 0 : Math.max(0, SIM_LEAD + (t - lakeAt) - sim.crest);
       energy = sim.energy;
       peak = sim.peak;
+    } else {
+      water.ripple(dt);
     }
 
     if (drawing && emergence >= DRAW_UNTIL) drawing = false;
@@ -338,6 +340,8 @@ export function create(ctx) {
     homeFocus.lerpVectors(HOME_FOCUS_NARROW, HOME_FOCUS, wide);
     const push = smooth(0, 2.1, emergence) * (1 - smooth(2.6, 4.8, emergence));
     const home = smooth(2.6, 5, emergence);
+    // 先贴水，等浪盖过窗才随浪抬头。给波峰和水珠留一线天，再顺着退水找到第一盏灯。
+    const crest = smooth(.59,2.09,emergence) * (1-smooth(2.54,3.95,emergence));
     const follow = 1 - Math.exp(-dt * 2.2);
     parallax.x += (pointer.nx - parallax.x) * follow;
     parallax.y += (pointer.ny - parallax.y) * follow;
@@ -351,11 +355,15 @@ export function create(ctx) {
     focus.lerpVectors(FOCUS, lakeFocus, pan).lerp(SURGE_FOCUS, push * pan).lerp(homeFocus, home);
     focus.x += .32 * wide * (1 - pan);
     focus.lerp(FIRST_FOCUS, opening);
+    eye.x -= 1.34 * crest;
+    eye.z += (4.21 - 3.51*wide) * crest;
+    focus.y += (2.88 + wide*1.85) * crest;
+    focus.x -= .45 * crest;
     eye.y += .39 * glimpse;
     focus.y -= 1.04 * glimpse;
     focus.x += .57 * glimpse;
     camera.position.copy(eye);
-    camera.fov = T.MathUtils.lerp(fovFor(camera.aspect), 48.4, opening);
+    camera.fov = T.MathUtils.lerp(fovFor(camera.aspect), 48.4, opening) + 8.91 * crest * wide;
     camera.updateProjectionMatrix();
     camera.lookAt(focus);
 

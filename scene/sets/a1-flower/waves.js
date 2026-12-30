@@ -1,22 +1,23 @@
 // 二维浅水波：访客的笔迹、落水种子的涟漪、画外来的波叠在一起；叠到阈值就起水丘。
-// 来源：澄 preview/cheng/waves.js（codex/cheng-tide @ c6e2a25）；改动一处：网格中心从 (0, 4) 挪到 (0, 12)，
+// 来源：澄 preview/cheng/waves.js（codex/cheng-tide @ c6e2a25）；网格中心从 (0, 4) 挪到 (0, 12)，
 // 让近处、镜头跟前的水面也在模拟范围里（访客会画在倒影靠近自己的这一段）。坐标以城堡为原点。
 // 固定步长推进二维浅水波。网格中心落在 (0, 12)，波速约 6 个场景单位/秒。
 // 边缘的镜像采样给出回波。两道断续的浅滩会让波前从缺口向外散开。
 export const cells=97;
 const rate=32, count=cells*cells, dx=1/3;
 const index=(x,z)=>Math.round(x/dx+48)+cells*Math.round((z-12)/dx+48);
+// 网格远端在 z=-4。画外来的浪要落在边界内侧，留出传播与反弹的路程。
 const events=[
   [6.82,0,10.3,.81], [6.98,-14,3,1.21],[7.45,14,-3,1.29],
-  [8.28,-3,-11,1.41],[8.44,12,9,1.77],[8.66,-13,7,1.89],
+  [8.28,-11,-2.88,1.41],[8.44,12,9,1.77],[8.66,-13,7,1.89],
   [9.87,0,18,1.7],[10.1,13,-2,2.4],[10.38,-14,2,2.6],
-  [11.36,-1,-10,2.9],[11.94,12,4,2.6]
+  [11.36,6.81,-2.61,2.9],[11.94,12,4,2.6]
 ];
 export function basin(){
   const shore=new Uint8Array(count);
   const h=new Float32Array(count),v=new Float32Array(count);
   const image=new Uint8Array(count*4);
-  let until,tick,crest,strength,center,bias,energy;
+  let until,tick,crest,strength,center,bias,energy,preRoll,remaining;
   for(let j=0;j<cells;j++) for(let i=0;i<cells;i++){
     const x=(i-48)*dx,z=(j-48)*dx+12;
     shore[i+j*cells]=i===0 || i===cells-1 || j===0 || j===cells-1 ||
@@ -24,27 +25,28 @@ export function basin(){
       (Math.abs(x+8.2+.22*z)<.28 && z>-.7 && z<3.1);
   }
   function clear(){
-    h.fill(0);v.fill(0);
+    h.fill(0);v.fill(0);preRoll=remaining=0;
     // 时钟从 3.2 秒起走（主线里湖面阶段一开始就用它；画外来的第一道波在 6.82 秒）
     until=23;tick=Math.round(3.2*rate);crest=Infinity;strength=center=bias=energy=0;
   }
   clear();
   function impulse(x,z,amount,r=1.6){
-    until=Math.max(until,tick/rate+6);
-    const mid=index(x,z);
     if(Math.abs(x)>15.8 || Math.abs(z-12)>15.8) return;
+    until=Math.max(until,tick/rate+6);
+    remaining=rate*7;
+    const mid=index(x,z);
     const width=Math.ceil(2.4*r);
     for(let j=-width;j<=width;j++) for(let i=-width;i<=width;i++){
       const k=mid+i+j*cells;
-      if(!shore[k] && Math.abs(k%cells-mid%cells)<=width) {
+      if(k>0 && k<count && !shore[k] && Math.abs(k%cells-mid%cells)<=width) {
         const d=(i*i+j*j)/(r*r);
         v[k]+=amount*(1-d)*Math.exp(-d);
       }
     }
   }
-  function step(){
-    const t=++tick/rate;
-    for(const [time,x,z,a] of events)
+  function step(ambient=true){
+    const t=ambient ? ++tick/rate : 0;
+    if(ambient) for(const [time,x,z,a] of events)
       if(tick===Math.round(time*rate) && t<crest) impulse(x,z,a,3.1);
     for(let j=cells;j<count-cells;j++){
       if(shore[j]) continue;
@@ -55,7 +57,7 @@ export function basin(){
     }
     for(let j=0;j<count;j++) h[j]+=v[j];
     // 只看家附近正在叠高的正波。用短时累积和加权重心驱动大浪的位置及形状。
-    if(t<crest) {
+    if(ambient && t<crest) {
       let mass=0,moment=0;
       for(let z=-9;z<=9;z++) for(let x=-14;x<=14;x++){
         const a=Math.max(0,h[index(x*dx,z*dx+1)]);
@@ -67,6 +69,20 @@ export function basin(){
         crest=t;bias=center/energy;strength=energy;
       }
     }
+  }
+  // 停在绒球旁边时落水的种子也该立刻起波。访客没放手，远岸的风和合浪时钟仍然等他。
+  function ripple(dt){
+    if(!remaining || dt<=0) return false;
+    preRoll+=dt*rate;
+    if(preRoll<1) return false;
+    while(preRoll>=1 && remaining) {
+      step(false);
+      preRoll--;
+      remaining--;
+    }
+    if(!remaining) {h.fill(0);v.fill(0);}
+    pack();
+    return true;
   }
   function advance(t){
     // 审片时允许直接定位。远景闲置时不追算已经衰减完的波。
@@ -92,5 +108,5 @@ export function basin(){
       image[4*j+3]=255;
     }
   }
-  return {advance,clear,impulse,image};
+  return {advance,clear,impulse,image,ripple};
 }

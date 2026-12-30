@@ -11,13 +11,13 @@ export function echo() {
     points=[];
     draft();
   }
-  function draft() {
-    start=performance.now();
+  function draft(stamp=performance.now()) {
+    start=stamp;
     candidate=[];
   }
-  function record(x,y,p) {
+  function record(x,y,p,stamp=performance.now()) {
     const last=candidate.at(-1);
-    const t=(performance.now()-start)/1000;
+    const t=Math.max(0,stamp-start)/1000;
     if(last && Math.hypot(x-last.x,y-last.y)<.003 && t-last.t<.11) return;
     if(candidate.length<640) candidate.push({x,y,t,p:p.clone()});
     // 水滴仍会激起涟漪，只有新笔画真的铺开了才撤掉上一笔。

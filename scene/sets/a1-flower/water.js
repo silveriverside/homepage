@@ -2,7 +2,7 @@
 // 波纹来自一张二维浅水波网格（waves.js）。波叠到阈值后，水面隆起成能包住整座城堡的水体：
 // 顶部先破，水脚向外奔，水退后城堡留在原地。大浪的做法来自澄 lake.js 的 surgeAt（codex/cheng-tide @ c6e2a25）。
 import * as T from 'three';
-import { V } from '../../lib/geometry.js';
+import { V, random } from '../../lib/geometry.js';
 import { pigment } from './pigment.js';
 import { depths } from './depths.js';
 import { basin, cells } from './waves.js';
@@ -41,11 +41,14 @@ vec3 surgeAt(vec3 pos, float t, float time, float bias, vec2 home) {
   float fold = sin(q.x * .87 - .83 * t + curl * 2.1) + .63 * cos(q.y * .74 + q.x * .48 + t);
   float crest = exp(-pow(abs((r - foot + 4.6 + .42 * fold) * .86), 2.));
   float surge = rise * (1. - tear * .93) * (1. - collapse);
-  float wall = surge * (core * (13.2 + 1.51 * curl + .67 * crossSea + 1.1 * fold + .38 * q.x * lean - .19 * r * (1. - rise))
+  // 最高的那一股水向左扑，另外一股在中途失去支撑。两道波保留不同的起落时间。
+  float roll = smoothstep(-1., 5., q.x + .76*fold - .48*bias);
+  float wall = surge * (core * (13.45 + 1.39 * curl + .91 * crossSea + .73 * fold
+      + .38 * q.x * lean - .19 * r * (1. - rise) - roll * (1.22 + 1.76 * smoothstep(1.72, 2.48, t)))
     + crest * (1.21 + .67 * fold) * rise);
   float skirt = exp(-abs(r - foot + .72 + .29 * fold) * .94);
   pos.xz += dir * surge * (1.13 * crest + .31 * fold);
-  pos.xz += vec2(lean * .16, .12) * wall;
+  pos.xz += vec2(lean * .16 - .105*rise, .103) * wall;
   pos.y += wall + skirt * rise * (1. - collapse) * (.86 + .41 * fold + 1.7 * tear);
   return pos;
 }`;
@@ -192,9 +195,16 @@ void main() {
     veil += honey * pow(arc, 37.) * (.082 + .34 * broken + .65 * cut);
     veil += vec3(.073,.189,.198) * smoothstep(.28,.8, rim) * (1. - .78 * drain);
     veil += ref * (.09 + .24 * rim);
+    // 透光的脊断成几段，退去的薄水留下朝外走的泡沫，深处仍能认出那扇窗。
+    float crest = smoothstep(.52,.91, rim + .21*lip) * (.19 + .81*light);
+    float churning = smoothstep(.31,.82, run.g + .58*run.b + .31*vein + .12*comb.b);
+    float edge = (1. - smoothstep(.11,.95,y)) * smoothstep(.38,1., drain) * smoothstep(.02,.29,y);
+    veil += vec3(.41,.62,.64) * (crest * (.21 + .74*churning) + edge * .71 * churning);
     col = mix(col, veil, smoothstep(.015, .78, y) * (1. - smoothstep(4., 4.45, emergence)));
   }
-  col += vec3(.16, .32, .35) * shine + vec3(.39,.38,.27) * impact * max(0., b + .56 * tooth);
+  float froth = smoothstep(.1,.49, b + .56*tooth + .64*bristle + .28*fleck);
+  float foam = .21 + .46*froth + .33*smoothstep(.31,.75, wash.b + comb.g);
+  col += vec3(.16,.32,.35) * shine + vec3(.34,.46,.43) * impact * foam;
   if (penned > .001) {
     vec2 nib = (p - home - vec2(0.,12.)) / 32. + .5;
     float layer = texture2D(trail, nib).a;
@@ -206,6 +216,88 @@ void main() {
   gl_FragColor = vec4(col, 1.);
   #include <colorspace_fragment>
 }`;
+
+// 破浪分两次。水脊先向外抛，裙边撞回湖面再溅起来。每束的起点、出射时刻和折射共用水丘曲面。
+// 速度按脱离的那一刻算，之后只受重力。直接定帧和逐帧走到同一秒时没有粒子缓存要补算。
+function spray(scene, { time, emergence, home, bias, resolution }, lite) {
+  const rng = random(3561), points = [], birth = [];
+  const clusters = lite ? 74 : 143;
+  for (let j = 0; j < clusters; j++) {
+    const upper = j % 5 < 3;
+    const angle = -1.08 + 5.31*rng();
+    const start = upper ? 1.36 + 1.68*rng() : 3.47 + 1.15*rng();
+    const reach = upper ? 5.87 + 2.11*rng() : 9.11 + 4.31*rng();
+    const power = .64 + .53*rng();
+    for (let k = 0; k < 19; k++) {
+      const a = angle + (rng() - .5) * (upper ? .109 : .235);
+      const r = reach + .56 * (rng()-.5);
+      points.push(Math.cos(a)*r, upper ? 1 : 0, Math.sin(a)*r*.82);
+      birth.push(start + rng() * .19, power * (1.43 + (upper ? 2.91 : 2.31)*rng()), rng(), rng());
+    }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(points,3));
+  g.setAttribute('birth', new T.Float32BufferAttribute(birth,4));
+  const m = new T.ShaderMaterial({
+    uniforms: { time, emergence, home, bias, resolution }, transparent: true, depthWrite: false,
+    vertexShader: SURFACE + `
+      uniform float time, emergence, bias;
+      uniform vec2 home, resolution;
+      attribute vec4 birth;
+      varying vec4 drop;
+      varying vec2 axis;
+      void main() {
+        float age = emergence - birth.x;
+        if (age <= 0. || age > 1.74) {
+          gl_Position = vec4(2., 2., 2., 1.); gl_PointSize = 1.;
+          return;
+        }
+        vec2 radial = normalize(position.xz);
+        vec3 start = vec3(home.x + position.x - .4, .024, home.y + position.z - 1.1);
+        vec3 velocity = vec3(radial.x, 0., radial.y) * (1.4 + 1.7 * birth.z);
+        if (position.y > .5) {
+          // 浪头已经抬起，即将翻落。起步时随水脊走一小段。
+          float t = birth.x, launch = time - age;
+          vec3 p = surgeAt(start, t, launch, bias, home);
+          vec3 prev = surgeAt(start, t-.04, launch-.04, bias, home);
+          velocity += clamp((p - prev) * 12., vec3(-2.,-1.,-2.), vec3(2.));
+          start = p;
+        }
+        velocity.y += birth.y;
+        vec3 pos = start + velocity * age - vec3(0., 4.905*age*age, 0.);
+        vec3 v = mat3(viewMatrix) * (velocity - vec3(0., 9.81*age, 0.));
+        vec4 mv = viewMatrix * vec4(pos,1.);
+        vec2 screen = v.xy - v.z * mv.xy / min(-.1, mv.z);
+        axis = normalize(screen + vec2(.001, 0.));
+        float fade = smoothstep(.0,.113,age) * (1. - smoothstep(1.01,1.74,age)) * smoothstep(.02,.33,pos.y);
+        float size = .018 + .053*birth.w*birth.w;
+        float px = size * resolution.y * projectionMatrix[1][1] / max(1.,-2.*mv.z);
+        float sparkle = sin(age*9.1 + 113.*birth.z);
+        drop = vec4(fade * min(1.,px*1.23) * (.49+.27*sparkle), .13 * length(screen), birth.z, position.y);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = clamp(px * (1.+drop.y), 1., 11.);
+      }`,
+    fragmentShader: `
+      varying vec4 drop;
+      varying vec2 axis;
+      void main() {
+        vec2 uv = (gl_PointCoord - .5) * vec2(2.,-2.);
+        vec2 q = vec2(dot(uv,axis), dot(uv,vec2(-axis.y,axis.x)) * (1.+drop.y));
+        float d = dot(q,q);
+        float body = 1.-smoothstep(.07,.93,d);
+        vec3 c = mix(vec3(.24,.54,.62), vec3(1.,.84,.56), smoothstep(.63,.98,drop.z));
+        c += vec3(.35,.3,.23) * (1.-smoothstep(.01,.25,d));
+        gl_FragColor=vec4(c, drop.x * body * (.86+.14*drop.w));
+        #include <colorspace_fragment>
+      }`
+  });
+  const plume = new T.Points(g,m);
+  plume.frustumCulled = false;
+  plume.visible = false;
+  plume.renderOrder = -1.91;
+  scene.add(plume);
+  return plume;
+}
 
 // 中间密、四周疏的网格：城堡附近细，远处粗，一直铺到地平线
 function grid(lite) {
@@ -259,6 +351,7 @@ export function createWater(ctx, { backdrop, castle, trace }) {
   surface.renderOrder = -2;     // 画在背景画板之后、绒球之前
   surface.frustumCulled = false;
   scene.add(surface);
+  const plume = spray(scene, uniforms, quality.detail > 0);
 
   return {
     surface,
@@ -267,6 +360,9 @@ export function createWater(ctx, { backdrop, castle, trace }) {
       waves.impulse(x - home.x, z - home.z, amount, radius);
     },
     clear() { waves.clear(); },
+    ripple(dt) {
+      if (waves.ripple(dt)) field.needsUpdate = true;
+    },
     // 落点读同一份打包后的波高。水脚的半径、速度、阻尼和顶点着色器共用同一组值。
     level(x, z, t, radius) {
       const u = Math.round((x - home.x) * 3 + 48), v = Math.round((z - home.z - 12) * 3 + 48);
@@ -311,6 +407,7 @@ export function createWater(ctx, { backdrop, castle, trace }) {
       twin.lookAt(forward.add(twin.position));
       twin.updateMatrixWorld(true);
       backdrop.aim(twin);
+      plume.visible = false;
       surface.visible = false;
       castle.group.visible = true;
       renderer.setRenderTarget(target);
@@ -337,9 +434,12 @@ export function createWater(ctx, { backdrop, castle, trace }) {
       // 主画面里，城堡在水丘破开之后才露出来
       castle.group.visible = emergence >= 2.46;
       surface.visible = true;
+      plume.visible = emergence > 1.35 && emergence < 5.8;
     },
     dispose() {
-      scene.remove(surface);
+      scene.remove(surface, plume);
+      plume.geometry.dispose();
+      plume.material.dispose();
       surface.geometry.dispose();
       material.dispose();
       uniforms.paint.value.dispose();
