@@ -152,7 +152,7 @@ export function depths(house, map, lite) {
     }
   }
   const window=new T.Mesh(new T.PlaneGeometry(.99,.85),new T.MeshBasicMaterial({color:0xffba58,fog:false}));
-  window.position.set(-2.85,1.51,3.98);
+  window.position.set(-2.85,1.51,3.981);
   memory.add(window);
   const glow=lamp(memory,map,V(-2.85,1.66,4.58),6.6,.93,0xffb96e);
   glow.material.depthTest=false;

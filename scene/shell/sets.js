@@ -17,6 +17,10 @@
 //     release()              已不是当前段、且可以卸载时返回 true
 //     dispose()              卸载
 //     debug()                自检与审片用的状态快照
+// A6 复用 A1 的湖、城和种子，交接要在同一步内完成（包括 ?at= 定帧）。
+import * as flight from '../sets/a6-flight/index.js';
+
 export const SETS = [
   { id: 'a1-flower', load: () => import('../sets/a1-flower/index.js') },
+  { id: 'a6-flight', module: flight, follows: 'a1-flower' },
 ];

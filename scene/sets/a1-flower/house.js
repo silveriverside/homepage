@@ -1,6 +1,6 @@
 // 湖上的城堡：最早的小屋与码头、后来的房间、楼梯、桥和高处的弧廊。
-// 来源：澄 preview/cheng/house.js（codex/cheng-tide @ c6e2a25），原样接入，只改了两处：
-// 几何工具的导入路径；buildHouse 多一个 { gate } 选项（主线不要那扇门）。
+// 来源：澄 preview/cheng/house.js（codex/cheng-tide @ c6e2a25）。
+// 沿用整座建筑。第一间屋子用真窗洞和内墙，窗扇由穿堂风推动。
 import * as T from 'three';
 import { Batch, V, random, lamp, smooth } from '../../lib/geometry.js';
 
@@ -77,9 +77,21 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
       '#include <begin_vertex>\n pane=position;');
     shader.fragmentShader='varying vec3 pane;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
-      float first=1.-smoothstep(.49,.59,length((pane-vec3(-2.85,1.51,3.96))*vec3(.86,.91,1.)));
+      float first=1.-smoothstep(.49,.61,length(pane.xy));
       float silhouette=smoothstep(.0,1.,abs(sin(pane.x*3.35+1.6*pane.y)));
       diffuseColor.rgb*=mix(vec3(.58,.42,.34)*(.61+.45*silhouette),vec3(1.,.91,.68),first);
+    `);
+  };
+  // 只调节首窗的透光。灯芯本身不会跟窗扇转动。
+  const warmPane = new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true});
+  warmPane.onBeforeCompile = shader => {
+    shader.vertexShader='varying vec2 glazing;\n' + shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n glazing = position.xy;');
+    shader.fragmentShader='varying vec2 glazing;\n' + shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      float rim = smoothstep(.11,.41,abs(glazing.y));
+      float streak = sin(glazing.x * 222. + .9 * sin(glazing.y * 21.));
+      diffuseColor.rgb *= 1. - .4 * rim + .018 * streak;
     `);
   };
   const chalk = 0xc1bdb6, sand = 0xaaa4a3, old = 0x766b69, mortar = 0x494556;
@@ -141,25 +153,42 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
       }
     }
   }
+  const hinges = [];
+  let sillGlow;
   function windowAt(x,y,z,w,h,lit, hero = false) {
     const frame=hero ? dark : green;
-    wall.box(dark,x,y,z,w+.1,h+.12,.1);
+    if (!hero) wall.box(dark,x,y,z,w+.1,h+.12,.1);
     const light=lit ? picks([0xffb74d,0xffdc7d,0xff963f]) : 0x233c46;
     const panel=lit ? pane : wall;
-    panel.box(hero ? 0xffe699 : light,x,y,z+.058,w,h,.03,0,0,.52);
+    if (!hero) panel.box(light,x,y,z+.058,w,h,.03,0,0,.52);
     for (const s of [-1,1]) {
       wall.box(frame,x+s*w*.5,y,z+.08,.046,h+.11,.066);
       wall.box(hero ? wood : sand,x,y+s*(h*.5+.05),z+.075,w+.18,.078,.19);
     }
-    wall.box(frame,x,y,z+.08,.026,h,.048);
-    wall.box(frame,x,y+.19*h,z+.08,w,.03,.048);
-    if (hero) {
-      for(const s of [-1,1]) {
-        wall.box(wood,x+s*w*.25,y,z+.084,.025,h,.04);
+    if (!hero) {
+      wall.box(frame,x,y,z+.08,.026,h,.048);
+      wall.box(frame,x,y+.19*h,z+.08,w,.03,.048);
+    } else {
+      for (const s of [-1, 1]) {
+        // 两片窗扇往屋里开。窗格、玻璃和插销共用铰链，种子经过中间的开口。
+        const leaf = new T.Group(), sash = new Batch(), glazing = new Batch();
+        leaf.position.set(x + s * w * .5, y, z + .059);
+        hinges.push({ leaf, s });
+        const mid = -s * w * .25;
+        glazing.box(0xffe699, mid, 0, -.014, w * .5 - .015, h - .011, .013, 0, 0, .44);
+        for (const a of [0, .5, 1]) sash.box(wood, -s * w * .5 * a, 0, .01, .019, h, .036);
+        for (const a of [-.5, .19, .5]) sash.box(wood, mid, a * h, .016, .51, .024, .037);
+        for (const a of [-1,1]) sash.box(gold, -.053*s, a*.31, .039, .092,.024,.011);
+        sash.box(gold,-.46*s,-.11,.04,.02,.084,.014);
+        sash.mesh(leaf,stone);
+        glazing.mesh(leaf,warmPane,false);
+        root.add(leaf);
         wall.box(green,x+s*w*.719,y,z+.12,w*.34,h,.05,0,-s*.23);
         for(let i=0;i<10;i++) wall.box(0x347378,x+s*w*.719,y+h*(i/10-.46),z+.151,w*.31,.032,.04,0,-s*.23);
       }
-      lamp(root,halo,V(x,y,z+.24),3.5,.78);
+      sillGlow = lamp(root,halo,V(x,y,z+.24),3.5,.78);
+      wall.box(wood,x,y-h*.5-.04,z-.23,1.31,.062,.98);
+      wall.box(0x99714b,x,y-h*.5-.006,z-.22,1.21,.012,.96);
       // 窗台上一摞书、一只矮花瓶。
       for(let i=0;i<4;i++) wall.box([wood,green,sand,dark][i],x+.23,y-h/2+i*.042,z+.142,.32-i*.02,.04,.11);
       wall.rock(green,x-.26,y-h/2+.08,z+.17,.084,.108,.09);
@@ -168,7 +197,8 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
         line(V(x-.26,y-h/2+.1,z+.17),tip,green,.009);
         wall.rock(0xff5717,tip.x,tip.y,tip.z,.039,.04,.04);
       }
-    } else if (lit && rng()>.74) lamp(root,halo,V(x,y,z+.12),w*3,.53);
+    }
+    if (!hero && lit && rng()>.74) lamp(root,halo,V(x,y,z+.12),w*3,.53);
   }
 
   // 弧形屋面，朝湖的一面缓缓垂下，檐口两端向上兜。
@@ -292,7 +322,16 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
   // 码头、矮屋与窗从头到尾固定在原地。
   part(()=>{
     pier(-2.94,.68,3,4.68,2.68);
-    wall.box(0xe3bd92,-2.85,1.5,2.96,2.58,1.61,1.86);
+    // 四边围出原来那扇窗的位置，窗台后的书房留空。背墙、侧墙和天花板封住从窗洞看出去的缝。
+    const plaster = 0xe3bd92;
+    for (const s of [-1, 1]) {
+      wall.box(plaster,-2.85+s*.9,1.5,3.84,.78,1.61,.1);
+      wall.box(plaster,-2.85+s*1.24,1.5,2.94,.1,1.61,1.82);
+    }
+    wall.box(plaster,-2.85,.88,3.84,1.02,.37,.1);
+    wall.box(plaster,-2.85,2.13,3.84,1.02,.35,.1);
+    wall.box(wood,-2.85,1.5,2.085,2.53,1.61,.095);
+    wall.box(dark,-2.85,2.248,2.96,2.58,.1,1.86);
     for (const s of [-1,1]) {
       wall.box(wood,-2.85+1.23*s,1.47,3.91,.134,1.64,.15);
       wall.box(wood,-2.85,1.47+s*.73,3.91,2.58,.114,.15);
@@ -509,7 +548,12 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
   });
   // 门可以不要：主线里进城堡走窗（2026-12-29 用户裁决取消进城堡时的门）
   const open=withGate ? gate(scene,stone) : ()=>{};
-  return (progress,push,time,openedAt)=>{
+  const cold=new T.Color(0x597783);
+  return (progress,push,time,openedAt,air=0)=>{
+    for (const {leaf,s} of hinges) leaf.rotation.y = -s * air * (s > 0 ? 1.47 : 1.56);
+    sillGlow.material.opacity = .78 * (1 - smooth(0,.75,air));
+    warmPane.color.set(0xfff7e1).lerp(cold, smooth(.03,.87,air));
+    warmPane.opacity = 1 - .68 * smooth(.03,.91,air);
     drain.value=Math.max(0,progress-2.46);
     open(push,time,openedAt);
   };

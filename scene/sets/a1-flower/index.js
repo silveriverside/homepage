@@ -212,6 +212,8 @@ export function create(ctx) {
   }
 
   function update(dt, env) {
+    // 交接后由跟拍段先摆相机，再更新同一片湖的倒影。一个画面只渲染一遍湖。
+    if (!env.active) return;
     t += dt;
     idle += dt;
     hover += (hoverTarget - hover) * (1 - Math.exp(-dt * 10));
@@ -320,7 +322,31 @@ export function create(ctx) {
     exit.emergence = emergence;
     exit.castle = emergence >= 2.46;
     exit.stroke = stroke.count();
-    done = emergence > 4.6;
+    done = emergence > 5.8;
+    if (done) {
+      exit.time = t;
+      exit.eye = eye.clone();
+      exit.focus = focus.clone();
+      exit.path = stroke;
+      exit.carry = carry;
+    }
+  }
+
+  function carry(dt, draw, pose) {
+    t += dt;
+    emergence += dt;
+    flower.carry(pose.seed, pose.rotation, pose.scale, t, pose.others, pose.light);
+    blades.update(t);
+    eyes.update(t, dt, pointer, camera);
+    windStrokes.update(t, dt);
+    backdrop.update(t, 1, 0);
+    castle.update(emergence, 0, t, Infinity, pose.air);
+    if (draw) {
+      // 定帧可以越过全部倒影渲染。房子是否出现在主镜头里不能取决于上一帧画过水没有。
+      castle.group.visible = true;
+      water.surface.visible = pose.water;
+      if (pose.water) water.render(t, emergence, 0, breach);
+    }
   }
 
   return {

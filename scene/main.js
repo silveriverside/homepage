@@ -80,7 +80,7 @@ async function start() {
 
   async function enter(index) {
     const entry = SETS[index];
-    const mod = await entry.load();
+    const mod = entry.module ?? await entry.load();
     const set = mod.create(ctx);
     set.meta = mod.meta ?? { id: entry.id };
     // 段落要等素材（画板、贴图）到齐再开演；等不到也照常开始，最多等 8 秒。
@@ -91,7 +91,7 @@ async function start() {
     nextIndex = index + 1;
     canvas.dataset.set = set.meta.id;
     set.resize?.(canvas.clientWidth, canvas.clientHeight);
-    SETS[nextIndex]?.load().catch(() => {});
+    SETS[nextIndex]?.load?.().catch(() => {});
   }
 
   function tick(dt, draw = true) {
@@ -186,8 +186,14 @@ async function start() {
   window.addEventListener('keydown', (e) => { if (active?.key?.(e)) e.preventDefault(); });
 
   resize();
-  const startIndex = Math.max(0, SETS.findIndex((s) => s.id === query.get('set')));
+  const requested = SETS.find((s) => s.id === query.get('set')) ?? SETS[0];
+  const startIndex = SETS.findIndex((s) => s.id === (requested.follows ?? requested.id));
   await enter(startIndex);
+  if (requested.follows) {
+    // 直接看片也从同一阵风取得位置与笔迹，避免另造一份初值。
+    for (let k = 0; k < 45 * 30 && active.meta.id !== requested.id; k++) tick(1 / 30, false);
+    if (active.meta.id !== requested.id) throw Error('前一段尚未交接');
+  }
   if (frozen) stage.advance(at);
   else {
     tick(0);

@@ -22,6 +22,9 @@ const FLIGHT = `
   uniform sampler2D seedState;
   uniform float clock, time, hover, breeze, lift, counterTurn;
   uniform vec3 contact, guide;
+  uniform vec3 anchor, tracked;
+  uniform vec4 attitude;
+  uniform float sail, others;
   attribute vec3 axis;
   attribute float seed;
   varying float vAway;
@@ -31,6 +34,15 @@ const FLIGHT = `
     vec4 st = texelFetch(seedState, at, 0);                    // 释放时刻、风向
     vec4 rnd = texelFetch(seedState, at + ivec2(0, 1), 0);     // 两个随机数、去处、落水时刻
     vec4 rest = texelFetch(seedState, at + ivec2(0, 2), 0);    // 去处的位置与半径
+    // 已经离开绒球的同一粒种子由跟拍段接手，保留全部绒丝、种壳和末梢。
+    if (sail > 0. && abs(rnd.z - 2.) < .1) {
+      vec3 local = p - anchor;
+      float flutter = smoothstep(.094,.23,length(local)) * .002 * sin(time * 6. + 8. * p.x);
+      local += axis * flutter;
+      local += 2. * cross(attitude.xyz, cross(attitude.xyz,local) + attitude.w * local);
+      away = 1.;
+      return tracked + sail * local;
+    }
     vec3 base = axis * ${glsl(ROOT)};
     vec3 local = p - base;
     float tip = clamp(length(local) / .5, 0., 1.);
@@ -79,7 +91,7 @@ const FLIGHT = `
       local += drift;
       // 推向水丘时扫过飞散的种子，近到失焦前一起淡掉冠毛和果实，免得果实擦过镜头。
       vec3 eye = (modelViewMatrix * vec4(base + drift, 1.)).xyz;
-      away *= smoothstep(1.15, 3.95, length(eye));
+      away *= others * smoothstep(1.15, 3.95, length(eye));
     }
     return base + local;
   }
@@ -89,6 +101,9 @@ function flyable(material, uniforms) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = FLIGHT + shader.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = fly(position, vAway);');
+    if (material.isPointsMaterial) {
+      shader.vertexShader = shader.vertexShader.replace('gl_PointSize = size;', 'gl_PointSize = size * (sail > 0. ? max(.24, sail) : 1.);');
+    }
     shader.fragmentShader = 'varying float vAway;\n' + shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vAway;');
   };
   return material;
@@ -196,6 +211,9 @@ export function createFlower(ctx, center) {
 
   const uniforms = {
     seedState: { value: texture },
+    sail: { value: 0 }, others: { value: 1 },
+    anchor: { value: V() }, tracked: { value: V() },
+    attitude: { value: new T.Quaternion() },
     clock: { value: 0 },
     time: { value: 0 },
     hover: { value: 0 },
@@ -252,6 +270,9 @@ export function createFlower(ctx, center) {
     return best;
   }
   const lead = pick(V(-.5, .6, .62).normalize()), kept = pick(V(.2, .95, .25).normalize());
+  const upright = new T.Quaternion().setFromUnitVectors(axes[lead], up);
+  const unwind = new T.Quaternion();
+  uniforms.anchor.value.copy(axes[lead]).multiplyScalar(radii[lead] + .08);
   const keptGlow = lamp(head, map, axes[kept].clone().multiplyScalar(radii[kept] + .08), .9, .09, 0xfff0cc);
   const leadGlow = lamp(scene, map, center, 1.06, 0, 0xffbe59);
   leadGlow.visible = false;
@@ -308,7 +329,7 @@ export function createFlower(ctx, center) {
   }
 
   let now = 0, nod = 0, nodAt = -10;
-  const scratch = V();
+  const scratch = V(), inverse = new T.Matrix4();
 
   return {
     group,
@@ -378,12 +399,30 @@ export function createFlower(ctx, center) {
         leadGlow.visible = true;
       }
     },
+    carry(position, rotation, scale, time, fade, light) {
+      // 坐标回到绒球的局部空间，飞行不再受旧花茎摆动影响。
+      uniforms.clock.value = uniforms.time.value = time;
+      uniforms.sail.value = scale;
+      uniforms.others.value = fade;
+      uniforms.tracked.value.copy(position).applyMatrix4(inverse.copy(head.matrixWorld).invert());
+      uniforms.attitude.value.copy(unwind.copy(head.quaternion).invert()).multiply(rotation).multiply(upright);
+      leadGlow.position.copy(position);
+      // 飞近时留住细喙的剪影，避免亮纸上只剩果实与冠毛。
+      lines.material.color.setScalar(1 - .53 * smooth(.12,.83,1-light));
+      leadGlow.scale.setScalar(1.06 * scale);
+      leadGlow.material.opacity = (.65 + .13 * Math.sin(time * 3.1)) * light;
+    },
     // 交给下一段：带微光的那一粒此刻在哪、往哪去
     leadState(t) {
       if (t0[lead] === Infinity) return null;
       const position = flight(lead, t, V()).applyMatrix4(head.matrixWorld);
       const before = flight(lead, t - 1 / 30, V()).applyMatrix4(head.matrixWorld);
-      return { position, velocity: position.clone().sub(before).multiplyScalar(30), age: t - t0[lead] };
+      // 摆正过程停在 87%，把剩余倾角与花茎的摆幅也传给下一段。
+      const rotation = new T.Quaternion().identity().slerp(upright, .87)
+        .premultiply(head.quaternion).multiply(unwind.copy(upright).invert());
+      // 冠毛盘中心到瘦果底端，半长来自上面的种壳几何。落书时由果实接触纸面。
+      const reach = radii[lead] + .08 - ((RECEPTACLE + ROOT) * .5 - .021 * 2.6);
+      return { position, rotation, reach, velocity: position.clone().sub(before).multiplyScalar(30), age: t - t0[lead] };
     },
     dispose() {
       scene.remove(group, lower, leadGlow);

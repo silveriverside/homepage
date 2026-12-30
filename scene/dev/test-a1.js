@@ -204,7 +204,7 @@ function serve() {
     check('水丘把先前落水的种子托了起来，建筑仍在水帘后', s.lifted > 0 && s.lifted <= s.landed && !s.castle, 'lifted=' + s.lifted);
     await advance(page, 4.4);
     s = await state(page);
-    check('不碰：水丘起来又退去，城堡留在原地', s.done === true && s.castle === true && s.emergence > 4.6, 'emergence=' + s.emergence.toFixed(2));
+    check('不碰：水丘起来又退去，城堡留在原地', (await info(page)).set === 'a6-flight' && s.castle === true && s.emergence > 5.8, 'emergence=' + s.emergence.toFixed(2));
     await advance(page, 0, true);
     await settle(page);
     await page.screenshot({ path: path.join(shots, 'test-castle.png') });
