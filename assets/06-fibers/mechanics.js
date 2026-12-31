@@ -87,6 +87,10 @@ class Simulation {
       this.obstacles()
     }
     for(let j=0;j<(this.hair?26:10);j++){if(!(j%4))this.broad(.13);this.collide(false,1.012);this.obstacles()}
+    for(const l of this.model.lines)if(l.closed){
+      const a=3*l.start,b=3*(l.stop-1)
+      for(let k=0;k<3;k++)p[a+k]=p[b+k]=(p[a+k]+p[b+k])*.5
+    }
     for(const i of fixed) w[i]=0
     this.broad(.2)
   }

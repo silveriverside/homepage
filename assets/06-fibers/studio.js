@@ -111,7 +111,9 @@ class Fibers {
       let ex=0,ey=0,ez=0
       for(let i=0;i<cnt;i++){
         const j=min(l.stop-l.start-2,Math.floor(i/sub)),i1=j+l.start
-        const b=3*i1,a=max(l.start*3,b-3),c=b+3,d=min(3*(l.stop-1),b+6)
+        const b=3*i1,c=b+3
+        const a=l.closed&&i1===l.start?3*(l.stop-2):max(l.start*3,b-3)
+        const d=l.closed&&i1===l.stop-2?3*(l.start+1):min(3*(l.stop-1),b+6)
         const u=i/sub-j,u2=u*u,u3=u2*u
         const t=3*u2-2*u3, h=.5*(u-2*u2+u3),k=.5*(u3-u2)
         const f=(i+offset)*16
@@ -141,6 +143,20 @@ class Fibers {
         data[f+8]=ty*ez-tz*ey;data[f+9]=tz*ex-tx*ez;data[f+10]=tx*ey-ty*ex
         const s=initialArc[j]+u*(initialArc[j+1]-initialArc[j])
         data[f+11]=s/l.r;data[f+15]=s/total
+      }
+      if(l.closed){
+        // 沿闭环分摊平行移动累积的转角，让最后一圈与起点共用切线、法线和纹理相位。
+        const start=16*offset, end=start+16*(cnt-1)
+        const dot=k=>data[start+4]*data[end+k]+data[start+5]*data[end+k+1]+data[start+6]*data[end+k+2]
+        const twist=Math.atan2(dot(8),dot(4)),spans=Math.round(.983*total/l.r)/.983
+        for(let i=start;i<=end;i+=16){
+          const t=data[i+15],u=twist*t,c=cos(u),s=sin(u)
+          for(let k=i+4;k<i+7;k++){
+            const a=data[k],b=data[k+4]
+            data[k]=c*a+s*b;data[k+4]=c*b-s*a
+          }
+          data[i+11]=spans*t
+        }
       }
     }
     if(this.sim.hair)this.shapeFans()

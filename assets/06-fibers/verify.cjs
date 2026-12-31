@@ -20,15 +20,98 @@ function projection(s) {
     const z=p[a+2]+(p[a+5]-p[a+2])*q-p[b+2]-(p[b+5]-p[b+2])*r
     const name=String.fromCharCode(65+records.length)
     const m=s.owner[i],n=s.owner[j]
-    crossings[m].push([i+q,name,z>0])
-    crossings[n].push([j+r,name,z<0])
+    crossings[m].push([i+q,name,z>0,records.length])
+    crossings[n].push([j+r,name,z<0,records.length])
     records.push({i,j,m,n,z,x:p[a]+u*q,y:p[a+1]+v*q})
   }
   const code=crossings.map(a=>a.sort((a,b)=>a[0]-b[0]).map(([,c,over])=>over?c:c.toLowerCase()).join(''))
-  return {code,records}
+  return {code,records,crossings}
+}
+// 对单根开绳的两端，在当前投影的无穷远处无交叉地接合。删掉其余绳股。
+// 过股颜色的两倍等于两个入、出下股的颜色之和。取一个余子式计算结行列式。
+// 这是指定闭合条件下的回归量。同值不能证明两个结构等价，对任意开放绳端也没有唯一数值。
+function knotDeterminant({records,crossings},index=0){
+  const hits=crossings[index].filter(([,,,j])=>records[j].m===records[j].n)
+  const n=hits.length/2
+  if(n<=1)return 1
+  const rows=Array.from({length:n},()=>Array(n).fill(0))
+  const tags=new Map()
+  let arc=0
+  for(const [,,over,j] of hits){
+    if(!tags.has(j))tags.set(j,tags.size)
+    const row=rows[tags.get(j)]
+    if(over)row[arc]+=2
+    else {row[arc]--;arc=(arc+1)%n;row[arc]--}
+  }
+  let value=1
+  for(let i=0;i<n-1;i++){
+    const b=rows.findIndex((r,j)=>j>=i&&j<n-1&&Math.abs(r[i])>1e-10)
+    if(b<0)return 0
+    ;[rows[b],rows[i]]=[rows[i],rows[b]]
+    const d=rows[i][i];value*=d
+    for(let j=i+1;j<n-1;j++){
+      const factor=rows[j][i]/d
+      for(let k=i;k<n-1;k++)rows[j][k]-=factor*rows[i][k]
+    }
+  }
+  return Math.round(Math.abs(value))
 }
 function checkStructure(it,s) {
   const id=it.id
+  const expected={overhand:[3],'figure-eight':[5],'double-overhand':[5],stevedore:[9],
+    'figure-loop':[1],slip:[1],butterfly:[1],fisherman:[5,5],zeppelin:[3,3],clove:[1],constrictor:[3]}
+  if(expected[id]){
+    const p=projection(s)
+    assert.deepEqual(p.crossings.map((_,i)=>knotDeterminant(p,i)),expected[id],id+' 单股闭合行列式')
+  }
+  if(id==='sheet'||id==='double-sheet'){
+    const {crossings,records}=projection(s),under=crossings[1].map(([,,u])=>u?'+':'-').join('')
+    assert.equal(records.filter(e=>e.m===e.n).length,1)
+    assert.equal(under,id==='sheet'?'-++--+-+':'-++--++--+-+',id+' 过湾及自穿')
+  }
+  if(s.model.poles.length||id==='turks-head'){
+    // 柱面展开，只比较正面半周。角坐标的跳变发生在背面，不能算一次交叉。
+    const p=s.p.slice(),winding=[0,0]
+    let total=0
+    for(let b=0;b<p.length;b+=3){
+      const u=id==='turks-head'?p[b]:p[b+1],v=p[b+2]
+      p[b+1]=Math.atan2(u,v);p[b+2]=Math.hypot(u,v)
+      if(b){
+        const delta=p[b+1]-p[b-2],turn=Math.atan2(Math.sin(delta),Math.cos(delta))/(2*Math.PI)
+        winding[p[b]>0?1:0]+=turn
+        total+=turn
+      }
+    }
+    if(id==='clove'||id==='constrictor'){
+      const segments=s.segments.filter(i=>Math.abs(p[3*i+1])<1.46&&Math.abs(p[3*i+4])<1.46)
+      const {code}=projection({...s,p,segments})
+      assert.equal(code[0],id==='clove'?'aABb':'aBACcb',id+' 柱前穿压')
+      assert.equal(Math.floor(total),2)
+    }
+    if(id==='cow'||id==='prusik'){
+      const n=id==='cow'?1:3
+      assert.deepEqual(winding.map(Math.round),[n,-n],id+' 左右反向绕圈')
+      if(id==='prusik')assert.deepEqual(s.p.slice(0,3),s.p.slice(-3))
+    }
+    if(id==='turks-head'){
+      assert.ok(Math.abs(total-3)<.05)
+      const peaks=[0,0]
+      for(const i of s.segments) if(s.p[3*i+1]*s.p[3*i+4]<0)peaks[s.p[3*i+1]>0?1:0]++
+      assert.deepEqual(peaks,[5,5])
+    }
+  }
+  if(id==='monkey'){
+    const p=s.p
+    for(let k=0;k<3;k++) for(let side of [-1,1]){
+      const stripe=[],axis=(k+1)%3
+      for(const i of s.segments){
+        const b=i*3
+        if(p[b+k]*side>1.51&&p[b+axis]*p[b+axis+3]<0)stripe.push(p[b+(k+2)%3])
+      }
+      assert.equal(stripe.length,3,'猴拳结每面都有三道外圈')
+      assert.ok(Math.abs(stripe[0]-stripe[1])>.55&&Math.abs(stripe[1]-stripe[2])>.55)
+    }
+  }
   const count={overhand:3,'figure-eight':4,'double-overhand':5,stevedore:6,'figure-loop':16,reef:6,carrick:8}
   if(count[id]){
     const {code,records}=projection(s)
@@ -146,7 +229,7 @@ function trial(it,full) {
     for(let t=0;t<190;t++)s.step()
     const free=s.capture()
     for(const stats of [held,back,moved,free]){
-      assert.ok(stats.ratio>.86 && stats.strain<.065 && stats.peak<.60, it.id+' '+JSON.stringify(stats))
+      assert.ok(stats.ratio>.96 && stats.strain<.043 && stats.peak<.12, it.id+' '+JSON.stringify(stats))
     }
     Object.assign(result,{move:round(held.displacement),relativeGap:round(held.ratio),
       mean:round(held.strain),peak:round(held.peak),rest:round(back.displacement),
@@ -155,7 +238,7 @@ function trial(it,full) {
   s.reset();assert.deepEqual(s.p,s.rest)
   return result
 }
-module.exports={projection,trial}
+module.exports={projection,trial,knotDeterminant}
 if(require.main===module){
   assert.deepEqual(groups.map((_,i)=>items.filter(t=>t.group===i).length),[20,10,10,10])
   assert.equal(new Set(items.map(t=>t.id)).size,50)
