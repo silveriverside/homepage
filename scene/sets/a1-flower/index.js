@@ -352,7 +352,7 @@ export function create(ctx) {
     windStrokes.update(t, dt);
     eyes.update(t, dt, pointer, camera);
     backdrop.update(t, 1, 0);
-    castle.update(emergence, 0, t, Infinity);
+    castle.update(emergence, 0, t, Infinity, 0, false, ctx.motion);
     if (env.draw) water.render(t, emergence, glimpse, breach, t - wetAt);
     handover();
   }
@@ -455,7 +455,7 @@ export function create(ctx) {
     eyes.update(t, dt, pointer, camera);
     windStrokes.update(t, dt);
     backdrop.update(t, 1, 0);
-    castle.update(emergence, 0, t, Infinity, pose.air, pose.inside);
+    castle.update(emergence, 0, t, Infinity, pose.air, pose.inside, ctx.motion);
     if (draw) {
       // 定帧可以越过全部倒影渲染。房子是否出现在主镜头里不能取决于上一帧画过水没有。
       castle.group.visible = true;

@@ -1,7 +1,7 @@
 // 镜头擦过的窗台。陶釉、花瓣和纸边共用一盏侧灯，把暗面留给湖的冷光。
 // 旋成器皿的截面按高度排列，所有小物件一起提交，近处才画。
 import * as T from 'three';
-import { Batch, V, random, TAU } from '../../lib/geometry.js';
+import { Batch, V, random, TAU, smooth } from '../../lib/geometry.js';
 
 export function turned(batch,center,rows,n=32) {
   const [x,y,z] = center.toArray();
@@ -125,4 +125,76 @@ export function sill(parent,x,y,z,heights,lite) {
   const mesh=objects.mesh(parent,material);
   mesh.position.copy(position);
   return mesh;
+}
+
+
+// 铃口是空的。悬线随檐下的风动，开窗时纸先转过来，铃舌稍迟，铜身最慢。
+// 用段落的时钟直接求位姿，拖到某一秒和一路飞进来看到相同的摆角。
+export function windBell(parent,lite) {
+  const pivot = new T.Group(), tongue = new T.Group(), tag = new T.Group();
+  pivot.position.set(-1.88,2.12,4.285);
+  tongue.position.set(0,-.125,0);
+  tag.position.set(0,-.172,0);
+  pivot.add(tongue);
+  tongue.add(tag);
+  parent.add(pivot);
+  const body = new Batch(lite), clapper = new Batch(lite), paper = new Batch(lite);
+  const light = 0xfbd28d, edge = 0xc9884b, patina = 0x796047, shade = 0x3e2923;
+  const brass = new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
+  const zero = V();
+  body.beam(patina,V(0,.028,0),V(0,-.056,0),.0039);
+  turned(body,zero,[
+    [-.132,.012],[-.166,.058,shade],[-.167,.068,edge],[-.164,.068,light],[-.158,.063,patina],
+    [-.153,.063,0x896044],[-.149,.062,0xf6c777],[-.136,.058,0x926343],[-.102,.053,0xa87842],
+    [-.084,.045,0xb57f49],[-.07,.028,0xcf9352],[-.068,.015,edge],[-.061,.015,light],
+    [-.058,.005,patina],[-.052,.005,0xd29a58]
+  ],lite?16:32);
+  for (let i=0;i<12;i++) {
+    const a=TAU*i/12;
+    const at=(y,r)=>V(r*Math.cos(a),y,r*Math.sin(a));
+    body.beam(i%3===1?0xe1aa67:0x6d533e,at(-.136,.058),at(-.091,.05),.00168);
+    body.rock(i<6?light:patina,...at(-.142,.061).toArray(),.0036,.0036,.0036);
+  }
+  // 顶绳与铃口共轴，摆动时铃舌仍然留在钟体里。
+  clapper.beam(0x8f6442,zero,V(0,-.169,0),.00236);
+  turned(clapper,zero,[[-.076,.004],[-.063,.016,edge],[-.053,.015,light],[-.041,.004,patina]],14);
+  clapper.rock(edge,0,-.166,0,.008,.009,.007);
+  const leaf=(u,k)=>V(.007*u*u+.028*k,-.169*u,-.017*u*u+.004*k*u);
+  for (let j=0;j<9;j++) {
+    const a=j/9,b=(j+1)/9;
+    paper.face(j===8?0x466b72:0x285371,leaf(a,-1),leaf(b,-1),leaf(b,1),leaf(a,1));
+    paper.beam(0x68959c,leaf(a,-1),leaf(b,-1),.0014);
+    paper.beam(0x173e58,leaf(a,1),leaf(b,1),.0016);
+  }
+  // 小纸签上的一圈弧线，在书页上还会见到。
+  const mark=t=>leaf(.31+.086*Math.sin(t),.55*Math.cos(t)).add(V(0,0,.0015));
+  for(let i=0;i<15;i++) paper.beam(0xd3b270,mark(i*TAU/16),mark((i+1)*TAU/16),.00127);
+  paper.beam(0xf6dca5,leaf(.04,0).add(V(0,0,.002)),leaf(.71,0).add(V(0,0,.004)),.00125);
+  paper.rock(light,...mark(.81*TAU).toArray(),.0028,.0028,.0028);
+  // 铜片背面吃到一点蓝色天光。
+  brass.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 surfaceN;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nsurfaceN=normalMatrix*normal;');
+    shader.fragmentShader='varying vec3 surfaceN;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec3 n = normalize(surfaceN);
+      float lit = max(0.,dot(n,normalize(vec3(.9,.25,.43))));
+      float flash = pow(max(0.,dot(n,normalize(vec3(.65,.41,.64)))),12.);
+      diffuseColor.rgb *= vec3(.23,.31,.47)+lit*vec3(.84,.62,.32);
+      diffuseColor.rgb += .16 * flash * vec3(1.,.69,.24);
+    `);
+  };
+  body.mesh(pivot,brass,false);
+  clapper.mesh(tongue,brass,false);
+  paper.mesh(tag,brass,false);
+  return (time,air,inside,motion)=>{
+    pivot.visible=!inside;
+    const gust = (delay)=>smooth(delay,delay+.26,air)*(1-smooth(delay+.28,.97,air));
+    const swing = Math.sin(time*4.18+.42) + .46*Math.sin(time*2.83);
+    pivot.rotation.z = motion * (.064*swing - .15*gust(.29));
+    tongue.rotation.z = motion * (.12*Math.sin(time*4.18+1.61) - .36*gust(.16));
+    tongue.rotation.x = motion * (.074*Math.sin(time*2.87) + .25*gust(.19));
+    tag.rotation.set(.08+motion*(.14*Math.sin(time*4.8)+.23*gust(.07)),
+      -.31+motion*(.36*Math.sin(time*3.71)+.74*gust(.04)),motion*(.18*Math.sin(time*4.5)-.32*gust(.02)));
+  };
 }

@@ -2,9 +2,9 @@
 // 来源：澄 preview/cheng/house.js（codex/cheng-tide @ c6e2a25）。
 // 沿用整座建筑。第一间屋子用真窗洞和内墙，窗扇由穿堂风推动。
 import * as T from 'three';
-import { sill } from './sill.js';
+import { sill, windBell } from './sill.js';
 import { createFoliage } from './foliage.js';
-import { Batch, V, random, lamp, smooth } from '../../lib/geometry.js';
+import { Batch, V, random, lamp, smooth, TAU } from '../../lib/geometry.js';
 
 // 用世界坐标把同一堵墙的石灰斑驳接起来。瓦面色彩只随视角和法向改变。
 // 参考 assets/01-scales/NOTES.md 的粉质、错半格、尺寸 ±4% 和统一材料。
@@ -86,6 +86,58 @@ function surface(drain,roof = false) {
         diffuseColor.rgb *= 1.-wall*(.31*base+.19*smoothstep(.61,.91,ran));
         totalEmissiveRadiance += vec3(.05,.037,.028)*room*max(0.,.62-abs(ledge.x))*smoothstep(.47,.99,ledge.y);
         totalEmissiveRadiance += vec3(.15,.046,.016)*room*beam*max(.0,.87-abs(ledge.x)) * .81;
+      }
+      // 台阶刚从水底露出来。高处分散成小水珠，低处一洼一洼映着窗和岸灯。
+      float closeUp = 1.-smoothstep(.0075,.035,length(fwidth(vStone)));
+      float shore = (1.-smoothstep(1.86,2.53,abs(ledge.x))) * smoothstep(-.12,.11,ledge.z);
+      shore *= smoothstep(.06,2.7,runoff);
+      if (shore * closeUp > .001 && ledge.z < 3.27 && ledge.y < -.302) {
+        vec3 face = normalize(vNormal)*mat3(viewMatrix);
+        vec3 sight = normalize(vViewPosition)*mat3(viewMatrix);
+        vec2 stone = vStone.xz;
+        float wear = fleck(stone*vec2(7.4,9.2)+vStone.y*3.77);
+        float scratch = fleck(stone*vec2(12.,99.)+vec2(.2,.84)*wear);
+        float broken = fleck(stone*vec2(29.,23.));
+        float tread = smoothstep(.76,.96,abs(face.y)) * shore * closeUp;
+        float lake = smoothstep(.56,.73,wear+.19*scratch+.13*broken);
+        float pool = tread * (.031+.66*lake);
+        float lip = pow(1.-clamp(abs(sight.y),0.,1.),3.);
+        float glint = smoothstep(.59,.91,scratch+.21*wear);
+        float along = clamp((vStone.z-4.32)*.44,0.,1.);
+        // 把两束光拉到凹下去的石面，随着眼睛的左右移动缓缓交错。
+        vec2 mirror = vStone.xz - sight.xz * (.31+along*.44);
+        vec2 bulb = (mirror-vec2(-1.62,4.28))*vec2(5.,.94);
+        vec2 windowLight = (mirror-vec2(-2.93,3.98))*vec2(2.96,.91);
+        float honey = exp(-dot(bulb,bulb)) + .54*exp(-dot(windowLight,windowLight));
+        vec3 warm = vec3(.79,.42,.155) * honey * (.27+.47*glint);
+        vec3 cold = vec3(.051,.111,.16)*(.37+.73*lip) * (.48+.49*scratch+.74*glint);
+        diffuseColor.rgb *= 1.-tread*(.13+.31*lake+.18*wear);
+        totalEmissiveRadiance += pool*(warm+cold);
+        // 迎水的石阶前缘有细砂和苔色，吃光的地方仍要暗。
+        float moss = shore*closeUp*(1.-smoothstep(.21,.61,abs(face.y)));
+        float seam = fleck(vStone.xy*vec2(26.,4.2) + vStone.z*3.4);
+        diffuseColor.rgb *= mix(vec3(1.),vec3(.46,.68,.59),moss*smoothstep(.43,.96,seam+.13*wear));
+        // 石缝吸住一层水。暖面里的砂粒偶尔接住冷光。
+        float crack = .5-abs(fract((ledge.x+.28*floor(vStone.z*4.52))/.61+.007*wear)-.5);
+        float crossJoint = .5 - abs(fract(vStone.z*4.52)-.5);
+        float joint = (1.-smoothstep(.0028,.011,min(crack,crossJoint)))*tread*(1.-smoothstep(.74,1.24,ledge.z));
+        totalEmissiveRadiance *= 1.-.74*joint;
+        diffuseColor.rgb *= 1.-.69*joint;
+      }
+      // 百叶单片的上唇朝天，流到下沿的薄水留下长短不等的亮线。
+      float slats = abs(abs(ledge.x)-.733);
+      float wing = 1.-smoothstep(.133,.156,slats);
+      wing *= (1.-smoothstep(.39,.46,abs(ledge.y-.445))) * smoothstep(.115,.18,ledge.z);
+      if (wing*closeUp > .001) {
+        float row = (ledge.y-.445+.4094)/.089;
+        float border = fract(row+.5)-.5;
+        float channel = fleck(vec2(ledge.x*39.,floor(row+.5)*4.1));
+        float slip = fleck(vec2(ledge.x*11.+channel,row*.28+.061*runoff));
+        float gleam = smoothstep(.079,.175,border) * (1.-smoothstep(.19,.22,border));
+        float ridges = gleam*mix(.23,1.,smoothstep(.37,.72,slip+.15*channel));
+        float oil = fleck(vec2(ledge.x*36.,ledge.y*390.+2.1*slip));
+        vec3 beam = mix(vec3(.097,.239,.316),vec3(.78,.43,.17),.41*pow(1.-smoothstep(.57,.93,abs(ledge.x)),2.));
+        totalEmissiveRadiance += beam*wing*closeUp * (.009+.037*oil+.24*ridges)*(.09+.83*slip);
       }
     `) + `
       // 檐下的细流在凹槽内分叉、聚滴，逐渐收窄。近景仍能看到门板的水痕。
@@ -264,6 +316,7 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
     }
   }
   const hinges = [];
+  let swingBell;
   let sillGlow, bowl;
   function windowAt(x,y,z,w,h,lit, hero = false) {
     const frame=hero ? dark : green;
@@ -505,7 +558,7 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
     }
     for(const off of [-1.05,1.05]) wall.box(gold,.94+off,shade+.044,z-1.145,.022,.013,2.289);
   }
-  function post(x,y,z,s=1) {
+  function post(x,y,z,s=1,sillLamp=false) {
     wall.box(dark,x,y+.4*s,z,.06,.85*s,.06);
     wall.box(green,x,y+.075*s,z,.13,.209*s,.128);
     wall.box(gold,x,y+.172*s,z,.148,.045*s,.142);
@@ -513,6 +566,35 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
     for(const dx of [-.064,.064])for(const dz of [-.064,.064])wall.box(wood,x+dx,y+.9*s,z+dz,.012,.26*s,.012);
     pane.box(0xffec9a,x,y+.9*s,z,.136,.25*s,.136);
     wall.box(gold,x,y+1.04*s,z,.21,.045,.21);
+    if (sillLamp) {
+      // 近窗这盏灯看得见叠边、铆钉和提环，远处灯的轮廓不变。
+      for (const side of [-1,1]) {
+        const a=x+side*.069;
+        wall.box(0x87502a,a,y+.902,z+.07,.01,.28,.013);
+        wall.box(0xf1ca7a,a+side*.004,y+.902,z+.077,.0027,.261,.0027);
+        for (let j=0;j<2;j++) wall.rock(0xf3cc81,a,y+.771+j*.274,z+.107,.0054,.0054,.003);
+        const edge=V(x+side*.11,y+1.07,z+.105);
+        line(edge, V(x+side*.048,y+1.11,z+.051),0xcf9945,.009);
+        line(edge, V(x+side*.11,y+1.07,z-.104),0xd9973c,.008);
+      }
+      for (let k=0;k<2;k++) {
+        wall.box(0x72431f,x,y+.786+k*.229,z,.157,.009,.163);
+        wall.box(0xffbf61,x,y+.79+k*.22,z+.083,.153,.003,.005);
+        wall.box(0x5c3a25,x,y+.288+k*.395,z,.089,.018,.09);
+        wall.box(0xc59349,x,y+.293+k*.395,z,.093,.006,.095);
+      }
+      // 小灯罩做成折面的铜盖，盖顶留一个提环。
+      const trim=V(x,0,z);
+      for (let j=0;j<4;j++) {
+        const corner=(k,l)=>V((k===0||k===3?-1:1)*l,0,k<2?l:-l);
+        const a=i=>trim.clone().add(corner(i%4,.11)).add(V(0,y+1.069,0));
+        const b=i=>trim.clone().add(corner(i%4,.04)).add(V(0,y+1.112,0));
+        wall.face([0x824c21,0xab7436,0x694028,0xc58838][j],a(j),a(j+1),b(j+1),b(j));
+      }
+      wall.box(gold,x,y+1.112,z,.083,.013,.083);
+      const ring=u=>V(x+.029*Math.cos(u),y+1.139+.029*Math.sin(u),z);
+      for (let i=0;i<14;i++)line(ring(TAU*i/14),ring(TAU*(i+1)/14),gold,.0038);
+    }
     lamp(root,halo,V(x,y+.92*s,z+.1),1.21*s,.62);
   }
 
@@ -595,7 +677,7 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
     wall.box(sand,-3.86,3.32,2.75,.45,.11,.51);
     stair(-1.1,.035,5.52,.83,6,.118,.25);
     fence(-4.67,.75,4.36,1.08);
-    post(-1.62,.74,4.28);
+    post(-1.62,.74,4.28,1,true);
     vines(-4.37,.77,4.35,1.18,.51);
     vines(-1.82,2.44,4.3,.71,.43);
     tree(-4.93,.76,3.53,1.27,-1);
@@ -619,12 +701,10 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
         line(a,a.clone().add(V(s*.017,.109,0)),dark,.004);
       }
     }
-    for(let i=0;i<7;i++) {
-      const p=V(-1.92,2.18-i*.062,4.354+.013*Math.sin(i));
-      line(p,p.clone().add(V(0,-.066,0)),dark,.004);
-      if(!i) pane.rock(0xffd783,p.x,p.y,p.z,.076,.084,.076);
-      if(i===6) wall.box(0x355583,p.x,p.y-.081,p.z,.054,.166,.008,-.024);
-    }
+    // 从檐梁向外伸出的一段铜钩，末端正好是风铃的支点。
+    line(V(-1.88,2.18,4.04),V(-1.88,2.173,4.285),gold,.008);
+    line(V(-1.88,2.173,4.285),V(-1.88,2.12,4.285),gold,.005);
+    swingBell=windBell(root,lite);
   });
   part(()=>{
     pier(-5.16,1.53,.34,5.75,3.79);
@@ -814,7 +894,8 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
   scene.traverse(obj => {
     if (obj.isSprite && obj !== sillGlow) lanterns.push([obj.material, obj.material.opacity]);
   });
-  return (progress,push,time,openedAt,air=0,inside=false)=>{
+  return (progress,push,time,openedAt,air=0,inside=false,motion=1)=>{
+    swingBell(time,air,inside,motion);
     stir(time,inside);
     bowl.visible = !inside;
     for (const block of outside) block.visible = !inside;
@@ -892,14 +973,37 @@ function eaveWater(root, lips, lite) {
   }));
   // 横着的铜包边聚水，滴子依次离开窗台底部。和瓦上同一份时钟、同一套落体。
   for(const offset of [-.53,-.33,-.284,-.132,.076,.155,.42,.521]) {
-    sources.push({point:V(-2.85+offset,.998,4.145),near:true,radius:.0048+.003*rng(),
+    sources.push({point:V(-2.85+offset,.994,4.155),near:true,radius:.0048+.003*rng(),
       lag:rng()*.26,phase:rng(),rate:.76+.46*rng(),end:20.1+rng()*1.9,floor:.75});
   }
-  const drops = ringWater(root, sources.length * 8, lite);
+  // 百叶朝两侧轻转，滴子挂在每一片的低唇，落下不过下一片的宽度。
+  const caught = [];
+  for (const s of [-1,1]) for (let row=1;row<10;row++) {
+    const y=1.51+.89*(row/10-.46)-.022;
+    for(let j=0; j<3; j++) {
+      if (rng()>.76) continue;
+      const u=.094*(j-1)+.066*(rng()-.5);
+      const p=V(-2.85+s*1.02*.719+u-.005*s,y,4.092+u*s*.234);
+      caught.push({ p, r:.0017+.0036*rng(), phase:rng(), rate:.073+.26*rng() });
+    }
+  }
+  const drops = ringWater(root, sources.length * 8 + caught.length, lite);
   const p = V();
   return (progress, inside) => {
     drops.begin();
     if (!inside && progress > 2.51) {
+      if(progress>3.5) {
+        const wet=smooth(3.5,4.51,progress);
+        for(const {p:point,r,phase,rate} of caught) {
+          const v=(progress*rate+phase)%1;
+          const mass=smooth(0,.88,v), fall=smooth(.92,1.,v);
+          const radius=r*wet*(.31+.69*mass)*(1.-.86*fall*fall);
+          p.copy(point);
+          p.y-=radius*(.91+.49*mass)+.035*fall*fall;
+          p.z+=.014*fall;
+          drops.bead(p,radius,radius*(1.+.43*mass+1.54*fall));
+        }
+      }
       for (const {point,near,radius,lag,phase,rate,end,floor} of sources) {
         const age = progress - (3.9 - .101 * point.y) - lag;
         if (age < 0 || age >= end) continue;
@@ -911,9 +1015,10 @@ function eaveWater(root, lips, lite) {
         const mass = smooth(.06,.91,clock - current);
         const size = radius * wet * (.77 + .59*rush);
         p.copy(point);
-        p.y -= .032 + size * (1.24 + .91 * mass);
-        p.z += .013;
-        drops.bead(p, size * (.49 + .51 * mass), size * (.66 + 1.69 * mass));
+        // 先让椭球的顶端咬住铜边或瓦尖。离开时沿用最后一次饱满的长度与落点。
+        const length = size * (.66 + 1.69 * mass);
+        p.y -= length * .86;
+        drops.bead(p, size * (.49 + .51 * mass), length);
         for (let j = 0; j < 3; j++) {
           const cycle = current - j;
           if (cycle <= phase || cycles(Math.max(0,age-1)) > cycle) continue;
@@ -929,8 +1034,8 @@ function eaveWater(root, lips, lite) {
             if (t < 0 || (k && rush < .083)) continue;
             p.copy(point);
             p.x += t * (.031 + .13*rush) * Math.sin(25*phase + cycle);
-            p.y -= .041 + size*1.56 + (4.905*t + fall)*t;
-            p.z += .013 + (.073 + .26*rush) * t;
+            p.y -= size*2.021 + (4.905*t + fall)*t;
+            p.z += (.073 + .26*rush) * t;
             if (p.y < floor) continue;
             const r = size * (1-.56*k) * smooth(0,.15,p.y-floor);
             drops.bead(p, r, r * (1.46 + .92*t + 3.21*rush));
