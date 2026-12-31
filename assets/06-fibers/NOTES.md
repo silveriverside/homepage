@@ -1,12 +1,13 @@
 # 线的走法
 
-[三维操作台](index.html)　·　[牵引对照](draw.html)　·　[正反面对照图册](atlas.html)　·　[逐件图片、署名与来源](图录.md)
+[三维操作台](index.html)　·　[打结过程](tie.html)　·　[动作和验算](打结过程.md)　·　[牵引对照](draw.html)　·　[正反面对照图册](atlas.html)　·　[逐件图片、署名与来源](图录.md)
 
 整个目录可以离线复制。在支持 WebGL2 的浏览器里双击 `index.html`。无须服务器、npm、字体下载或外部脚本。浏览器没有 WebGL2 时打开 `atlas.html`，仍可查阅资料、放大图片、比较两件样本。外站图解和许可页只在点选时联网。
 
 ## 打开与操作
 
-- 默认打开 12 号卡里克结。`index.html#french` 和 `index.html?sample=22` 都是法式辫。`?embed=1#chain` 只显示可操作的画布，`?paused=1` 暂停动力学，`?still=1` 关闭视角过渡和走线自动播放。
+- 双击 [tie.html](tie.html) 看 20 个绳结从松绳到收紧。可以先看 [单结穿圈](tie.html?pair=1&t=4.42#overhand)、[活结抽脱](tie.html?release=1&t=11#slip) 和 [加自重的闭环绕杆](tie.html?weight=1#prusik)。点「单步播放」只看当前一步。「双面」或 B 从相反方向同步看穿孔，「自重」或 W 保持夹持动作不变，重算到同一时刻。中途点「松手试验」可放开夹具再操作。每个结的动作入口、图解和数值检查见[打结过程说明](打结过程.md)。
+- 三维操作台默认打开 12 号卡里克结。`index.html#french` 和 `index.html?sample=22` 都是法式辫。`?embed=1#chain` 只显示可操作的画布，`?paused=1` 暂停动力学，`?still=1` 关闭视角过渡和走线自动播放。
 - 用 `?walk=1` 直接打开走线播放，如 [法式辫](index.html?walk=1#french)、[卡里克结](index.html?walk=1#carrick)、[二上二下斜纹](index.html?walk=1#twill)、[十字绣](index.html?walk=1#cross)。系统偏好减少动态效果或加 `&still=1` 时，直接打开会停在 48%，可以手动播放。
 - 在空白处拖动以旋转。滚轮或双指缩放，按住 Shift 拖动或双指移动来平移。双击空白复位相机。点击绳股轻拨，按住拖动牵拉。松手后继续求解。
 - 「沿线看」可换股、播放、拉动进度条、按左右箭头逐处检查。金点沿装配后的静长移动，受遮挡时用空心圈提示。「藏后段」或 V 键只绘制选中股已走过的部分，未画出的部分不参与拾取，整股仍然参与物理计算。标记说明初始正面的投影关系，翻转、变形后保留原顺序。并非每个投影交点都有接触力。同一交点在一根线的上、下两次经过中可分别标出。
@@ -37,8 +38,8 @@
 
 ### 与实物和参考图有差异的地方
 
-- 只从已成形的样本开始。沿线播放显示路径，未模拟从散线开始的逐手打结、喂发、投梭或落针全过程。绳长、直径、松紧、颜色、摩擦、质量比例和光照均为展示参数，需根据实际材料和用途另行确认。
-- 展开一些成品的孔眼以露出结构。保留短端，限制抓取位移。猴拳结每组取三圈，土耳其头结取三股五湾的单线形式。普鲁士结的主绳视为固定，辅绳用闭环表示。操作台的抓取限制位移，活结的抽脱单独做两端牵引实验。
+- 三维操作台的「沿线看」显示成品路径。[打结过程](tie.html) 对二十个结另行从完整松绳起步。夹持轨迹按动作设计，其中十五个结使用导向点送绳。未模拟手指抓握、逐缕喂发、投梭或落针全过程。绳长、直径、松紧、颜色、摩擦、质量比例和光照均为展示参数，需根据实际材料和用途另行确认。
+- 展开一些成品的孔眼以露出结构。保留短端，限制抓取位移。猴拳结每组取三圈，土耳其头结取三股五湾的单线形式。普鲁士结的主绳视为固定，辅绳用闭环表示。操作台的抓取限制位移。活结可以在打好后继续抽脱，也可以在牵引对照中从装配好的状态拉动两端。
 - 编发取发束和辫身，省略头部与逐根头发求解。法式和荷兰辫补入九片侧发，鱼骨辫取九缕，瀑布辫用双股交绞变体。泡泡辫表现分段收束。散发、发圈、绳皮和微观纤维仅参加外观绘制。
 - 组纽仅取交织后的绳段。绳带、合股和纸面步骤图不提供全部截面与捻矩信息，方柱编以圆绳代扁带。织物放大单根经纬间隙。绣布固定，针孔附近允许过渡，某些相邻出入针位置略微错开。
 - 视图中的交叉、近似接触和力学响应适合结构观察。缺少实物标定与连续碰撞保证，极端拉扯可能局部穿透或过伸。不能据此评价绳结的承载、止滑、磨损或安全性，不能用于攀登、救援或吊装。
@@ -89,6 +90,14 @@ $env:PLAYWRIGHT_BROWSERS_PATH = 'D:/Projects/mypage/.tools/browsers'
 node verify.cjs --full
 node validate-physics.cjs --extremes --csv
 node validate-draw.cjs --csv
+node validate-tie.cjs --csv
+node validate-tie.cjs --weight --csv
+node validate-surface.cjs --csv
+node validate-surface.cjs --weight --csv
+node validate-trial.cjs
+node validate-trial.cjs --weight
+node check-tie.cjs --hardware
+node check-tie.cjs
 node check.cjs --full --hardware
 node check.cjs --full
 node check-draw.cjs --hardware
@@ -97,5 +106,7 @@ node check-atlas.cjs --book
 ```
 
 `validate-physics.cjs` 的 `--csv` 选项会在三组实验全部通过后更新汇总表。对照同一批输入，调整前的三组最大段应变分别为 8.95%、12.82%、15.79%，最小距离比分别为 0.9856、0.9578、0.9632。两次结果使用相同的针孔、拉放幅度、时间步和采样间隔，只改变末轮约束求解。极值的改善不保证每一个局部都同向变化。
+
+`node bundle-tie.cjs` 输出[单文件交互版](打结过程.md#单文件交互版)，内含二十个结的动作、参考图、模型正反面和检查数据。`node check-pocket.cjs` 检查断网打开和无 WebGL 的图册。`node export-tie.cjs --proof` 可生成打结各步骤中点的审片帧。要导出二十章的完整影片，另需 FFmpeg，见[导出影片](打结过程.md#导出影片)。
 
 如需重建，`node render.cjs --hardware` 输出缩略图，加 `--views` 改为输出正反面，末尾可跟空格分隔的编号。未加 `--hardware` 使用 SwiftShader。`node make-guide.cjs` 更新资料图录。内置 Three.js r187 按需打包，保留 [MIT 许可](THREE-LICENSE.txt)。仅更换本地库时需要 `bundle-three.cjs` 注明的依赖。
