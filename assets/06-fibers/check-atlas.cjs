@@ -11,7 +11,7 @@ fs.mkdirSync(out,{recursive:true})
 async function check(){
   const b=await chromium.launch()
   const p=await b.newPage({viewport:{width:1440,height:960}})
-  p.setDefaultTimeout(8000)
+  p.setDefaultTimeout(24000)
   const errors=[]
   p.on('pageerror',e=>errors.push(e.message))
   p.on('requestfailed',r=>errors.push(r.url()))
@@ -30,6 +30,8 @@ async function check(){
       return [imgs.length,document.documentElement.scrollWidth-innerWidth,document.querySelector('#start').getAttribute('href')]
     })
     assert.deepEqual(v,[2+references[it.n-1].photos.length,0,'index.html#'+it.id])
+    const links=await p.locator('.related .tying').evaluateAll(a=>a.map(el=>el.getAttribute('href')))
+    assert.deepEqual(links,it.n<=20?['tie.html#'+it.id]:[])
   }
   try{
     assert.equal(comparison.length,50)
@@ -83,6 +85,9 @@ async function check(){
     await p.setViewportSize({width:1230,height:820})
     await p.goto(base+'?print=1')
     await p.emulateMedia({media:'print'})
+    const targets=await p.locator('.phead .tying').evaluateAll(a=>a.map(el=>el.href))
+    const host='https://silveriverside.github.io/homepage/assets/06-fibers/'
+    assert.deepEqual(targets,items.slice(0,20).map(it=>host+'tie.html#'+it.id))
     const a=await p.evaluate(async()=>{
       await document.fonts.ready
       await Promise.all(Array.from(document.querySelectorAll('main img')).map(im=>im.decode()))

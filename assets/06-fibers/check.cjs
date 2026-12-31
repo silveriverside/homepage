@@ -54,6 +54,9 @@ async function verifyAll(p,embed){
       const a=run.studio
       if(!embed){
         document.querySelector('#sources').click()
+        const link=document.querySelector('#tieLink'),id=run.id,n=FiberBook.find(id).n
+        if(link.hidden!==(n>20)||n<=20&&link.hash!=='#'+id)throw Error('打结入口 '+id)
+        if(n<=20&&!document.querySelector('#refBody a[href="tie.html#'+id+'"]'))throw Error('图解入口 '+id)
         const imgs=Array.from(document.querySelectorAll('#refBody img'))
         await Promise.all(imgs.map(x=>x.decode()))
         document.querySelector('#drawer').close()
