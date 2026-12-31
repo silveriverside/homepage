@@ -207,8 +207,10 @@ function compile(){
   fs.writeFileSync(path.join(folder,'order.txt'),concat.join('\n')+'\n')
   fs.writeFileSync(path.join(folder,'titles.ffmeta'),metadata.join('\n')+'\n')
   const output=path.resolve(target,'二十种绳结-打结过程.mp4')
-  const q=spawnSync(ffmpeg,['-loglevel','error','-f','concat','-safe','0','-i','order.txt','-f','ffmetadata','-i','titles.ffmeta','-map','0:v','-map_metadata','1','-map_chapters','1','-c','copy','-movflags','+faststart','-y',output],{cwd:folder,stdio:'inherit',windowsHide:true})
+  const temp=path.resolve(target,'1080p.rendering.mp4')
+  const q=spawnSync(ffmpeg,['-loglevel','error','-f','concat','-safe','0','-i','order.txt','-f','ffmetadata','-i','titles.ffmeta','-map','0:v','-map_metadata','1','-map_chapters','1','-c','copy','-movflags','+faststart','-y',temp],{cwd:folder,stdio:'inherit',windowsHide:true})
   if(q.status!==0)throw Error('合并失败')
+  fs.renameSync(temp,output)
   console.log(segments.length+' 章　'+clock+' 帧　'+(clock/fps).toFixed(3)+' 秒　'+fs.statSync(output).size+' 字节')
 }
 async function render(p,q,errors){
