@@ -281,7 +281,21 @@ class Simulation {
     const d=Math.hypot(...target.map((x,k)=>x-rest[b+k]))
     const reach=this.stitch?.36:this.cloth?.85:this.size*.235
     const dest=target.map((x,k)=>rest[b+k]+(x-rest[b+k])*min(1,reach/(d+1e-6)))
-    this.grab={i,dest}
+    // 指尖覆盖一小段弧长。保留左右最近的锚点，用剩余线长约束手能到达的区域。
+    if(this.grab?.i===i)this.grab.dest=dest
+    else {
+      const members=[[i,1]],anchors=[]
+      const l=this.model.lines[this.owner[i]],spread=max(this.r[i]*2.46,this.unit*1.47)
+      for(const dir of [-1,1]){
+        let arc=0
+        for(let j=i+dir;j>=l.start&&j<l.stop;j+=dir){
+          arc+=this.len[dir<0?j:j-1]
+          if(!this.w[j]){anchors.push([j,arc]);break}
+          if(arc<spread)members.push([j,.5+.5*Math.cos(Math.PI*arc/spread)])
+        }
+      }
+      this.grab={i,dest,members,anchors}
+    }
     this.wake()
     return i
   }
@@ -341,14 +355,27 @@ class Simulation {
     let handle
     if(drag){
       const a=drag.i*3
-      const del=drag.dest.map((x,j)=>x-prev[a+j]),d=hypot(...del)
-      const f=min(.46,this.unit*.47/(d+.00001))
+      const aim=drag.dest.slice()
+      const slack=this.stitch?1.026-.052*this.tension:1.025
+      for(let cycle=0;cycle<3;cycle++)for(const [i,arc] of drag.anchors) {
+        const b=i*3,dx=aim[0]-p[b],dy=aim[1]-p[b+1],dz=aim[2]-p[b+2]
+        const ratio=slack*arc/(hypot(dx,dy,dz)+1e-12)
+        if(ratio<1){
+          aim[0]=p[b]+dx*ratio;aim[1]=p[b+1]+dy*ratio;aim[2]=p[b+2]+dz*ratio
+        }
+      }
+      const del=aim.map((x,j)=>x-prev[a+j]),d=hypot(...del)
+      const f=min(.36,max(.32*this.r[drag.i],.15*this.unit)/(d+.00001))
       handle=del.map((x,j)=>prev[a+j]+x*f)
     }
     for(let j=0;j<n;j++){
       if(drag){
         const b=3*drag.i
-        for(let k=0;k<3;k++)p[b+k]+=(handle[k]-p[b+k])*.32
+        const dx=handle[0]-p[b],dy=handle[1]-p[b+1],dz=handle[2]-p[b+2]
+        for(const [index,gain] of drag.members){
+          const q=3*index,g=.19*gain
+          p[q]+=dx*g;p[q+1]+=dy*g;p[q+2]+=dz*g
+        }
       }
       this.curve(this.stitch?.42:this.hair?.19:.27)
       this.constraints(2,this.hair?.6:.39,j%2===0)

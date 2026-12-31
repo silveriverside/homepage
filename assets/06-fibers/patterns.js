@@ -15,7 +15,13 @@ const flip = P => P.map(([x,y,z])=>[-x,y,-z])
 const mirror = P => P.map(([x,y,z])=>[-x,-y,z])
 const S = { red:'#b74329', rust:'#be5830', blue:'#1b6273', navy:'#224763', green:'#286753', gold:'#ce8b37', straw:'#e2bb79', cream:'#ecd7ae', plum:'#85465b', olive:'#77814d', grape:'#654469' }
 const knit = [S.blue,S.red,S.gold,S.green,S.plum,S.navy,S.straw,S.olive]
-const hairColors = ['#522d1d','#683a24','#5d331f','#79462c','#49271d','#663927']
+const hairPalettes = {
+  chestnut: ['#542e20','#683d29','#5b3322','#6b412b','#482619','#613727'],
+  honey: ['#a1724a','#ba8859','#9b6d47','#b37e50','#956344','#a77651'],
+  espresso: ['#332125','#4a302a','#392723','#543527','#372425','#4a3028'],
+  copper: ['#773920','#894527','#713924','#894628','#592b1c','#7b4124'],
+  ash: ['#655043','#755b48','#694f3d','#7f6149','#634936','#805e44']
+}
 
 // 向心 Catmull–Rom，沿弧长再采样。拐弯短边不会被长的出线段拉成尖角。
 function sample(P, spacing, polyline=false) {
@@ -55,6 +61,7 @@ function sample(P, spacing, polyline=false) {
 function create(id) {
   const model = {id,lines:[],poles:[],ties:[],joins:[],yaw:0,pitch:0,kind:'knot',stretch:'x'}
   const L=model.lines
+  const hairColors=hairPalettes[({french:'honey',dutch:'espresso',lace:'copper',twist:'espresso',waterfall:'honey',fishtail:'ash','four-hair':'ash','five-hair':'copper',bubble:'espresso'})[id]||'chestnut']
   function line(path,r,color=S.red,opts={}) {
     const style=opts.style||'sheath'
     const points=sample(path,opts.spacing||r*(style==='hair'?.88:style==='silk'?.86:.92),opts.polyline)
@@ -255,32 +262,40 @@ function create(id) {
     return {style:'hair',name:'发束 '+(i+1),width,end:false,flat:.9,tip:'hair',...props}
   }
   // 编在一起的发束在发圈中共用截面约束，发梢仍可单独摆动。
-  function bindEnds(indices,y,r,w=.23) {
-    tie(y,r,w)
+  function bindEnds(indices,y,r,w=.23,color='#89603b',x=0,z=0) {
+    tie(y,r,w,color,x,z)
+    const band=model.ties[model.ties.length-1]
+    band.members=[]
     for(const i of indices){
-      const a=L[i], idx=nearest(i,[0,y,0])
-      a.pins.push(idx)
+      const a=L[i]
+      const end=a.points.reduce((k,p,j)=>abs(p[1]-y)<abs(a.points[k][1]-y)?j:k,0)
+      if(!a.pins.includes(end))a.pins.push(end)
+      band.members.push([i,end])
     }
   }
   function plait(hair,method) {
     const french=method==='french', dutch=method==='dutch', lace=method==='lace'
     const feed=french||dutch||lace
     const r=hair?.398:.343, A=hair?.857:.77, h=hair?9.3:8.93, N=2, shift=dutch?1:-1
-    const width=t=>feed?.79+.25*smooth(t*1.56):1-.095*t
+    const width=t=>feed?.71+.31*smooth(t*1.86):1-.095*t
     const pt=(i,t)=>{
       const a=t*N*TAU+i*TAU/3, u=width(t)
-      return [A*sin(a)*u+(lace?.52*(1-t):.13)*sin(t*PI),-h/2+t*h,(dutch?.31:0)+r*1.25*shift*sin(2*a)*u]
+      const scalp=feed?.35*sin(PI*min(1,t*1.4)):0
+      return [A*sin(a)*u+(lace?.52*(1-t):.13)*sin(t*PI),-h/2+t*h,scalp+(dutch?.38:0)+r*1.22*shift*sin(2*a)*u]
     }
     const ids=[]
     for(let i=0;i<3;i++){
       const p=seq(116,t=>pt(i,t))
       const [x,y,z]=p[0],e=p[p.length-1]
-      p.unshift([x*(feed?.48:.68),-h/2-(feed?1.43:.72),z*.48-(feed?.57:0)],[x*.94,-h/2-.27,z*.82])
+      if(feed)p.unshift([x*.91,-h/2-.16,-1.81],[x*.93,-h/2-1.04,-1.48],
+        [x*1.17,-h/2-1.28+.15*abs(x),-.84],[x*1.12,-h/2-.72,z*.74-.21])
+      else p.unshift([x*.77,-h/2-.72,z*.48],[x*.94,-h/2-.27,z*.82])
       if(hair) {
-        p.push([e[0]*.45,e[1]+.39,e[2]*.52],[e[0]*.48,e[1]+.81,e[2]*.58],[e[0]*.63+.12,e[1]+1.33+.12*i,e[2]*.45])
+        p.push([e[0]*.45,e[1]+.39,e[2]*.52],[e[0]*.48,e[1]+.81,e[2]*.58],
+          [e[0]*.58+.054*sin(i*2.5),e[1]+1.24,e[2]*.55],[e[0]*.62+.14*cos(1.7*i),e[1]+1.83+.12*i,e[2]*.47])
         ids.push(line(p,r,hairColors[i],hairStyle(null,i,(t,q)=>{
           const b=clamp((q[1]+h/2)/h)
-          return width(b)*(.98+.12*sin(PI*b))*(1-.42*smooth((q[1]-4.3)/.67))*(1-.96*smooth((q[1]-5.35)/.82))*(feed?.15+.85*smooth(t/.084):1)
+          return width(b)*(.98+.12*sin(PI*b))*(1-.42*smooth((q[1]-4.3)/.67))*(1-.82*smooth((q[1]-5.75)/.93))*(feed?.68+.32*smooth(t/.13):1)
         })))
       } else {
         p.push([e[0]*1.02,h/2+.3,e[2]*.8],[e[0]*1.32,h/2+.95,e[2]*.55])
@@ -289,17 +304,46 @@ function create(id) {
     }
     if (hair)bindEnds(ids,5.18,.625,.198,'#835736')
     if (feed) {
+      // 发片沿后脑的弧面从两侧向中央聚拢。发束到达外槽时并入，随后越过或穿过中束。
+      const bySide=[[],[]]
       for(let j=0;j<9;j++){
         const t=(j+.5)/12, side=j%2?1:-1
         if(lace&&side<0)continue
         let i=0
         for(let k=1;k<3;k++) if(pt(k,t)[0]*side>pt(i,t)[0]*side)i=k
-        const b=pt(i,t), w=1.35+1.34*sin(PI*(j+.48)/9.62)
-        const end=[b[0]+side*.23,b[1]+.06,b[2]+(dutch?-.22:.16)]
-        const points=[[side*(w-.18),b[1]-1.87,-1.48],[side*w,b[1]-1.51,-.92],[side*(w-.18),b[1]-.98,-.41],[side*(abs(end[0])+.45),b[1]-.27,dutch?-.18:.34],end]
-        const l=line(points,.28,hairColors[(j+2)%6],hairStyle(null,3+j,t=>.62+.37*smooth(t/.2)-.63*smooth((t-.64)/.36),{tip:'feeder',flat:.74,spacing:.196}))
+        const b=pt(i,t+.03)
+        const row=floor(j/2), rel=row/(side===1?3:4), s=sin(PI*rel)
+        const w=lace?2.96+.24*s:1.61+1.33*s
+        const y=b[1]-(lace?1.62:.94-.26*rel)
+        const depth=lace?1.33:1.47+1.03*s
+        const root=-5.24+6.21*rel
+        const surf=-4.68+5.36*rel
+        const end=[b[0]+side*.07,b[1]+.049,b[2]+(dutch?-.21:.19)]
+        const points=lace?[
+          [side*(w-.68),y-.53,-depth-.37],
+          [side*(w-.41),y-.6,-depth-.17],
+          [side*w,y-.5,-depth*.47],
+          [side*w*.93,y-.19,-depth*.14],
+          [side*(w*.74),y+.18,b[2]-.04],
+          [side*(abs(b[0])*.63+.37*w),b[1]-.54,b[2]+.2],end]:
+          [[side*.24,root*.93,-depth+.11],
+          [side*.25,root,-depth-.43],
+          [side*w*.58,root+.09*(1-rel*2),-depth-.24],
+          [side*w*.91,surf-.18*(1-rel*2),-depth*.78],
+          [side*w,surf,-depth*.47],
+          [side*w*.91,mix(surf,y,.67),-depth*.12],
+          [side*(.72*w+.09),y+.2,b[2]-.15+(dutch?-.37:.15)],
+          [side*(abs(b[0])*.65+.35*w),b[1]-.31,b[2]+(dutch?-.2:.18)],end]
+        const l=line(points,.292,hairColors[(j+1)%6],hairStyle(null,3+j,t=>.58+.42*smooth(t/.16)-.84*smooth((t-.79)/.21),
+          {tip:'feeder',name:(side<0?'左':'右')+'加发 '+(floor(j/2)+1)+' → '+(i+1),spacing:.19}))
         join(l,i,end,b)
+        L[l].fan={side,target:i,at:nearest(i,b),lace}
+        bySide[side<0?0:1].push(l)
       }
+      for(const group of bySide)group.forEach((k,u)=>{
+        L[k].fan.before=group[u-1]
+        L[k].fan.after=group[u+1]
+      })
     }
   }
   // 每个动作给出相邻两道的左下标，以及从左边经过的股在上还是在下。
@@ -340,7 +384,7 @@ function create(id) {
     for(let j=0;j<5;j++){
       const p=seq(172,t=>{
         const w=asHair?1.04-.25*t:1,phase=TAU*(1.48*t+j/5)
-        return [1.29*w*sin(phase),h*(t-.5),.447*w*sin((asHair?4:2)*phase)]
+        return [1.29*w*sin(phase),h*(t-.5),-.447*w*sin((asHair?4:2)*phase)]
       })
       const [x,y,z]=p[0],q=p[p.length-1]
       p.unshift([x*.92,y-.54,z*.85])
@@ -372,21 +416,38 @@ function create(id) {
       bindEnds([0,1],4.76,.574)
       break
     case 'fishtail':{
-      const count=18
-      for(let j=0;j<count;j++){
-        const side=j%2?-1:1,y=-4.36+j*.46,rank=floor(j/2),t=j/(count-1)
-        const a=1.38-.5*t,x=side*a,col=j%6
-        const x0=side*(1.27-.139*rank),x1=-side*(.095+.075*rank)
-        const p=[[x0,-5.72+.22*cos(j),-.61+.21*sin(j*2.1)],
-          [x0*.82+x*.18,-5.29+.32*t,-.36+.07*rank],[x*.77,y-.85,-.35],[x,y-.15,.16],
-          [x*.83,y+.28,.54],[x*.29,y+.81,.71],[-x*.09,y+1.03,.58],
-          [-x*.35,y+1.39,.05],[-x*.56,y+1.53,-.41],
-          [x1,y+1.68+.35*(1-t),-.82+.17*cos(j)],
-          [x1*.68,5.55,-.27+.24*sin(j*2.29)],[x1*.61,5.86,-.21+.24*sin(j*2.29)],
-          [x1+.15*sin(j*1.2),6.95+.25*cos(j),.26*sin(j)]]
-        line(p,.222,hairColors[col],hairStyle(null,j,(t,q)=>.416+.7*exp(-(((q[1]-y-.39)/.947)**4))-.389*smooth((q[1]-5.94)/.98),{tip:'fish',spacing:.141}))
+      // 同一小缕轮流到两边的外缘。相邻换手落下一拍，九拍后同一缕从另一侧重新出发。
+      // 前面横越己侧的发片，背面随补入的头发逐步向外移，形成连续回程。
+      const count=9, height=9.38, beats=22.65
+      const cross=[
+        [1.04, .016],[.847,.445],[.391,.612],[.002,.382],[-.1,-.201],
+        [-.254,-.502],[-.521,-.584],[-.799,-.525],[-.984,-.313]
+      ]
+      function ring(i) {
+        const j=((i%count)+count)%count,p=cross[j]
+        return [(Math.floor(i/count)%2===0?1:-1)*p[0],p[1]]
       }
-      bindEnds(L.map((_,i)=>i),5.72,.615,.22,'#744128',0,-.21)
+      function field(a) {
+        const n=floor(a),t=a-n
+        const A=ring(n-1),B=ring(n),C=ring(n+1),D=ring(n+2)
+        return B.map((v,i)=>v+(C[i]-v)*t*t*(3-2*t)+.5*t*(1-t)*((1-t)*(C[i]-A[i])-t*(D[i]-v)))
+      }
+      for(let j=0;j<count;j++){
+        const dir=j%2?-1:1
+        const p=seq(186,t=>{
+          const [x,z]=field(t*beats+.39-j), w=1.12-.27*t+.033*sin(PI*t)
+          return [dir*x*w*1.12+.068*sin(3*t),height*(t-.5),z*w]
+        })
+        const [x,y,z]=p[0],[u,v,h]=p[p.length-1]
+        p.unshift([x*1.06,y-.84+.14*sin(2.41*j),z*.72],[x*1.035,y-.39,z*.77])
+        p.push([u*.63,v+.46,h*.71],[u*.41,v+.84,h*.61],[u*.49,v+1.23,h*.64],
+          [u*.69-.1*sin(j*1.37),v+2.13+.29*cos(j*1.48),h*.71-.05])
+        line(p,.198,hairColors[j%6],hairStyle(null,j,(t,q)=>{
+          const d=clamp((q[1]+height*.5)/height)
+          return (1.14-.268*d)*(1-.29*smooth((q[1]-4.56)/.86))*(1-.85*smooth((q[1]-5.91)/1.05))
+        },{tip:'fish',spacing:.152}))
+      }
+      bindEnds(L.map((_,i)=>i),5.5,.588,.215,'#704029')
       break
     }
     case 'waterfall': {

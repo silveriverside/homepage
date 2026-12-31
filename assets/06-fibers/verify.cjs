@@ -40,6 +40,55 @@ function checkStructure(it,s) {
     if(id==='reef')assert.deepEqual(code,['AbCDeF','dEfaBc'])
     if(id==='carrick')assert.equal(records.filter(e=>e.m===e.n).length,2)
   }
+  // 按实际高度排序，逐次交换槽位。可检测外束从上改成从下，或出现多余的交叉。
+  const braids={plait:3,french:3,dutch:3,lace:3,'three-cord':3,'four-hair':4,'five-hair':5,'five-flat':5}
+  if(braids[id]){
+    const width=braids[id],L=s.model.lines
+    const order=Array.from({length:width},(_,i)=>i).sort((i,j)=>s.p[3*L[i].start]-s.p[3*L[j].start])
+    const ev=projection(s).records.filter(e=>e.m<width&&e.n<width&&e.m!==e.n).sort((a,b)=>b.y-a.y)
+    assert.equal(ev.length,width===3?12:width===4?24:30,id+' 换道次数')
+    ev.forEach(({m,n,z},j)=>{
+      const i=order.indexOf(m),k=order.indexOf(n),slot=Math.min(i,k)
+      assert.ok(Math.abs(z)>.18&&Math.abs(i-k)===1,id+' 换道顺序')
+      const leftAbove=(i<k)===(z>0)
+      if(width===3) {
+        assert.equal(slot,1-j%2)
+        assert.equal(leftAbove,id==='dutch'?slot===1:slot===0,id+' 第 '+j+' 处')
+      }else if(width===4){
+        assert.equal(slot,[2,1,0,1][j%4])
+        assert.equal(leftAbove,j%4!==1)
+      }else assert.equal(leftAbove,id==='five-flat'?slot<2:slot%2===1,id+' 五股穿压')
+      order[i]=n;order[k]=m
+    })
+    const feeds=L.filter(l=>l.fan)
+    assert.equal(feeds.length,id==='lace'?4:['french','dutch'].includes(id)?9:0)
+    for (const l of feeds){
+      if(id==='lace')assert.equal(l.fan.side,1)
+      assert.ok(l.fan.target<3&&l.fan.at>0)
+    }
+  }
+  if(id==='fishtail'){
+    assert.equal(s.model.lines.length,9)
+    for(const line of s.model.lines){
+      const sides=[]
+      for(let i=line.start;i<line.stop;i++){
+        const x=s.p[3*i]
+        if(Math.abs(x)>.6&&sides.at(-1)!==Math.sign(x))sides.push(Math.sign(x))
+      }
+      assert.ok(sides.length>=3,'每缕应至少从两边各换一次')
+    }
+  }
+  if(id==='waterfall'){
+    const {records}=projection(s)
+    for(let j=2;j<s.model.lines.length;j++){
+      const zs=records.filter(e=>e.n===j&&e.m<2).map(e=>e.z)
+      assert.ok(zs.length===2&&zs[0]*zs[1]<0,'垂落发片需要穿过两条横束')
+    }
+  }
+  if(id==='bubble'){
+    assert.equal(s.model.ties.length,5)
+    assert.ok(s.model.lines.every(l=>l.pins.length===5))
+  }
   if(s.model.weave) {
     const {nx,ny,delta}=s.model.weave
     const {records}=projection(s)
@@ -82,7 +131,7 @@ function trial(it,full) {
     s.setLoad(0,0)
     for(let t=0;t<288;t++)s.step()
     const back=s.capture()
-    assert.ok(back.energy<.02&&back.displacement<.23,'卸载后残余 '+it.id)
+    assert.ok(back.energy<.02&&back.displacement<.075,'卸载后残余 '+it.id)
     s.reset()
     const i=s.segments.filter(i=>s.w[i]&&s.w[i+1]).sort((a,b)=>{
       const f=k=>Math.abs(s.p[3*k]-s.center[0])+Math.abs(s.p[3*k+1]-s.center[1])-.54*s.p[3*k+2]

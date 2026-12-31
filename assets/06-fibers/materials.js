@@ -21,7 +21,7 @@ void main(){
   vec3 n=cos(v)*a.xyz+sin(v)*b.xyz;
   vec3 B=-sin(v)*a.xyz+cos(v)*b.xyz;
   vec3 T=t.xyz;
-  float tip=position.z;
+  float tip=position.z>=1.5?0.:position.z;
   if(style==1.){
     rr*=1.045+.034*sin(7.*v+.48*u+.33*sin(.4*u+id))+.016*sin(14.*v+.39*u);
     n=normalize(n+.11*sin(7.*v+.48*u)*B);
@@ -37,10 +37,14 @@ void main(){
   float flag=floor(-spec.w+.0001);
   if(style==1.) {
     float widening=.145;
-    if(flag==1.)widening=1.78+.52*cos(t.w*3.);
-    if(flag==2.)widening=.36;
+    if(flag==1.){
+      widening=0.;
+      float width=max(.001,length(b.xyz));
+      n=normalize(cos(v)*a.xyz+sin(v)*b.xyz/(width*width));
+    }
+    if(flag==2.)widening=.435;
     if(flag==3.)widening=.91-.48*sin(t.w*3.14159265);
-    if(flag==1.)rr*=1.-.67*(1.-smoothstep(.0,.16,t.w));
+    if(flag==1.)rr*=.81+.32*smoothstep(.05,.53,t.w);
     radial+=widening*dot(lateral,radial)*lateral;
     n=normalize(n-dot(lateral,n)*(widening/(1.+widening))*lateral);
   }
@@ -54,6 +58,16 @@ void main(){
     if(style==1.)rr*=1.+.11*(1.-endFade)*f;
   }
   vec3 pos=c.xyz+radial*rr*(1.-abs(tip));
+  if(position.z>=1.5){
+    float uEnd=position.z-2.,seed=spec.w;
+    float variation=fract(seed*192.419);
+    float spread=smoothstep(.0,.95,uEnd);
+    float swing=seed*1.23+.34*sin(6.3*variation+uEnd*3.42);
+    float radius=(r*.79+spread*sceneUnit*.77)*sqrt(seed);
+    float theta2=v+spread*(swing-.77);
+    pos=c.xyz+(cos(theta2)*a.xyz+sin(theta2)*b.xyz)*radius;
+    pos+=T*sceneUnit*pow(uEnd,2.)*(variation*1.43-.17);
+  }
   if(abs(tip)>.5)n=T*sign(tip);
   vec4 world=modelMatrix*vec4(pos,1.);
   vWorld=world.xyz;
@@ -63,6 +77,7 @@ void main(){
   vColor=tint;
   vUV=vec4(theta,u,r,t.w);
   vKind=vec4(style,flag==4.?99.:spec.y,spec.z,a.w);
+  if(position.z>=1.5){ vKind.y=11.;vUV.x=spec.w; }
   gl_Position=projectionMatrix*eye;
 }`
 const basicVertex=`
@@ -182,7 +197,7 @@ void main() {
     height=r*(.008*coarse+.006*split+.0045*(.73*mid+.51*fine)*fade);
     detail=(.54+.53*coarse+.29*split)*(.67+.41*mid+.28*fine);
     detail=mix(detail,1.+(coarse-.5)*.44,.57*(1.-fade));
-    aniso=.88;gloss=.325;rough=69.;
+    aniso=.91;gloss=.287;rough=69.;
     specGain=.55+mid*.66+fine*.25;
   }else if(kind<4.5){
     // 多股合捻的棉线、织纱和光泽较强的绣线。
@@ -244,7 +259,7 @@ void main() {
   float ks=pow(max(0.,1.-sq(dotT+.117)),52.)+.48*pow(max(0.,1.-sq(dotT-.255)),29.);
   float spec=mix(shine,ks*(.32+.68*baseDiff),aniso);
   vec3 color=col*detail*diffuse+vec3(1.,.96,.875)*gloss*spec*specGain*vis;
-  if(kind==1.)color+=vec3(.18,.095,.046)*pow(1.-dotT*dotT,15.)*(.35+.65*baseDiff)*vis;
+  if(kind>.5&&kind<1.5)color+=vec3(.119,.074,.043)*pow(1.-dotT*dotT,15.)*(.35+.65*baseDiff)*vis;
   color+=(.028+.029*baseDiff)*rim;
   color+=(speckle-.5)*.026;
   gl_FragColor=vec4(clamp(color,0.,1.),1.);
@@ -254,7 +269,13 @@ void main(){
   if(pass==1)discard;
   float f=hash(floor(gl_FragCoord.xy));
   vec3 color=vColor*(.96+.49*f)+vec3(.04+.031*f);
-  gl_FragColor=vec4(color,vKind.x==1.?.29:.19);
+  float alpha=vKind.x>.5&&vKind.x<1.5?.22:.17;
+  if(vKind.x<1.5&&vKind.y>10.&&vKind.y<15.){
+    color=vColor*(.76+.67*vUV.x)+.027*f;
+    alpha=.43;
+  }
+  if(strand>-.5||heat>.5||diagram>.5)alpha*=.18;
+  gl_FragColor=vec4(color,alpha);
 }`
 
 // 绣底采用正反相反的平纹贴面，绣线单独建模，穿孔点维持零高度。

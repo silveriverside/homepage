@@ -68,6 +68,21 @@ class Fibers {
           }
         }
       }
+      // 一束中的细发共用受力后的标架，发圈下方各自散开，长度和偏转由固定序列确定。
+      if(style===1&&l.tip!=='feeder'&&l.tip!=='root'){
+        const tail=max(0,...l.pins)*sub
+        const begin=tail?Math.min(cnt-2,tail+1):Math.floor(cnt*.67)
+        const hairs=l.tip==='fall'?116:sim.model.lines.length>6?85:187
+        for(let j=0;j<hairs;j++){
+          const seed=(j*.61803398875+id*.1447)%1
+          const theta=(j*.141895497+id*.40981)%1
+          for(let k=begin;k<cnt-1;k++)for(let m=k;m<=k+1;m++){
+            const u=(m-begin)/(cnt-1-begin)
+            fx.push(rows+m,theta,2+u)
+            fc.push(...tint);fp.push(style,l.twist,id,.006+.969*seed)
+          }
+        }
+      }
       rows+=cnt
     }
     this.data=new Float32Array(Math.ceil(rows/256)*4096)
@@ -128,7 +143,47 @@ class Fibers {
         data[f+11]=s/l.r;data[f+15]=s/total
       }
     }
+    if(this.sim.hair)this.shapeFans()
     this.texture.needsUpdate=true
+  }
+  // 加发的宽度取相邻两道的实际间距，截面法向跟随后脑曲面和每一束的运动。
+  shapeFans(){
+    const d=this.data,c=new V(),s=new V(),t=new V(),n=new V(),p=new V(),w=new V()
+    const point=(a,u,to)=>{
+      const k=u*(a.cnt-1),q=Math.floor(k)
+      return to.fromArray(d,(a.offset+q)*16).lerp(w.fromArray(d,(a.offset+min(q+1,a.cnt-1))*16),k-q)
+    }
+    for(const a of this.lines){
+      const fan=a.l.fan
+      if(!fan)continue
+      const before=this.lines[fan.before],after=this.lines[fan.after],goal=this.lines[fan.target]
+      for(let j=0;j<a.cnt;j++){
+        const f=(a.offset+j)*16,u=j/(a.cnt-1)
+        c.fromArray(d,f)
+        t.fromArray(d,f+12)
+        if(before)point(before,u,p)
+        else p.copy(c)
+        if(after)point(after,u,s)
+        else s.copy(c)
+        s.sub(p)
+        if(before&&after)s.multiplyScalar(.5)
+        // 抽取切向量的正交分量，使靠近辫心的位置仍能收束。
+        s.addScaledVector(t,-s.dot(t))
+        const edge=before&&after?1:.82+.11*Math.sin(Math.PI*u)
+        const half=min(1.26,max(.34,.645*s.length()))*edge
+        const tail=1-Math.min(1,Math.max(0,(u-.72)/.28))
+        const cap=(.32+.68*tail*tail*(3-2*tail))*(.44+.56*min(1,u*6.8))
+        n.crossVectors(t,s).normalize().multiplyScalar(fan.side)
+        n.toArray(d,f+4)
+        t.cross(n).normalize().multiplyScalar(half*cap/max(.062,d[f+3])).toArray(d,f+8)
+        if(u>.81){
+          const k=(u-.81)/.19
+          const b=goal.offset+goal.sub*fan.at
+          p.fromArray(d,b*16)
+          c.lerp(p,k*k*(3-2*k)*.64).toArray(d,f)
+        }
+      }
+    }
   }
   onPath(id,ratio){
     const s=this.lines[id],idx=s.offset+min(s.cnt-1,Math.round((s.cnt-1)*ratio))
@@ -202,14 +257,19 @@ class Studio {
       const m=this.helper(new T.CylinderGeometry(r,r,span,72),material==='wood'?5:6,material==='wood'?'#c89764':'#3a6373')
       m.rotation.z=PI*.5;m.position.set(0,y,z)
     }
+    this.bands=[]
     for(const tie of form.ties) {
       const {x,y,z,r,width,color}=tie
+      const pieces=[]
       const m=this.helper(new T.CylinderGeometry(r,r,width,48),7,color)
-      m.position.set(x,y,z)
+      m.position.set(x,y,z);pieces.push([m,m.position.clone()])
       for(const side of [-1,1]){
         const lip=this.helper(new T.TorusGeometry(r*.985,width*.189,10,44),7,color)
         lip.position.set(x,y+width*.418*side,z);lip.rotation.x=PI*.5
+        pieces.push([lip,lip.position.clone()])
       }
+      const indices=(tie.members||[]).map(([id,k])=>form.lines[id].start+k)
+      if(indices.length)this.bands.push({indices,pieces})
     }
     if(form.cloth){
       const {w,h}=form.cloth
@@ -310,6 +370,17 @@ class Studio {
   render(update=false){
     const gl=this.renderer,u=this.uniforms
     if(update) {this.fibers.update();this.shadowsDirty=true}
+    if(this.bands.length){
+      const {rest,p}=this.sim,v=new V()
+      for(const {indices,pieces} of this.bands){
+        v.set(0,0,0)
+        for(const i of indices){
+          v.x+=p[i*3]-rest[i*3];v.y+=p[i*3+1]-rest[i*3+1];v.z+=p[i*3+2]-rest[i*3+2]
+        }
+        v.multiplyScalar(1/indices.length)
+        for(const [obj,c] of pieces)obj.position.copy(c).add(v)
+      }
+    }
     gl.info.reset()
     if(this.shadowsDirty){
       u.pass.value=1;u.shadowMapLocal.value=null
