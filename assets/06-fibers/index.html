@@ -98,7 +98,7 @@
       </div>
       <button class="ico" id="run" aria-label="播放走线"><svg><use href="#play"/></svg></button>
       <select id="strand" aria-label="选择要追踪的股"></select>
-      <button id="trim" aria-pressed="false" title="隐藏选中股尚未走过的部分　V">藏后段</button>
+      <button id="trim" aria-pressed="false" title="隐藏所选线股尚未走过的部分　V">藏后段</button>
       <input type="range" id="progress" aria-label="走线进度" min="0" max="1000" value="0">
       <output for="progress" id="percent">0%</output>
       <button id="traceEnd" class="ico" aria-label="关闭走线"><svg><use href="#close"/></svg></button>
@@ -159,7 +159,7 @@
 <dialog id="instructions" aria-labelledby="manualTitle">
   <div class="dialogHead"><h2 id="manualTitle">怎样把玩</h2><button class="ico" data-close aria-label="关闭"><svg><use href="#close"/></svg></button></div>
   <div class="dialogBody manual">
-    <h3>从哪一股开始</h3><p>按「沿线看」，选择一股，播放或拖动进度条。金点沿线芯移动，被遮挡时变为空心。打开「藏后段」可以从头逐段画出所选的一股。其余部分仍在仿真中，这个视图只改变可见长度。按两侧箭头逐处查看交叉、加发或穿布位置。标注以初始正面为准，翻面或牵拉后仍按原顺序显示。绣线可按眼睛图标隐藏底布，针孔约束仍然保留。</p>
+    <h3>从哪一股开始</h3><p>按「沿线看」后，可在下拉框中切换「多股合看」和单股。合看会按成品结构安排先后次序，例如先排列经线，再沿布边来回走纬线。多股同时前进时，金色边缘标记各股线头。提示里的 → 指向接下来的一步，按左右箭头停在具体位置。</p><p>选择一股，播放或拖动进度条。金点沿线芯移动，被遮挡时变为空心。打开「藏后段」可以从头逐段画出所选线股。其余部分仍在仿真中，这个视图只改变可见长度。按两侧箭头逐处查看交叉、加发或穿布位置。标注以初始正面为准，翻面或牵拉后仍按原顺序显示。绣线可按眼睛图标隐藏底布，针孔约束仍然保留。</p>
     <h3>翻面与放大</h3><p>拖空白处旋转，用滚轮或双指缩放。放大后按住 Shift 拖动，或双指平移。双击空白处回到初始视角。</p>
     <h3>试一试受力</h3><p>拖线股再松手，或按「轻拨」。拉动滑杆改变绳端间距，绣线则缩短静长，出入针点保持固定。应变图用蓝色显示局部缩短、红色显示局部伸长，数值相对当前静长计算。色标按平滑后的局部峰值自动调整，小幅变化会被放大。</p>
     <h3 id="labHelpTitle">拉放实验　L</h3><p>按暂停键右边的调节图标打开。点「拉放一次」从初形开始，关闭重力，在 3 秒仿真时间内逐渐加载至 70%，保持后松开，结束时暂停。浅橙区域表示输入档位，绿色曲线表示自由节点相对初形的最大位移，纵轴自动缩放。d 为各股标称直径排序后的中间值，偶数股时取中间两者中较大的一个。输入百分比表示滑杆档位。</p>
@@ -182,6 +182,7 @@
 <script src="ground.js"></script>
 <script src="studio.js"></script>
 <script src="routes.js"></script>
+<script src="assembly.js"></script>
 <script src="experiment.js"></script>
 <script src="lab.js"></script>
 <script src="viewer.js"></script>

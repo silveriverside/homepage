@@ -303,6 +303,7 @@ class Studio {
     this.sun.updateMatrixWorld()
     this.uniforms={
       pass:{value:0},sceneUnit:{value:1},trace:{value:1},strand:{value:-1},diagram:{value:0},heat:{value:0},time:{value:0},
+      together:{value:false},advances:{value:new Float32Array(24*4)},
       trimAfter:{value:0},lead:{value:new V()},magnitude:{value:.001},lineCount:{value:1},shadowStep:{value:1/1024},lightDir:{value:this.light},lightVP:{value:new T.Matrix4()},
       shadowMapLocal:{value:null}
     }
@@ -337,6 +338,7 @@ class Studio {
     this.uniforms.sceneUnit.value=this.unit
     this.uniforms.lineCount.value=form.lines.length
     this.uniforms.strand.value=-1;this.uniforms.trace.value=1;this.uniforms.trimAfter.value=0
+    this.schedule=null;this.uniforms.together.value=false
     this.fibers=new Fibers(this.sim,this.body,this.uniforms)
     for(const pole of form.poles){
       const {r,y,z,span,material}=pole
@@ -455,10 +457,14 @@ class Studio {
     const v=new V()
     let best=null,score=Infinity
     const fibers=this.fibers,frames=fibers.data,screen=m.elements
-    const u=this.uniforms,trim=u.trimAfter.value?fibers.lines[u.strand.value]:null
+    const u=this.uniforms,trim=u.trimAfter.value
     const hair=this.sim.hair,temp=new V()
     for(let i=0;i<this.sim.n;i++){
-      if(trim&&i>=trim.l.start&&i<trim.l.stop&&trim.initialArc[i-trim.l.start]>u.trace.value*trim.total)continue
+      if(trim){
+        const m=this.sim.owner[i],part=fibers.lines[m]
+        const limit=u.together.value?u.advances.value[4*m+3]:m===u.strand.value?u.trace.value:1
+        if(limit<=0||part.initialArc[i-part.l.start]>limit*part.total+.000001)continue
+      }
       v.fromArray(p,i*3).applyMatrix4(m)
       const dx=(v.x+1)*this.w*.5-x,dy=(1-v.y)*this.h*.5-y
       const d=hypot(dx,dy)
@@ -513,7 +519,15 @@ class Studio {
       this.fibers.update();this.shadowsDirty=true
       if(this.sim.material.memory<.75&&!this.sim.grab&&this.zoom===1&&this.pan[0]===0&&this.pan[1]===0)this.setView(true)
     }
-    if(u.trimAfter.value&&u.strand.value>=0){
+    if(this.schedule){
+      const a=u.advances.value
+      for(let m=0;m<this.fibers.lines.length;m++){
+        const t=this.schedule.progress(m,u.trace.value)
+        this.fibers.onPath(m,t).toArray(a,4*m)
+        a[4*m+3]=t
+      }
+      if(u.trimAfter.value)this.shadowsDirty=true
+    }else if(u.trimAfter.value&&u.strand.value>=0){
       u.lead.value.copy(this.fibers.onPath(u.strand.value,u.trace.value))
       this.shadowsDirty=true
     }
@@ -523,8 +537,12 @@ class Studio {
       const ranges=[.001,.002,.005,.01,.02,.05,.1,.2,.5,1,2,5]
       u.magnitude.value=ranges.find(v=>v>=this.peak)||this.peak
     }
-    for(const {center,pieces} of this.bands){
-      for(const [obj,dy] of pieces){obj.position.copy(center);obj.position.y+=dy}
+    for(const [k,{center,pieces}] of this.bands.entries()){
+      const show=!this.schedule||!u.trimAfter.value||u.trace.value+.00001>=this.schedule.bands[k]
+      for(const [obj,dy] of pieces){
+        if(obj.visible!==show)this.shadowsDirty=true
+        obj.visible=show;obj.position.copy(center);obj.position.y+=dy
+      }
     }
     gl.info.reset()
     if(this.shadowsDirty){

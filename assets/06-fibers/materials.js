@@ -6,6 +6,8 @@ uniform sampler2D frames;
 uniform float sceneUnit, trace, strand, trimAfter;
 uniform vec3 lead;
 uniform int fanStart;
+uniform bool together;
+uniform vec4 advances[24];
 attribute vec3 tint;
 attribute vec4 spec;
 varying vec3 vColor, vN, vT, vB, vPos, vWorld;
@@ -111,8 +113,13 @@ void main(){
   }
   if(abs(tip)>.5)n=T*sign(tip);
   // 将选中股未走到的截面收至当前端点。末圈补出锥形封口，深度与投影随之更新。
-  if(trimAfter>.5 && abs(id-strand)<.25 && t.w>trace){
-    pos=lead;n=T;t.w=trace;
+  if(trimAfter>.5){
+    if(together){
+      vec4 head=advances[int(id+.5)];
+      if(t.w>head.w||head.w<=0.){pos=head.xyz;n=T;t.w=head.w;}
+    }else if(abs(id-strand)<.25&&(t.w>trace||trace<=0.)){
+      pos=lead;n=T;t.w=trace;
+    }
   }
   vec4 world=modelMatrix*vec4(pos,1.);
   vWorld=world.xyz;
@@ -146,6 +153,8 @@ const base=`
 varying vec3 vColor,vN,vT,vB,vPos,vWorld;
 varying vec4 vUV,vKind;
 uniform float sceneUnit, shadowStep, trace, strand, diagram, heat, time, magnitude, lineCount;
+uniform bool together;
+uniform vec4 advances[24];
 uniform vec3 lightDir;
 uniform sampler2D shadowMapLocal;
 uniform mat4 lightVP;
@@ -282,7 +291,16 @@ void main() {
       float f=vKind.w;
       col=mix(vec3(.79,.78,.66),f>0.?vec3(.89,.153,.077):vec3(.05,.42,.69),smoothstep(0.,1.,sqrt(abs(f)/magnitude)));
     }
-    if(strand>=0.){
+    if(together){
+      float edge=advances[int(id+.5)].w;
+      float t=vUV.w;
+      float ramp=1.-smoothstep(edge-.004,edge+.004,t);
+      if(edge<1.){
+        col=mix(mix(col,vec3(.675,.657,.598),.83),col,ramp);
+        float strip=max(.001,.0045*max(1.,24.*fwidth(t)));
+        if(edge>0.)col=mix(col,vec3(1.,.77,.23),1.-smoothstep(.1*strip,strip,abs(edge-t)));
+      }
+    }else if(strand>=0.){
       if(abs(strand-id)>.35)col=mix(col*vec3(.61,.69,.68),vec3(.71,.71,.66),.72);
       else{
         float x=vUV.w;
@@ -321,6 +339,7 @@ void main(){
     alpha=.43;
   }
   if(strand>-.5||heat>.5||diagram>.5)alpha*=.18;
+  if(together&&vUV.w>advances[int(vKind.z+.5)].w)alpha*=.12;
   gl_FragColor=vec4(color,alpha);
 }`
 

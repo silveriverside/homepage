@@ -39,10 +39,18 @@ function projection(s) {
   const code=crossings.map(a=>a.sort((a,b)=>a[0]-b[0]).map(([,c,over])=>over?c:c.toLowerCase()).join(''))
   return {code,records,crossings}
 }
-// 在装配后的标准视角识别交叉，用原始弧长把事件固定在材料上。移动相机或拨动时不重新编号。
+// 求解器的 arcs 用于装配前的邻域剔除。显示里程和交叉两侧都要使用装配后的静长。
+function materialArcs(s){
+  const arcs=new Float64Array(s.n)
+  for(const l of s.model.lines){
+    for(let i=l.start+1;i<l.stop;i++)arcs[i]=arcs[i-1]+s.len[i-1]
+  }
+  return arcs
+}
+// 在装配后的标准视角识别交叉，用静长把事件固定在材料上。移动相机或拨动时不重新编号。
 function routes(s){
   const {lines,cloth,weave,poles,id,yaw,pitch}=s.model
-  const rest=s.rest,view=rest.slice()
+  const rest=s.rest,view=rest.slice(),arcs=materialArcs(s)
   const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch)
   for(let b=0;b<rest.length;b+=3){
     const x=rest[b],y=rest[b+1],z=rest[b+2],d=cy*z-sy*x
@@ -57,13 +65,16 @@ function routes(s){
     return lines[j].name.split(' → ')[0].split(' · ').at(-1).replaceAll(' ','')
   }
   return lines.map((l,m)=>{
-    const path=[],prefix=[0]
-    let total=0
-    for(let j=l.start;j<l.stop-1;j++)prefix.push(total+=s.len[j])
-    function add(index,label,kind='cross',other=-1){
+    const path=[],total=arcs[l.stop-1]
+    function add(index,label,kind='cross',other=-1,second){
       const i=Math.floor(index)
-      const t=(prefix[i-l.start]+(index-i)*s.len[i])/total
-      path.push({t,label,kind,other})
+      const t=(arcs[i]+(index-i)*s.len[i])/total
+      const e={t,label,kind,other}
+      if(second!==undefined){
+        const j=Math.floor(second)
+        e.otherT=(arcs[j]+(second-j)*s.len[j])/arcs[lines[other].stop-1]
+      }
+      path.push(e)
     }
     const end=l.stop-1
     if(id==='bubble'){
@@ -115,14 +126,14 @@ function routes(s){
       const remote=Math.abs(e.z)>(l.r+lines[other].r)*1.96
       if(remote&&['monkey','turks-head','kumihimo','spiral','fishtail'].includes(id))continue
       const text=remote?('在'+obj+(above?'前方':'后方')):(above?'上跨'+obj:'从'+obj+'下穿')
-      add(index,text,remote?'overlap':'cross',other)
+      add(index,text,remote?'overlap':'cross',other,second)
     }
     if(!path.length)add((l.start+end)/2,'到达中段','mid')
     // 极浅的切入会在相邻线段上产生两个几乎重合的同义标注。
     return path.sort((a,b)=>a.t-b.t).filter((e,i,a)=>!i||e.label!==a[i-1].label||(e.t-a[i-1].t)*total>.15*l.r)
   })
 }
-const api={projection,routes}
+const api={projection,routes,materialArcs}
 if(typeof module!=='undefined'&&module.exports)module.exports=api
 else root.FiberRoutes=api
 })(globalThis)

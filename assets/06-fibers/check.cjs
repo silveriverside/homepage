@@ -290,6 +290,84 @@ async function experiment(p){
   assert.equal(await p.getAttribute('#refBody a.paired','href'),'atlas.html#carrick')
   await p.keyboard.press('Escape')
 }
+async function walk(p){
+  const seek=async v=>{
+    await p.locator('#progress').evaluate((e,v)=>{e.value=v;e.dispatchEvent(new Event('input'))},v)
+    await p.waitForFunction(()=>!__fibers.studio.dirty)
+  }
+  // 动画独立于动力学暂停。让默认播放走出第一段，再测试低动态偏好和按步前进。
+  await load(p,'?walk=1&paused=1#carrick')
+  await p.waitForFunction(()=>__fibers.position>.012)
+  assert.ok(await p.evaluate(()=>__fibers.studio.uniforms.together.value&&__fibers.studio.sim.steps===0))
+  await load(p,'?walk=1&still=1#french')
+  await p.waitForFunction(()=>!__fibers.studio.dirty)
+  assert.equal(await p.locator('#strand').inputValue(),'-1')
+  assert.equal(await p.evaluate(()=>__fibers.position),.48)
+  await snap(p,'walk')
+  const verifyHeads=()=>p.evaluate(()=>{
+    const a=__fibers.studio,u=a.uniforms,at=__fibers.position
+    const values=u.advances.value
+    const ok=a.fibers.lines.every((_,m)=>{
+      const t=a.schedule.progress(m,at),q=a.fibers.onPath(m,t)
+      return [...q.toArray(),t].every((f,j)=>Math.abs(f-values[4*m+j])<1e-5)
+    })
+    return [ok,u.trimAfter.value,a.bands.every((b,k)=>b.pieces.every(([obj])=>obj.visible===(at>=a.schedule.bands[k])))]
+  })
+  assert.deepEqual(await verifyHeads(),[true,1,true])
+  await seek(0)
+  const count=await p.evaluate(()=>{
+    const a=__fibers.studio
+    return a.fibers.lines.filter((_,m)=>a.pick(...a.project(a.fibers.onPath(m,.4)),2)).length
+  })
+  assert.equal(count,0)
+  const empty=await pixels(p)
+  await p.click('#cueNext')
+  await p.waitForFunction(()=>!__fibers.studio.dirty)
+  assert.equal(await p.locator('#cueNo').innerText(),'1 / 10')
+  assert.match(await p.locator('#cueLabel').innerText(),/左加发1.*第3束/)
+  assert.ok(await p.locator('#probe').isVisible())
+  assert.deepEqual(await verifyHeads(),[true,1,true])
+  await p.selectOption('#strand','0')
+  assert.ok(await p.evaluate(()=>!__fibers.studio.schedule&&!__fibers.studio.uniforms.together.value))
+  await p.selectOption('#strand','-1')
+  await seek(970)
+  assert.deepEqual(await verifyHeads(),[true,1,true])
+  const late=await pixels(p)
+  assert.ok(late[1]>empty[1]+100)
+  // 换到多股布样。只显示经线时，芯线仍在模拟，拾取结果不得来自尚未画出的纬线。
+  await p.evaluate(()=>{__fibers.select(43);document.querySelector('#follow').click();document.querySelector('#trim').click()})
+  await seek(128)
+  const state=()=>p.evaluate(()=>{
+    const a=__fibers.studio,n=a.sim.model.weave.nx
+    const b=a.uniforms.advances.value,v=a.fibers.lines[n]
+    let hit=0
+    for(let i=0;i<100;i++){
+      const p=a.pick(...a.project(a.fibers.onPath(n,i/100)),0)
+      if(p&&a.sim.owner[p.i]===n)hit++
+    }
+    return [b[3],b[4*n+3],hit,v.cnt,a.sim.n]
+  })
+  const before=await state()
+  assert.deepEqual(before.slice(0,3),[1,0,0])
+  await p.click('#cueNext')
+  await p.waitForFunction(()=>!__fibers.studio.dirty)
+  assert.equal(await p.locator('#cueLabel').innerText(),'第 1 纬到右边')
+  await seek(624)
+  assert.equal(await p.locator('#cueLabel').innerText(),'第 7 纬向右走')
+  await snap(p,'walk-weave')
+  const after=await state()
+  assert.ok(after[1]>.5&&after[2]>4)
+  assert.deepEqual(before.slice(3),after.slice(3))
+  await p.click('#traceEnd')
+  assert.ok(await p.evaluate(()=>!__fibers.studio.schedule&&!__fibers.studio.uniforms.trimAfter.value))
+  await load(p,'?embed=1&walk=1&still=1#net')
+  await p.waitForFunction(()=>!__fibers.studio.dirty)
+  assert.equal(await p.locator('#traceBar').isVisible(),false)
+  assert.deepEqual(await verifyHeads(),[true,1,true])
+  assert.ok((await pixels(p))[1]>120)
+  await snap(p,'walk-embed')
+  console.log('多股进度、显隐、拾取和发圈检查通过')
+}
 async function mobile(browser){
   const p=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2})
   listen(p)
@@ -330,6 +408,13 @@ async function mobile(browser){
   await p.tap('[data-group="3"]')
   await snap(p,'landscape')
   assert.equal(await p.evaluate(()=>__fibers.id),'plain')
+  await p.setViewportSize({width:320,height:568})
+  await load(p,'?walk=1&still=1#dutch')
+  await p.waitForFunction(()=>!__fibers.studio.dirty)
+  assert.ok(await p.locator('#traceBar').isVisible())
+  await p.tap('#cueNext')
+  await snap(p,'mobile-walk')
+  assert.ok(await p.evaluate(()=>document.body.scrollWidth<=innerWidth))
   await p.close()
 }
 ;(async()=>{
@@ -359,6 +444,8 @@ async function mobile(browser){
     await snap(p,'embed')
     await verifyAll(p,true)
     if(full)await hair(p)
+    await p.setViewportSize({width:1010,height:694})
+    await walk(p)
     await p.close()
     await mobile(b)
   }finally{

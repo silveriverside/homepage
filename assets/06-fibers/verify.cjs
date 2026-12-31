@@ -7,6 +7,7 @@ const references = require('./references.js')
 const fs = require('node:fs'),path=require('node:path')
 
 const {projection,routes}=require('./routes.js')
+const {plan}=require('./assembly.js')
 // 对单根开绳的两端，在当前投影的无穷远处无交叉地接合。删掉其余绳股。
 // 过股颜色的两倍等于两个入、出下股的颜色之和。取一个余子式计算结行列式。
 // 这是指定闭合条件下的回归量。同值不能证明两个结构等价，对任意开放绳端也没有唯一数值。
@@ -232,9 +233,97 @@ function checkStructure(it,s) {
   }
 }
 // 标记按静长计。再从初始绳段独立累加一次，量测针孔的平面误差。
+// 复核多股时间轴。每个交叉的两侧分别从静长插值回三维点，不能用进度百分比代替。
+function checkAssembly(it,s,paths){
+  const lines=s.model.lines
+  const a=plan(s,paths)
+  if(!((it.n>=9&&it.n<=14)||(it.n>=21&&it.n<=44))){
+    assert.equal(lines.length,1)
+    assert.equal(a,null)
+    return
+  }
+  assert.ok(a&&a.duration>0&&a.cues.length>0)
+  assert.ok(lines.length<=24)
+  assert.equal(a.track.length,lines.length)
+  const close=(x,y,tol=1e-8)=>assert.ok(Math.abs(x-y)<tol,it.id+' 里程不符 '+x+' / '+y)
+  const length=lines.map(l=>[0])
+  for(const [m,l] of lines.entries()){
+    const dist=length[m]
+    for(let i=l.start;i<l.stop-1;i++)dist.push(dist.at(-1)+s.len[i])
+    const path=a.track[m]
+    assert.ok(path.length>=2)
+    for(const [k,[t,u]] of path.entries()){
+      assert.ok(t>=-1e-7&&t<=1+1e-7&&u>=0&&u<=1,it.id+' 时间轴越界')
+      if(k)assert.ok(t>path[k-1][0]&&u>path[k-1][1])
+      close(a.time(m,u),t);close(a.progress(m,t),u)
+    }
+    close(a.progress(m,0),0);close(a.progress(m,1),1)
+    for(let i=0;i<=100;i++)close(a.progress(m,a.time(m,i/100)),i/100)
+  }
+  function point(m,u){
+    const d=length[m],q=u*d.at(-1)
+    let j=0
+    while(j<d.length-2&&q>d[j+1])j++
+    const f=(q-d[j])/(d[j+1]-d[j]),b=(lines[m].start+j)*3
+    return [0,1,2].map(k=>s.rest[b+k]*(1-f)+s.rest[b+k+3]*f)
+  }
+  for(const [k,c] of a.cues.entries()){
+    assert.ok(c.label.length>1&&c.t>=0&&c.t<=1+1e-8)
+    if(k)assert.ok(c.t-a.cues[k-1].t>.001,it.id+' 标注重叠')
+    const m=a.focus(c.t)
+    assert.ok(m>=-1&&m<lines.length)
+    if(m>=0)assert.ok(point(m,a.progress(m,c.t)).every(Number.isFinite))
+  }
+  const {yaw,pitch,ties,weave}=s.model
+  const screen=([x,y,z])=>[
+    x*Math.cos(yaw)+z*Math.sin(yaw),
+    y*Math.cos(pitch)-(z*Math.cos(yaw)-x*Math.sin(yaw))*Math.sin(pitch)]
+  const joined=[21,22,23,25,26,28,29,31,32,34].includes(it.n)
+  for(const [m,path] of paths.entries())for(const e of path){
+    if(e.otherT===undefined)continue
+    const p=screen(point(m,e.t)),q=screen(point(e.other,e.otherT))
+    close(p[0],q[0]);close(p[1],q[1])
+    if(joined||(it.id==='waterfall'&&m>=2))close(a.time(m,e.t),a.time(e.other,e.otherT))
+  }
+  if(s.model.kind==='knot'){
+    close(a.time(0,1),a.time(1,0))
+    close(a.time(1,1),1)
+  }
+  for(const [m,l] of lines.entries())if(l.fan){
+    const {target,at}=l.fan,d=length[target]
+    close(a.time(m,1),a.time(target,d[at]/d.at(-1)))
+    assert.ok(a.cues.some(c=>c.focus===m&&Math.abs(c.t-a.time(m,1))<1e-7))
+  }
+  assert.equal(a.bands.length,ties.length)
+  for(const [k,band] of ties.entries())close(a.bands[k],Math.max(...band.members.map(([m,i])=>a.time(m,length[m][i]/length[m].at(-1)))))
+  if(it.id==='fishtail'){
+    assert.equal(a.cues.length,23)
+    for(const c of a.cues.slice(0,-1))close(point(c.focus,a.progress(c.focus,c.t))[0],0)
+  }
+  if(['cobra','spiral','net'].includes(it.id)){
+    const grid=it.id==='net'
+    assert.equal(a.cues.length,grid?5:13)
+    const stages=grid?a.cues:a.cues.slice(1)
+    for(const [j,c] of stages.entries()){
+      const edge=grid?(1.5-j)*13.85*.124:(5-j)*(it.id==='cobra'?3.85:3.88)*.195
+      for(const m of grid?lines.keys():[0,3])close(point(m,a.progress(m,c.t))[1],edge)
+    }
+  }
+  if(weave){
+    const {nx,ny}=weave
+    assert.equal(a.cues.length,1+ny)
+    for(let m=0;m<nx;m++)close(a.time(m,1),a.time(nx,0))
+    for(const [k,e] of paths[nx].entries()){
+      const j=Math.floor(k/nx),time=a.time(nx,e.t),col=k%nx
+      assert.equal(e.other,j%2?nx-1-col:col)
+      assert.ok(a.cues[j].t<time&&time<a.cues[j+1].t)
+    }
+  }
+}
 function checkRoutes(it,s) {
   const paths=routes(s)
   assert.equal(paths.length,s.model.lines.length)
+  checkAssembly(it,s,paths)
   for(const a of paths){
     assert.ok(a.length>=1,it.id+' 走线缺标注')
     for(const [i,e] of a.entries()){

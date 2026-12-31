@@ -364,7 +364,7 @@ figcaption,.caption,#byline{font-size:12px;color:#746d63;margin-top:8px;overflow
 }
 @media(max-width:700px) and (min-height:501px), (max-width:880px) and (orientation:portrait){
  #traceBar{width:min(95vw,470px);gap:7px}
- #traceBar #strand{max-width:21vw}
+ #traceBar #strand{max-width:clamp(74px,21vw,100px);min-width:50px}
  #traceBar #progress{flex:1;min-width:35px}
  #traceBar #trim{width:auto;min-width:47px;padding:3px 6px;height:26px;font-size:11px}
  #traceBar output{min-width:2.6em;font-size:12px}
@@ -372,7 +372,7 @@ figcaption,.caption,#byline{font-size:12px;color:#746d63;margin-top:8px;overflow
 }
 @media(max-width:640px) and (orientation:landscape) and (max-height:500px){
  #traceBar{gap:6px}
- #traceBar #strand{max-width:61px}
+ #traceBar #strand{font-size:12px;max-width:72px}
  #traceBar #progress{width:13vw}
  #trim{font-size:11px;padding:3px 6px}
 }

@@ -1,4 +1,4 @@
-/* global FiberBook, FiberStudio, FiberRoutes, FiberLab, THREE */
+/* global FiberBook, FiberStudio, FiberRoutes, FiberAssembly, FiberLab, THREE */
 (function(){
 'use strict'
 const $=id=>document.getElementById(id), all=selector=>Array.from(document.querySelectorAll(selector))
@@ -24,20 +24,26 @@ function message(s) {
 }
 function fillRange(el){el.style.setProperty('--fill',(el.value*100/el.max)+'%')}
 // 交叉事件以静长为坐标。只在打开走线功能时计算一次。
+function currentCues(){return active<0?studio.schedule.cues:events[active]}
 function cue(t){
-  const a=events[active],n=a.length,eps=1e-5
+  const a=currentCues(),n=a.length,eps=1e-5
   let i=a.findLastIndex(e=>e.t<=t+eps)
-  const key=active+' '+i+' '+(t===1)+' '+(t<=eps)
+  // 多股行进时预告下一处，正好停在交点时读当前标注。这样换向后不会仍提示上行终点。
+  const between=active<0&&t>eps&&t<1-eps&&(i<0||t>a[i].t+eps)
+  const key=active+' '+i+' '+(t===1)+' '+(t<=eps)+' '+between
   if(key===lastCue)return
   lastCue=key
-  $('cueNo').textContent=(i+1)+' / '+n
-  $('cueLabel').textContent=i<0?'起点':t===1&&a[i].t<1?'走到末端':a[i].label
+  const ahead=between?a[i+1]:null
+  $('cueNo').textContent=Math.min(n,i+(ahead?2:1))+' / '+n
+  let label=i<0?'起点':t===1&&a[i].t<1?'走到末端':a[i].label
+  if(between)label=ahead?(ahead.moving||'→ '+ahead.label):'走向末端'
+  $('cueLabel').textContent=label
   $('cuePrev').disabled=t<=eps
   $('cueNext').disabled=t>=1-eps
 }
 function nextCue(dir){
   setPlay(false)
-  const a=events[active]
+  const a=currentCues()
   const next=dir>0?a.find(e=>e.t>position+1e-5):a.findLast(e=>e.t<position-1e-5)
   setProgress(next?next.t:(dir>0?1:0))
   invalidate()
@@ -64,8 +70,12 @@ function updateScale(){
 }
 function traceScreen(){
   if(!trace)return
-  const v=studio.fibers.onPath(active,position),block=studio.obstructed(v.x,v.y,v.z),[x,y]=studio.project(v)
-  const dot=$('probe'),hit=studio.pick(x,y,0)
+  const m=studio.schedule?studio.schedule.focus(position):active
+  const dot=$('probe')
+  if(m<0){dot.hidden=true;return}
+  const at=studio.schedule?studio.schedule.progress(m,position):position
+  const v=studio.fibers.onPath(m,at),block=studio.obstructed(v.x,v.y,v.z),[x,y]=studio.project(v)
+  const hit=studio.pick(x,y,0)
   const blocked=block||
     (hit&&(v.z-hit.depth)*(studio.camera.far-studio.camera.near)>.95*studio.unit)
   dot.classList.toggle('behind',!!blocked)
@@ -83,7 +93,7 @@ function animate(now) {
     if(t>=1)viewTween=null
   }
   if(play) {
-    const duration=clamp(studio.fibers.lines[active].total/studio.unit*.057,3.6,28)
+    const duration=studio.schedule?.duration??clamp(studio.fibers.lines[active].total/studio.unit*.057,3.6,28)
     setProgress(Math.min(1,position+dt/duration))
     if(position>=1)setPlay(false)
   }
@@ -126,9 +136,13 @@ function setTrace(on,auto=false) {
     if(look!=='normal')setLook('normal')
     studio.uniforms.strand.value=active
     if(!events)events=FiberRoutes.routes(studio.sim)
+    studio.schedule=active<0?FiberAssembly.plan(studio.sim,events):null
+    studio.uniforms.together.value=!!studio.schedule
     lastCue='';setProgress(auto?0:1)
+    if(studio.schedule&&auto&&!reduce)trimAfter(true)
     setPlay(auto&&!reduce)
   } else {
+    studio.schedule=null;studio.uniforms.together.value=false
     trimAfter(false);studio.uniforms.strand.value=-1;setPlay(false)
   }
   mark()
@@ -229,7 +243,11 @@ function select(it,changeUrl=true){
   split.title=form.lines.length>1?'逐股分色，超过六股时循环使用颜色':'沿弧长分成六段着色'
   $('feature').textContent=it.feature
   $('loadName').textContent=form.cloth?'收线':'牵拉'
-  $('strand').innerHTML=form.lines.map((s,i)=>'<option value="'+i+'">'+esc(s.name)+'</option>').join('')
+  const together=form.lines.length>1
+  if(together&&form.kind!=='knot')active=-1
+  $('strand').innerHTML=(together?'<option value="-1">多股合看</option>':'')+
+    form.lines.map((s,i)=>'<option value="'+i+'">'+esc(s.name)+'</option>').join('')
+  $('strand').value=active
   canvas.setAttribute('aria-label',it.name+'三维模型。拖线牵拉，拖空白处旋转。')
   all('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',i===it.group))
   if(!embed) {
@@ -477,6 +495,12 @@ try{
   lab=new FiberLab({studio,resize,mark,invalidate,setTrace,tracing:()=>trace,freeze,reset,clearPointers})
   bindControls();bindPointers()
   resize();select(startItem(),false)
+  if(params.get('walk')==='1'){
+    if(studio.form.lines.length>1){active=-1;$('strand').value=active}
+    setTrace(true,true)
+    trimAfter(true)
+    if(reduce)setProgress(.48)
+  }
   const observer=new ResizeObserver(resize)
   observer.observe(stage)
   window.addEventListener('resize',resize)
