@@ -89,6 +89,7 @@ function check(){
   for(const id of cases.length?cases:ids){
     const p=make(id)
     if(id==='slip')slipTrial(p)
+    p.weighted=process.argv.includes('--weight')
     const row=measure(p)
     const it=items[ids.indexOf(id)]
     csv.push([it.num+' '+it.name+(id==='slip'?'含抽脱':''),row.steps,...['scale','turn','gap','shell','pole','maxLine'].map(k=>row[k]===null?'':row[k].toFixed(8))])
@@ -102,7 +103,7 @@ function check(){
   if(failed)throw Error(failed+' 项检查未通过')
   if(process.argv.includes('--csv')){
     assert.equal(csv.length,21)
-    fs.writeFileSync(path.join(__dirname,'护套数据.csv'),'\ufeff'+csv.map(r=>r.join(',')).join('\n')+'\n')
+    fs.writeFileSync(path.join(__dirname,process.argv.includes('--weight')?'自重护套.csv':'护套数据.csv'),'\ufeff'+csv.map(r=>r.join(',')).join('\n')+'\n')
   }
   console.log(csv.length-1,'项护套检查通过，活结包括抽脱')
 }

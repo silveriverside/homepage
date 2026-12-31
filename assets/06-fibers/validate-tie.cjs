@@ -229,9 +229,10 @@ function structure(s,placed){
   if(['carrick','sheet','bowline','figure-loop'].includes(id))assert.deepEqual(proj.code,projection(new Simulation(create(id))).code)
 }
 const {slipTrial}=require('./tie-plans.js')
-function inspect(id,unfasten=false){
+function inspect(id,unfasten=false,weighted=process.argv.includes('--weight')){
   const p=make(id),formed=round((p.end??(id==='butterfly'?17.08:6.7))/STEP)
   if(unfasten)slipTrial(p)
+  p.weighted=weighted
   const r=new Tying(p),s=r.sim,survey=new Survey(s)
   const initial=s.p.slice()
   const until=round((unfasten?12:p.seconds)/STEP)
@@ -280,7 +281,7 @@ function run(){
   if(failed)throw Error('检查未通过 '+failed+' 项')
   if(process.argv.includes('--csv')){
     assert.equal(summary.length,22)
-    fs.writeFileSync(path.join(__dirname,'打结数据.csv'),'\ufeff'+summary.map(r=>r.join(',')).join('\r\n')+'\r\n')
+    fs.writeFileSync(path.join(__dirname,process.argv.includes('--weight')?'自重数据.csv':'打结数据.csv'),'\ufeff'+summary.map(r=>r.join(',')).join('\r\n')+'\r\n')
   }
   console.log('核对通过',summary.length-1,'组，其中包括活结抽脱续算。')
 }

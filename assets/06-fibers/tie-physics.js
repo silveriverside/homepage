@@ -174,7 +174,7 @@ class Tying {
     s.material.memory=0
     s.material.friction=settings.mu??plan.mu??.24
     s.material.bend=settings.bend??plan.bend??1
-    s.gravity=plan.gravity??0
+    s.gravity=plan.gravity??(plan.weighted?.075*min(13,42*s.unit):0)
     this.grips=new GripSet(s)
     if(this.grips.pair.length&&plan.model.lines.length!==1)throw Error('闭环打结当前只支持整根闭环')
     this.total=round(plan.seconds/STEP)
@@ -225,6 +225,13 @@ class Tying {
     }
     s.collide(false);s.obstacles()
     if(g.pair.length)g.close()
+    // 夹住同一批材料点的两条开绳在下垂后收口较急，再平衡局部伸长和接触。
+    if(plan.weighted&&plan.method==='grip'){
+      for(let k=0;k<9;k++){
+        s.stretchLine(.00024,.97)
+        s.collide(false);s.obstacles()
+      }
+    }
     for(let i=0;i<p.length;i++)v[i]=(p[i]-last[i])/dt
     this.store()
   }
