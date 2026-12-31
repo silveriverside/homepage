@@ -430,7 +430,7 @@ function create(id) {
         })
         const last=p[p.length-1]
         p.push([last[0]*1.4,5.32,last[2]*1.15],[last[0]*1.49-.16,6.13+.21*i,last[2]+.08])
-        line(p,.591,hairColors[i],hairStyle(null,i,t=>(1-.34*t)*(1-.27*smooth((t-.84)/.08))*(1-.96*smooth((t-.93)/.07)),{twist:-1.9}))
+        line(p,.591,hairColors[i],hairStyle(null,i,t=>(1-.34*t)*(1-.27*smooth((t-.84)/.08))*(1-.96*smooth((t-.93)/.07)),{twist:4.7}))
       }
       bindEnds([0,1],4.76,.574)
       break
@@ -519,7 +519,7 @@ function create(id) {
       for(let j=0;j<2;j++)line(seq(154,t=>{
         const a=TAU*4.5*t+PI*j, R=.423+.111*abs(2*t-1)**12
         return [R*cos(a),10*(t-.5),R*sin(a)]
-      }),.412,[S.straw,S.green][j],{...cotton,twist:-1})
+      }),.412,[S.straw,S.green][j],{...cotton,twist:1.04})
       break
     case 'three-cord':
       plait(false,id);break
@@ -528,45 +528,50 @@ function create(id) {
     case 'four-round':
     case 'kumihimo':{
       // 两列反向绕行的线，将穿越相位错开半拍。圆编每次相遇都互换内外层。
-      const k=id==='kumihimo',n=k?8:4,r=k?.217:.324,R=r*(k?2.63:2.16), turns=k?1.65:2.13
-      const palette=k?[S.red,S.blue,S.cream,S.blue,S.red,S.blue,S.cream,S.blue]:[S.green,S.straw,S.red,S.navy]
+      const k=id==='kumihimo',n=k?8:4,r=k?.217:.324,R=r*(k?2.72:2.02), turns=k?2.06:2.28
+      const coral='#d74725',indigo='#182d42'
+      const palette=k?[coral,indigo,coral,indigo,coral,indigo,coral,indigo]:[S.green,S.straw,S.red,S.navy]
       for(let j=0;j<n;j++){
         const side=j%2?1:-1
         line(seq(176,t=>{
-          const u=TAU*t*turns,a=TAU*j/n+side*u, rad=R+side*r*1.13*sin(u*n/2)
-          return [rad*cos(a),9.5*(t-.5),rad*sin(a)]
+          const u=TAU*t*turns,a=TAU*j/n+side*u, rad=R+side*r*1.046*sin(u*n/2)
+          return [rad*cos(a),(k?8.85:9.3)*(t-.5),rad*sin(a)]
         }),r,palette[j],cotton)
       }
       model.pitch=.1
       break
     }
     case 'cobra':case 'spiral':case 'net':{
-      const grid=id==='net',spiral=id==='spiral',count=grid?12:4, r=grid?.124:.195
-      const rows=grid?5:1, levels=grid?2:12, span=grid?14.6:4.38*levels
-      const pitch=grid?3.51:2.51
+      const grid=id==='net',spiral=id==='spiral',count=grid?16:4, r=grid?.124:.195
+      const step=grid?3.68:spiral?3.88:3.85
+      const rows=grid?5:1, levels=grid?2:12, span=grid?13.85:step*levels
+      const pitch=grid?3.87:2.51
       const lane=i=>(i-(count-1)/2)*pitch
       const paths=Array.from({length:count},(_,i)=>[[lane(i),-rows*span/2-5,0]])
       for(let row=0;row<rows;row++) {
         const y0=(row-rows/2)*span,offset=row%2*2
         if(offset) for(const i of [0,1,count-2,count-1]) paths[i].push([lane(i),y0+span*.5,0])
         for(let j=offset;j+3<count;j+=4) {
-          const center=(lane(j)+lane(j+3))/2, step=4.38, start=y0+(span-levels*step)/2
+          const center=(lane(j)+lane(j+3))/2, start=y0+(span-levels*step)/2
           const P=paths.slice(j,j+4)
           for(let n=0;n<levels;n++){
             const y=start+step*(n+.5),d=n%2?-1:1
             const left=n%2?3:0,right=3-left
             const front=spiral?left:0, back=spiral?right:3,sign=spiral?1:d
-            const add=(which,arr)=>arr.forEach(([x,t,z])=>P[which].push([center+sign*x,y+t,z]))
+            const add=(which,arr)=>arr.forEach(([x,t,z])=>{
+              const working=which===0||which===3
+              P[which].push([center+(working?sign:1)*x,y+t*step/4.38,z])
+            })
             add(1,[[-1.04,-1.83,0],[-1.04,1.83,0]])
             add(2,[[1.04,-1.83,0],[1.04,1.83,0]])
-            add(front,[[-3.36,-1.93,0],[-4.01,-1.0,-.67],[-3.83,.42,-1.11],[-2.84,.9,.32],[-1.83,.38,1.94],[0,.01,2.17],[1.83,-.38,1.94],[2.84,-.9,.32],[3.83,-.42,-1.11],[4.01,1,-.67],[3.36,1.93,0]])
-            add(back,[[3.36,-1.93,0],[3.16,-.12,1.41],[2.67,1.05,.01],[1.68,.4,-1.93],[0,0,-2.16],[-1.68,-.4,-1.93],[-2.67,-1.05,.01],[-3.16,.12,1.41],[-3.36,1.93,0]])
+            add(front,[[-3.36,-1.93,0],[-4.01,-1.0,-.67],[-3.83,.42,-1.11],[-2.84,.9,.32],[-1.83,.167,1.99],[0,.01,2.078],[1.83,-.167,1.99],[2.84,-.9,.32],[3.83,-.42,-1.11],[4.01,1,-.67],[3.36,1.93,0]])
+            add(back,[[3.36,-1.93,0],[3.16,-.12,1.41],[2.67,1.05,.01],[1.68,.181,-1.98],[0,0,-2.078],[-1.68,-.181,-1.98],[-2.67,-1.05,.01],[-3.16,.12,1.41],[-3.36,1.93,0]])
           }
         }
       }
       for(let i=0;i<count;i++){
         paths[i].push([lane(i),rows*span/2+5,.08])
-        const p=paths[i].map(([x,y,z])=>axial([x*r,y*r,z*r],spiral?y*.151:0))
+        const p=paths[i].map(([x,y,z])=>axial([x*r,y*r,z*r],spiral?y*.146:0))
         const c=grid?[S.green,S.straw,S.straw,S.green][i%4]:[S.red,S.cream,S.cream,spiral?S.straw:S.navy][i]
         line(p,r*.947,c,{...cotton,name:grid?'编线 '+(i+1):['左工作绳','左芯','右芯','右工作绳'][i]})
       }
@@ -574,19 +579,22 @@ function create(id) {
     }
     case 'hitch-row':{
       // 将竖轴上的双半结转为斜轴，首尾仍然竖垂。
-      const slope=.417,r=.147,dx=1.29
-      line([turn([-5.95,0,0],slope),turn([5.95,0,0],slope)],.183,S.navy,{...cotton,name:'轴线'})
+      const slope=.417,r=.147,dx=1.16
+      line([turn([-5.425,0,0],slope),turn([5.425,0,0],slope)],.183,S.navy,{...cotton,name:'轴线'})
       for(let j=0;j<8;j++){
         const x=dx*(j-3.5)
         const h=turn([x,0,0],slope)
-        const b=[[h[0]-.15,-3.84,0], [h[0]-.09,h[1]-.94,.18]]
-        for(let k=0;k<2;k++){
-          const a=x+k*.53-.43
-          const c=[[-.13,-.47,.27],[.08,-.04,.42],[.28,.46,.18],[.35,.31,-.28],[.32,-.12,-.39],[-.14,-.37,-.18],[-.21,-.07,.28],[.11,.47,.39]]
-          b.push(...c.map(([v,y,z])=>turn([a+v,y,z],slope)))
-        }
+        // 每条工作绳是一个围绕斜轴的双套结。柱面角连续多转两周，两脚从斜股底下出来。
+        const cyl=(u,v,R=.351)=>turn([x+u,R*sin(v),R*cos(v)],slope)
+        const b=[[h[0]-.19,-3.84,.05], [h[0]-.155,h[1]-.94,.21],
+          cyl(-.162,-.823,.439),cyl(-.135,-.154),cyl(-.191,.32),cyl(-.313,.925)]
+        b.push(...seq(15,t=>cyl(-.345-.056*t,1.16+t*(TAU-2.11))))
+        b.push(cyl(-.394,-.64,.437),cyl(-.314,-.4,.603),cyl(.012,0,.676),
+          cyl(.32,.42,.598),cyl(.405,.732,.399))
+        b.push(...seq(15,t=>cyl(.397-.081*t,1.015+t*(TAU-2.18))))
+        b.push(cyl(.272,-.725),cyl(.135,-.065),cyl(.105,.448,.39),cyl(.119,.95,.462))
         b.push([h[0]+.22,h[1]+.96,.13],[h[0]+.33,3.99,0])
-        line(b,r,[S.red,S.gold,S.cream,S.green][j%4],{...cotton,name:'绕线 '+(j+1)})
+        line(b.map(([x,y,z])=>[x,y,-z]),r,[S.red,S.gold,S.cream,S.green][j%4],{...cotton,name:'绕线 '+(j+1)})
       }
       break
     }
@@ -689,16 +697,21 @@ function create(id) {
       break
     }
     case 'cross':{
-      const count=6,step=1.49,c=-count*step/2,w=.143
-      const left=j=>c+j*step+w,right=j=>left(j)+step-2*w
-      hole(left(0),.795)
+      // 先排斜针再回绣。相邻两次从相同的格边穿过，回程在底下再叠一层。
+      const count=6,step=1.49,c=-count*step/2
+      const x=j=>c+j*step,lo=.713,hi=.914
+      hole(x(0),lo)
       for(let j=0;j<count;j++){
-        segment(left(j),.795,right(j),-.795,1)
-        segment(right(j),-.795,j===count-1?right(j):left(j+1),.795,-1)
+        segment(x(j),lo,x(j+1),-lo,1)
+        segment(x(j+1),-lo,x(j+1),j===count-1?hi:lo,-1)
       }
       for(let j=count-1;j>=0;j--){
-        segment(right(j),.795,left(j),-.795,1,.278)
-        if(j>0)segment(left(j),-.795,right(j-1),.795,-1)
+        segment(x(j+1),hi,x(j),-hi,1,.262)
+        if(j>0){
+          put(x(j),-.813,-.31);put(x(j),-.55,-.465)
+          put(x(j),0,-.477);put(x(j),.55,-.465)
+          put(x(j),.813,-.31);hole(x(j),hi)
+        }
       }
       color='#b03442'
       break
@@ -739,7 +752,14 @@ function create(id) {
       hole(x,y)
       for(let j=0;j<9;j++){
         const u=x+d+step
-        segment(x,y,u,-y,1,(j%2)*.093)
+        // 新针起始处压住上一长针，到达另一侧时再从下一长针的下方经过。
+        const lift=j?.261:0
+        put(x+.086*(u-x),y*.828,h+lift*.55)
+        put(x+.178*(u-x),y*.644,h+lift)
+        put(x+.43*(u-x),y*.14,h+.066)
+        put(u-.17*(u-x),-y*.66,h)
+        put(u-.08*(u-x),-y*.84,h)
+        hole(u,-y)
         if(j<8)segment(u,-y,u-step,-y,-1)
         x=u-step;y=-y
       }
@@ -747,7 +767,8 @@ function create(id) {
       break
     }
     }
-    line(steps,r,color,{style:'silk',name:'绣线',spacing:r*.78,pin:(p,i,ps)=>abs(p[2])<=.052||(i>0&&ps[i-1][2]*p[2]<0)})
+    line(steps,r,color,{style:'silk',name:'绣线',spacing:r*.78,tip:id==='satin-stitch'?'satin':'',
+      width:(t,p)=>id==='cross'?.62+.38*smooth(abs(p[2])/.188):1,pin:(p,i,ps)=>abs(p[2])<=.052||(i>0&&ps[i-1][2]*p[2]<0)})
   }
   if(['plait','french','dutch','lace','twist','fishtail','four-hair','five-hair','bubble','waterfall'].includes(id))hair()
   else if(['cordage','three-cord','four-round','five-flat','kumihimo','cobra','spiral','net','hitch-row','box'].includes(id))cord()

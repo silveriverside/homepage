@@ -172,6 +172,56 @@ function checkStructure(it,s) {
     assert.equal(s.model.ties.length,5)
     assert.ok(s.model.lines.every(l=>l.pins.length===5))
   }
+  if(['four-round','kumihimo','box','twist','cordage'].includes(id)){
+    for(const [j,l] of s.model.lines.entries()){
+      const changes=[0,0],p=s.p
+      let rotation=0
+      for(let i=l.start+1;i<l.stop;i++){
+        const b=i*3
+        const delta=Math.atan2(p[b+2],p[b])-Math.atan2(p[b-1],p[b-3])
+        rotation+=Math.atan2(Math.sin(delta),Math.cos(delta))/(2*Math.PI)
+        for(let k=0;k<2;k++)if(p[b+2*k]*p[b+2*k-3]<0)changes[k]++
+      }
+      if(id==='box')assert.deepEqual(changes,j<2?[10,0]:[0,10],'方编须保留四角')
+      else if(id==='twist'||id==='cordage'){
+        assert.ok(rotation>2.7&&l.twist>0,'合股与表面加捻方向')
+      }else {
+        assert.ok(Math.abs(rotation)>1.97&&Math.sign(rotation)===(j%2?1:-1),id+' 斜股交错')
+      }
+    }
+  }
+  if(['cobra','spiral','net'].includes(id)){
+    const p=s.p.slice()
+    if(id==='spiral'){
+      // 将已经扭转的结体展开到两根芯绳所在的局部截面。
+      for(let j=0;j<p.length;j+=3){
+        const a=p[j+1]/.195*.146,x=p[j],z=p[j+2]
+        p[j]=x*Math.cos(a)-z*Math.sin(a);p[j+2]=z*Math.cos(a)+x*Math.sin(a)
+      }
+    }
+    const {records,crossings}=projection({...s,p})
+    const half=id==='net'?36:12
+    assert.equal(records.length,half*7,id+' 半结穿压总数')
+    if(id!=='net'){
+      assert.equal(records.filter(e=>e.m===1&&e.n===2).length,0,'两根芯绳不可互换')
+      const a=crossings[0].map(x=>x[2]?'+':'-').join('')
+      assert.equal(a,id==='spiral'?'-+++-+---+'.repeat(6):'-+++-'.repeat(12),id+' 工作绳的换向')
+    }
+  }
+  if(id==='hitch-row'){
+    const p=s.p,axis=s.model.lines[0]
+    const b=3*(axis.stop-1),angle=Math.atan2(p[1]-p[b+1],p[b]-p[0])
+    for(const l of s.model.lines.slice(1)){
+      let turn=0,prev
+      for(let i=l.start;i<l.stop;i++){
+        const j=3*i,x=p[j],y=p[j+1]
+        const a=Math.atan2(x*Math.sin(angle)+y*Math.cos(angle),p[j+2])
+        if(i>l.start)turn+=Math.atan2(Math.sin(a-prev),Math.cos(a-prev))/(2*Math.PI)
+        prev=a
+      }
+      assert.ok(turn>2.41&&turn<2.58,'两圈整绕和两侧相反的垂线')
+    }
+  }
   if(s.model.weave) {
     const {nx,ny,delta}=s.model.weave
     const {records}=projection(s)
@@ -188,6 +238,11 @@ function checkStructure(it,s) {
     assert.equal(seen.size,nx*ny)
   }
   if(s.stitch){
+    const holes=({running:12,back:18,cross:24,chain:16,'satin-stitch':80,herringbone:18})[id]
+    assert.equal(s.model.cloth.holes.length,holes,id+' 穿布次数')
+    const front=projection(s).records.filter(e=>s.p[3*e.i+2]>.13&&s.p[3*e.j+2]>.13)
+    assert.equal(front.length,({cross:6,chain:13,herringbone:8})[id]||0,id+' 绣面交叉点')
+    assert.ok(front.every(e=>e.z<0),id+' 后一针压住前一针')
     const signs=[]
     for(let i=0;i<s.n;i++){
       const z=s.p[i*3+2]

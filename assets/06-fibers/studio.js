@@ -1,4 +1,4 @@
-/* global THREE, FiberShaders, FiberDynamics, FiberPatterns */
+/* global THREE, FiberShaders, FiberDynamics, FiberPatterns, FiberGround */
 (function(root){
 'use strict'
 const T=THREE, Sh=FiberShaders, V=T.Vector3
@@ -27,7 +27,7 @@ class Fibers {
       const sub=style===0?4:(sim.n>650?2:3)
       const cnt=(l.stop-l.start-1)*sub+1
       const tint=rgb(l.color).toArray()
-      const klass=l.tip==='feeder'?-1:l.tip==='fish'?-2:l.tip==='fall'?-3:l.closed?-4:0
+      const klass=l.tip==='feeder'?-1:l.tip==='fish'?-2:l.tip==='fall'?-3:l.closed?-4:l.tip==='satin'?-5:0
       const base=pos.length/3
       const strand={l,sub,cnt,offset:rows,ref:null,initialArc:[]}
       this.lines.push(strand)
@@ -241,7 +241,7 @@ class Studio {
       uniforms:{source:{value:null},delta:{value:new T.Vector2()},horizontal:{value:true}}})
     this.post=new T.ShaderMaterial({vertexShader:Sh.quad,fragmentShader:Sh.composite,depthTest:false,depthWrite:false,
       uniforms:{beauty:{value:this.target.texture},depthTex:{value:this.target.depthTexture},blurTex:{value:this.second.texture},
-        aoPass:{value:1},texel:{value:new T.Vector2()},scale:{value:1},unitPX:{value:10},paper:{value:rgb('#f6f3ec')},isolated:{value:false}}})
+        aoPass:{value:1},swatch:{value:false},texel:{value:new T.Vector2()},scale:{value:1},unitPX:{value:10},paper:{value:rgb('#f6f3ec')},isolated:{value:false}}})
     this.quad=new T.Mesh(new T.PlaneGeometry(2,2),this.post)
     this.quad.frustumCulled=false
     this.screen=new T.Scene();this.screen.add(this.quad)
@@ -287,10 +287,7 @@ class Studio {
       const indices=(tie.members||[]).map(([id,k])=>form.lines[id].start+k)
       if(indices.length)this.bands.push({indices,pieces})
     }
-    if(form.cloth){
-      const {w,h}=form.cloth
-      this.helper(new T.PlaneGeometry(w,h),9,'#ddc498',{clothSize:{value:new T.Vector2(w,h)}})
-    }
+    this.ground=form.cloth?this.helper(FiberGround.linenGeometry(form.cloth,form.lines[0].r),9,'#efdfc6'):null
     this.body.position.set(0,0,0)
     const box=this.bounds(new T.Matrix4())
     const center=box.getCenter(new V())
@@ -416,6 +413,7 @@ class Studio {
     this.quad.material=this.post
     this.post.uniforms.scale.value=(this.camera.far-this.camera.near)*this.pp*this.width/this.w
     this.post.uniforms.unitPX.value=unitPX
+    this.post.uniforms.swatch.value=!!this.ground
     gl.setRenderTarget(null);gl.render(this.screen,this.camera)
     this.dirty=false
   }

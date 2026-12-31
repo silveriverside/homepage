@@ -16,6 +16,7 @@ void main(){
   float u=b.w; float r=c.w;
   float style=spec.x, id=spec.z;
   float v=theta*6.28318530718;
+  if(style==1.&&spec.y>3.)v-=.221*u;
   float rr=r;
   float endFade=smoothstep(0.,.04,min(t.w,1.-t.w));
   vec3 n=cos(v)*a.xyz+sin(v)*b.xyz;
@@ -47,6 +48,12 @@ void main(){
     if(flag==1.)rr*=.81+.32*smoothstep(.05,.53,t.w);
     radial+=widening*dot(lateral,radial)*lateral;
     n=normalize(n-dot(lateral,n)*(widening/(1.+widening))*lateral);
+  }
+  // 缎面针相邻的线股贴伏在布面，截面向两侧摊开。
+  if(flag==5.){
+    float widenBy=.155*smoothstep(.0,.85,length(T.xy));
+    radial+=widenBy*dot(lateral,radial)*lateral;
+    n=normalize(n-dot(lateral,n)*(widenBy/(1.+widenBy))*lateral);
   }
   if(spec.w>0. || fract(abs(spec.w))>.001){
 
@@ -81,6 +88,7 @@ void main(){
   gl_Position=projectionMatrix*eye;
 }`
 const basicVertex=`
+attribute float naturalShade;
 varying vec3 vColor,vN,vT,vB,vPos,vWorld;
 varying vec4 vUV,vKind;
 uniform vec3 tint;
@@ -93,7 +101,7 @@ void main(){
   vT=normalMatrix*vec3(0.,1.,0.);
   vB=normalMatrix*vec3(1.,0.,0.);
   vUV=vec4(uv,sceneUnit,0.);
-  vKind=vec4(style,1.,-1.,0.);vColor=tint;
+  vKind=vec4(style,1.,-1.,0.);vColor=style>8.5?tint*naturalShade:tint;
   gl_Position=projectionMatrix*eye;
 }`
 const base=`
@@ -278,28 +286,23 @@ void main(){
   gl_FragColor=vec4(color,alpha);
 }`
 
-// 绣底采用正反相反的平纹贴面，绣线单独建模，穿孔点维持零高度。
+// 绣底由一根根互相穿压的纱线组成，光泽沿每根纱线的局部坐标变化。
 const linen=base+`
-uniform vec2 clothSize;
 void main(){
-  vec2 q=vUV.xy;
-  vec2 uv=q*clothSize*7.62;
-  float fray=max(.0,.5-min(min(uv.x,clothSize.x*7.62-uv.x),min(uv.y,clothSize.y*7.62-uv.y)));
-  if(fray>.0&&hash(floor(uv*10.))<fray)discard;
   if(pass==1){gl_FragColor=vec4(1.);return;}
-  vec2 p=uv+.075*(vec2(noise(uv*.53),noise(uv*.38+3.))-.5);
-  float a=cos(PI*p.x),b=cos(PI*p.y);
-  float s=gl_FrontFacing?1.:-1.;
-  float top=smoothstep(-.1,.1,s*a*b+.18*(abs(a)-abs(b)));
-  float cover=mix(abs(b),abs(a),top);
-  float grain=mix(band(p.y,6.),band(p.x,6.),top);
-  float h=.014*cover+.003*grain;
-  vec3 n=bump(s*normalize(vN),vPos,h,.81);
-  float visible=castShadow(vWorld,s*vN);
-  vec3 baseColor=mix(vec3(.898,.829,.715),vec3(.919,.861,.747),top);
-  vec3 c=baseColor*(.835+.16*sqrt(cover)+.042*grain+.067*(noise(uv*4.)-.5));
-  c*=.578+.475*max(0.,dot(n,lightDir))*visible;
-  gl_FragColor=vec4(c,1.);
+  vec3 n=normalize(vN);
+  if(!gl_FrontFacing)n=-n;
+  float fiber=vUV.y*26.+vUV.x*.93+.124*sin(2.*vUV.x+vUV.y*TWO);
+  float yarn=band(fiber,1.);
+  float grain=noise(vec2(fiber*1.34,vUV.x*.53));
+  vec3 N=bump(n,vPos,.002*yarn+.0026*grain,.9);
+  float visible=castShadow(vWorld,n);
+  float diff=max(0.,dot(lightDir,N));
+  float color=.955+.051*yarn+.052*grain;
+  float fuzz=.96+.052*pow(abs(n.z),.7);
+  vec3 c=vColor*color*fuzz*(.802+.224*diff*visible);
+  // 不透明通道中保留底布标记，合成时减弱微小织孔上的环境遮蔽。
+  gl_FragColor=vec4(c,.949);
 }`
 const quad=`
 varying vec2 q;
@@ -327,7 +330,7 @@ uniform sampler2D beauty,depthTex,blurTex;
 uniform vec2 texel;
 uniform float scale,unitPX,aoPass;
 uniform vec3 paper;
-uniform bool isolated;
+uniform bool isolated,swatch;
 float hash(vec2 p){
   vec3 q=fract(vec3(p.xyx)*vec3(.1031,.11369,.13787));
   q+=dot(q,q.yzx+19.19);
@@ -370,6 +373,7 @@ void main(){
   vec3 bg=background(q,random);
   float occ=1.;
   if(t.a>.01&&aoPass>.5)occ=ao(random);
+  if(swatch&&t.a>.926&&t.a<.967){occ=mix(1.,occ,.365);t.a=1.;}
   vec3 rgb=t.rgb*occ+bg*(1.-t.a);
   if(isolated)gl_FragColor=vec4(t.rgb*occ,t.a);
   else gl_FragColor=vec4(rgb,1.);
