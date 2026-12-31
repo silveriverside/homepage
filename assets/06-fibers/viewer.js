@@ -202,6 +202,7 @@ function select(it,changeUrl=true){
   const newGroup=!item||it.group!==item.group
   item=it;preferred[it.group]=it.n
   if(changeUrl&&location.hash.slice(1)!==it.id)history.replaceState(null,'','#'+it.id)
+  $('openAtlas').href=$('fallbackLink').href='atlas.html#'+it.id
   document.title=it.name+' · 线的走法'
   viewTween=null;active=0;events=null
   studio.use(it.id)
@@ -268,7 +269,8 @@ function populateDrawer(){
   const other='<button class="paired" data-id="'+related.id+'">对照看　'+related.name+icon('forward')+'</button>'
   const links=it.links.map(l=>link(l.url,l.label+icon('link'))).join('')
   $('refBody').innerHTML='<h3>走线要点</h3><ol>'+it.steps.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol><p class="watch">'+esc(it.watch)+'</p>'+
-    other+'<h3>参考图</h3>'+imgs.join('')+'<h3>延伸图解</h3><div class="referenceLinks">'+links+'</div>'+
+    '<a class="paired" href="atlas.html#'+it.id+'">正反面与参考图并排看'+icon('book')+'</a>'+
+    other+'<h3>参考图</h3><p class="detail">'+esc(it.compare)+'</p>'+imgs.join('')+'<h3>延伸图解</h3><div class="referenceLinks">'+links+'</div>'+
     '<p class="caption">外部资料会在新标签页打开。图片中的方向、圈数和收尾可能与本样本不同。此处只演示结构，不能用于承重判断。</p>'
   $('refBody').scrollTop=0
 }
@@ -452,6 +454,7 @@ function bindPointers(){
   window.addEventListener('blur',clearPointers)
 }
 try{
+  $('fallbackLink').href='atlas.html#'+startItem().id
   studio=new FiberStudio(canvas)
   bindControls();bindPointers()
   resize();select(startItem(),false)
