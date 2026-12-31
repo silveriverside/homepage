@@ -4,7 +4,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const shots=process.env.FOLD_SHOTS||join(__dirname,'../../shots/folding');fs.mkdirSync(shots,{recursive:true});
 const online=process.argv.includes('--live'),full=process.argv.includes('--all');
 const url=online?'https://silveriverside.github.io/homepage/docs/折叠研究/index.html':pathToFileURL(join(__dirname,'index.html')).href;
-const agents=['__foldMotion','__paperLayers','__foldLandscape','__paperCrane','__sheetRelax','__chainClocks','__metalMemory','__paperSlip','__hiddenTurn','__releasing','__vortexShell'];
+const agents=['__foldMotion','__paperLayers','__foldLandscape','__paperCrane','__sheetRelax','__chainClocks','__metalMemory','__paperSlip','__hiddenTurn','__releasing','__vortexShell','__snapback','__chainMemory'];
 const errors=[];
 async function page(browser,width,height,q){
  const p=await browser.newPage({viewport:{width,height},hasTouch:width<500,isMobile:width<500,deviceScaleFactor:1});
@@ -68,6 +68,8 @@ function snap(p,name,fullPage=false){
    await m.tap('[data-study="8"]');await check(m,8,0);await snap(m,'phone-hidden');
    await m.tap('[data-study="9"]');await check(m,9,0);await snap(m,'phone-release');
    await m.tap('[data-study="10"]');await check(m,10,0);await snap(m,'phone-vortex');
+   await m.tap('[data-study="11"]');await check(m,11,0);await snap(m,'phone-snap');
+   await m.tap('[data-study="12"]');await check(m,12,0);await snap(m,'phone-memory');
    await m.close();
    const e=await page(b,768,512,'embed=1&study=04&view=1');await check(e,4,1);
    assert.equal(await e.locator('header').isVisible(),false);await snap(e,'embed');await e.close();
