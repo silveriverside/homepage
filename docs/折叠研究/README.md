@@ -4,7 +4,7 @@
 
 一块看起来已经折好的材料，能否从指定的起点到达这里？换一种路径，留下的层序、接触和形状有什么不同？
 
-[松手以后](../../assets/15-metal-memory/index.html)　·　[同一条链的两种走法](../../assets/14-chain-clocks/index.html?step=61)　·　[折面里的伸缩](../../assets/13-sheet-relaxation/index.html?end)　·　[一纸成鹤](../../assets/12-paper-crane/index.html)　·　[折叠的能谷](../../assets/11-fold-landscape/index.html)　·　[纸的次序](../../assets/10-paper-layers/index.html)　·　[17 件成形演示](../../assets/09-fold-motion/index.html)　·　[基线复核](00-面内形变.md)　·　[原始统计](09-基线.csv)
+[书页之间](../../assets/16-paper-slip/index.html?piece=1&t=1)　·　[松手以后](../../assets/15-metal-memory/index.html)　·　[同一条链的两种走法](../../assets/14-chain-clocks/index.html?step=61)　·　[折面里的伸缩](../../assets/13-sheet-relaxation/index.html?end)　·　[一纸成鹤](../../assets/12-paper-crane/index.html)　·　[折叠的能谷](../../assets/11-fold-landscape/index.html)　·　[纸的次序](../../assets/10-paper-layers/index.html)　·　[17 件成形演示](../../assets/09-fold-motion/index.html)　·　[基线复核](00-面内形变.md)　·　[原始统计](09-基线.csv)
 
 ## 研究方法
 
@@ -27,6 +27,7 @@
 - **[04 · 修正终点的代价](../../assets/13-sheet-relaxation/NOTES.md)**　从第 00 轮取六件作品，每件做三档抗弯实验。黑铁旋方的超限面积从 42.33% 降至 0.051%，三视角平均轮廓差 1.01%。另一个样本关闭抗弯后[第 28 步有 72 对穿插](../../assets/13-sheet-relaxation/index.html?piece=4&bend=0&step=28&split=6)，最终却一对也看不到。[18 组对照](../../assets/13-sheet-relaxation/松弛对照.csv)
 - **[05 · 换一种走法](../../assets/14-chain-clocks/NOTES.md)**　沿第 02 轮继续，把可达性、首达、当前在场与只看发生移动的采样分开。T* = 0.42 时三种连通规则的最低能平衡占比同为 26.14%，从方阵出发 240 步内首达在 2.37% 至 24.49% 之间。[动作对照](../../assets/14-chain-clocks/动作对照.csv)
 - **[06 · 松手以后](../../assets/15-metal-memory/NOTES.md)**　沿第 04 轮，区分几何校正与保留塑性历史的材料计算。把两片金属向相反方向弯到 90°，压平时都为 0°，松手后分别回到约 ±33.33°。纯弹性对照恢复平直。[384 组卸载结果](../../assets/15-metal-memory/卸载对照.csv)
+- **[07 · 书页之间](../../assets/16-paper-slip/NOTES.md)**　把第 03 轮的分层观察改成有厚度的弯曲纸叠，按第 06 轮区分压平和松手。八张 0.15 mm 纸页自由弯过 90°，纸边错开 1.649 mm。S 弯时两端可以对齐，内部仍错开 0.825 mm。波形还能让中点也对齐。[216 组条件](../../assets/16-paper-slip/纸叠对照.csv)　·　[网格与步长](../../assets/16-paper-slip/网格步长.csv)
 
 ## 复查与接续
 
