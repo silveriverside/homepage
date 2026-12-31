@@ -26,6 +26,7 @@ async function check(p,id,mode){
    const a=window.__foldResearch;
    return a?.ready&&a.state().current===i&&a.state().view===m;
  },[id,mode]);
+ assert.equal(await p.locator('#supplement').isVisible(),id===5&&!(await p.locator('body').evaluate(b=>b.classList.contains('embed'))));
  const loc=p.locator('#scene'),frame=await (await loc.elementHandle()).contentFrame();
  assert.deepEqual(errors,[]);
  await frame.waitForFunction(api=>window[api]?.ready,agents[id]);
