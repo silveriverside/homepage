@@ -97,7 +97,7 @@ article{align-self:center;padding-bottom:36px;min-width:0;max-width:480px}
 <body>
 <header class="wrap hud" id="top">
  <h1><svg viewBox="0 0 44 44" fill="none" aria-hidden="true"><path d="m3 24 11-20 10 16L41 8l-9 31-15-3Z" fill="#e4c096"/><path d="M14 4l3 32L3 24ZM17 36l7-16 8 19Z" fill="#974733"/><path d="M24 20 41 8l-9 31Z" fill="#284d48"/><path d="m3 24 21-4L14 4" stroke="#faf6ed" stroke-width="1.3"/></svg>折叠研究</h1>
- <a href="#evidence">本轮发现</a><a href="#archive">研究记录</a><a id="repo" class="wide" href="README.md">复查方法 <span class="arrow">↗</span></a>
+ <a href="#evidence">本轮发现</a><a href="#archive">研究记录</a><a id="repo" class="wide" href="README.md">研究问题 <span class="arrow">↗</span></a>
 </header>
 <main class="wrap">
 <nav class="hud" id="nav" aria-label="切换实验"></nav>
@@ -126,7 +126,7 @@ article{align-self:center;padding-bottom:36px;min-width:0;max-width:480px}
  <div id="entries"></div>
  <div id="prior"><span>最初的形状研究</span><a class="textLink" href="../../assets/05-metal-fold/index.html">金属折叠 ↗</a><a class="textLink" href="../../assets/07-fold-studies/index.html">折叠习作 ↗</a><a class="textLink" href="../../assets/08-free-folds/index.html">非周期折叠 ↗</a><a class="textLink" href="../../assets/09-fold-motion/index.html">17 件成形演示 ↗</a></div>
 </section>
-<section class="hud" id="forward"><h2 class="blockTitle">下一步看卸载</h2><p>物体被压在相同的位置，松手后会去哪儿？先做可以独立复算的金属条弯曲实验。对照纯弹性和产生塑性变形的两条路径，记录撤去外部弯矩后的残余曲率，再考虑复杂折面。</p></section>
+<section class="hud" id="forward"><h2 class="blockTitle">下一步看纸层滑移</h2><p>把多张一样长的纸叠起来绕过一道弯，外层比内层多走一段路。若纸层可以滑动，末端会错开多少？若把末端对齐，哪一层必须伸长或缩短？让长度和间隙都能复算。</p></section>
 <footer id="foot" class="hud"><span>模型量均按各实验的定义读取，动画速度不代表实际时间。</span><a href="#top">回到顶部 ↑</a></footer>
 </main>
 <script>
@@ -136,8 +136,9 @@ const studies=[
 {"slug":"10-paper-layers","topic":"折纸","short":"纸层次序","title":"外形没变，\n哪一角在最上面？","lead":"把整张方纸的四角记为 A、B、C、D。右半向左，上半向下，两次都翻转整叠纸。现在只交换这两折的先后。","cue":"切换两种折法。分开的距离仅为看清遮挡顺序。","modes":[["先左右","piece=3&end&spread"],["先上下","piece=3&route=1&end&spread"],["看折叠","piece=3"],["换纸机","piece=2"]],"default":0,"fact":"A ↔ C","caption":"投影面积同为原纸的四分之一，换到最上面的是另一角。","finding":"先左右折，由下到上是 D、C、B、A。先上下折，变成 D、A、B、C。追踪原纸坐标才知道眼前的是哪一角。","limit":"纸层按零厚度计算，分层距离是显示用的。没有计入纸层之间的摩擦和挤压。","next":3,"follow":"遇到反折时，一张纸还能一直连着吗？"},
 {"slug":"11-fold-landscape","topic":"格点链","short":"能量与路径","title":"最有可能停留的地方，\n容易走到吗？","lead":"九枚珠子排成一条链。橙珠之间形成一次非相邻接触，能量就降一格。用这个简化模型，分开研究长期平衡与第一次到达。","cue":"相同起点和种子。零温会拒绝损失接触的动作。","modes":[["看轨迹","seed=16&temp=.42"],["零温","seed=16&temp=0&step=61"],["第 3 步","seed=16&temp=.42&step=3"],["第 61 步","seed=16&temp=.42&step=61"]],"default":3,"fact":"91.25% / 2.56%","caption":"低温下，最低能的平衡占比和 240 次尝试内的首达概率。","finding":"固定第一条键后穷举 64,661 个状态。第一种排列在 T* = 0.20 时，即使最低能状态占去大部分平衡权重，从方阵出发也很难迅速走到那里。","limit":"界面中第 61 步的轨迹另取 T* = 0.42、种子 16。九珠格点链用于理解蛋白质折叠统计，不能预测真实分子。","next":5,"follow":"只改变哪一段更常转动，会怎样？","csv":"首达率.csv"},
 {"slug":"12-paper-crane","topic":"折纸","short":"一纸成鹤","title":"一张方纸，\n怎样折出鹤的颈？","lead":"掀开，翻进，再合拢。沿折线追踪同一张纸，看看被藏进身体的那一角，怎样随着双翼一起运动。","cue":"在完整实验中点选纸面，可以跟着同一处原纸走。","modes":[["展翅","paper=0&end"],["从平纸开始","paper=0"],["花瓣折","stage=3&zones"],["看反折","stage=7&zones&spread"]],"default":0,"fact":"1 张 / 72 面","caption":"整张纸沿折痕分成 72 个面，保留原纸内部的连接。","finding":"沿同一条折纸路径调整质量。维持临界阻尼时，重纸更慢。固定阻尼系数时，重纸反而更早碰到限位，同时损失更多动能。","limit":"这是给定进给和阻尼下的模型结果。纸的厚度、折痕损伤与共面接触力仍未验证。","next":1,"follow":"回到四层方纸，单独检验遮挡顺序。","csv":"阻尼对照.csv"},
-{"slug":"13-sheet-relaxation","topic":"片材","short":"伸缩与穿插","title":"伸缩变小了，\n折面会穿过去吗？","lead":"取回最初的黑铁旋方，从同一终点开始，减小面内形变。左边保留旧形，右边显示修正结果。再换一件作品，只看它的中途。","cue":"青色为压缩，橙色为伸长。粉圈标记发生穿插的位置。","modes":[["伸缩对照","piece=1&split=48&end"],["看黑铁","piece=1&split=48&end&material"],["穿插 72 对","piece=4&bend=0&step=28"],["终点 0 对","piece=4&bend=0&end"]],"default":0,"fact":"42.33% → 0.051%","caption":"黑铁旋方超限面积下降，三个视角的平均轮廓差为 1.01%。","finding":"轻档的局部最大伸缩偏差仍达 12.72%。另一个样本旋纹连方关闭抗弯后，第 28 步有 72 对三角面穿插，到终点却全部消失。","limit":"这是几何优化过程，迭代步不对应制作时间。逐步检测仍可能漏掉共面或两步之间的碰撞。","next":0,"follow":"回看旧模型，从金属平片走到压弯终点。","csv":"松弛对照.csv"},
-{"slug":"14-chain-clocks","topic":"格点链","short":"谁先到达","title":"能量表相同，\n为何相差十倍？","lead":"左右用同一个起点和随机种子。左边等概率选择转动的后段，右边更爱转短段。比较两条轨迹，再把镜头里的特例放回所有可能路径中。","cue":"左侧选取等概率。右侧的转动偏好随下方选项改变。","modes":[["看分岔","step=61"],["同步播放","rule=1"],["偏长段","rule=2&step=61"],["只动尾巴","rule=3&step=61"]],"default":0,"fact":"24.49% / 2.37%","caption":"从方阵起步，等概率和偏短段在 240 步内的首达概率。","finding":"第一种排列 T* = 0.42。两种规则的长期最低能占比都是 26.14%。若只在形状改变时记一笔，等概率那组的长期读数就降到了 8.08%。","limit":"每次尝试的计算代价和移动距离不同。表中另列期望转动珠数接近的比较，尚无真实时间尺度。","next":2,"follow":"回看能量与路径，弄清接触怎样计数。","csv":"动作对照.csv"}
+{"slug":"13-sheet-relaxation","topic":"片材","short":"伸缩与穿插","title":"伸缩变小了，\n折面会穿过去吗？","lead":"取回最初的黑铁旋方，从同一终点开始，减小面内形变。左边保留旧形，右边显示修正结果。再换一件作品，只看它的中途。","cue":"青色为压缩，橙色为伸长。粉圈标记发生穿插的位置。","modes":[["伸缩对照","piece=1&split=48&end"],["看黑铁","piece=1&split=48&end&material"],["穿插 72 对","piece=4&bend=0&step=28"],["终点 0 对","piece=4&bend=0&end"]],"default":0,"fact":"42.33% → 0.051%","caption":"黑铁旋方超限面积下降，三个视角的平均轮廓差为 1.01%。","finding":"轻档的局部最大伸缩偏差仍达 12.72%。另一个样本旋纹连方关闭抗弯后，第 28 步有 72 对三角面穿插，到终点却全部消失。","limit":"这是几何优化过程，迭代步不对应制作时间。逐步检测仍可能漏掉共面或两步之间的碰撞。","next":6,"follow":"失去外力后，形状会怎样变化？","csv":"松弛对照.csv"},
+{"slug":"14-chain-clocks","topic":"格点链","short":"谁先到达","title":"能量表相同，\n为何相差十倍？","lead":"左右用同一个起点和随机种子。左边等概率选择转动的后段，右边更爱转短段。比较两条轨迹，再把镜头里的特例放回所有可能路径中。","cue":"左侧选取等概率。右侧的转动偏好随下方选项改变。","modes":[["看分岔","step=61"],["同步播放","rule=1"],["偏长段","rule=2&step=61"],["只动尾巴","rule=3&step=61"]],"default":0,"fact":"24.49% / 2.37%","caption":"从方阵起步，等概率和偏短段在 240 步内的首达概率。","finding":"第一种排列 T* = 0.42。两种规则的长期最低能占比都是 26.14%。若只在形状改变时记一笔，等概率那组的长期读数就降到了 8.08%。","limit":"每次尝试的计算代价和移动距离不同。表中另列期望转动珠数接近的比较，尚无真实时间尺度。","next":2,"follow":"回看能量与路径，弄清接触怎样计数。","csv":"动作对照.csv"},
+{"slug":"15-metal-memory","topic":"片材","short":"松手以后","title":"明明都压平了，\n松手后为何还会弯？","lead":"两片金属先向相反方向弯到 90°，再压回同一平面。力矩还没有撤去。打开应力图，看看它们各自的表层在承受什么。","cue":"上片和下片反向加载。应力图中，橙红表示拉伸，蓝绿表示压缩。","modes":[["看过程","route=1"],["压平","t=2&stress&profile"],["松开","end&profile"],["弹性片对照","end&pair=1"]],"default":0,"fact":"＋33.3° / −33.3°","caption":"外弯矩归零后，两个弯区重新弯向相反方向。","finding":"设首次屈服角为 30°。压平时两片都为 0°，仍需大小相同、方向相反的外弯矩。若从 90° 直接松开，正向弯曲的试片会留下 46.67°。换成纯弹性后恢复平直。","limit":"按矩形截面和理想弹塑性计算。各段的曲率和力矩受控，未模拟压头、硬化、损伤或接触摩擦。材质外观与材料参数分开控制。","next":4,"follow":"回看曲面校正和折纹损失的区别。","csv":"卸载对照.csv"}
 ];
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search),embed=params.get('embed')==='1';
@@ -167,7 +168,7 @@ studies.forEach((s,id)=>{
  }
  $('entries').append(e);entries.push(e);
 });
-$('readme').href=$('repo').href=notes('README.md');
+$('readme').href=notes('README.md');$('repo').href=notes('研究问题.md');
 function updateView(i,remember=true){
  const s=studies[current];
  view=Number.isInteger(i)&&s.modes[i]?i:s.default;

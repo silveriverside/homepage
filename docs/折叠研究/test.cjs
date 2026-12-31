@@ -4,7 +4,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const shots=process.env.FOLD_SHOTS||join(__dirname,'../../shots/folding');fs.mkdirSync(shots,{recursive:true});
 const online=process.argv.includes('--live'),full=process.argv.includes('--all');
 const url=online?'https://silveriverside.github.io/homepage/docs/折叠研究/index.html':pathToFileURL(join(__dirname,'index.html')).href;
-const agents=['__foldMotion','__paperLayers','__foldLandscape','__paperCrane','__sheetRelax','__chainClocks'];
+const agents=['__foldMotion','__paperLayers','__foldLandscape','__paperCrane','__sheetRelax','__chainClocks','__metalMemory'];
 const errors=[];
 async function page(browser,width,height,q){
  const p=await browser.newPage({viewport:{width,height},hasTouch:width<500,isMobile:width<500,deviceScaleFactor:1});
@@ -49,7 +49,7 @@ function snap(p,name,fullPage=false){
    const ids=await p.evaluate(()=>studies.map((s,i)=>[i,s.default,s.modes.length]));
    for(const [i,d,n] of ids){
      await p.click('[data-study="'+i+'"]');await check(p,i,d);
-     if([1,2,4,5].includes(i))await snap(p,'experiment-'+i);
+     if([1,2,4,5,6].includes(i))await snap(p,'experiment-'+i);
      if(full)for(let m=0;m<n;m++){
        if(m===d)continue;
        await p.locator('#views button').nth(m).click();await check(p,i,m);
