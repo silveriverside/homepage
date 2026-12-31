@@ -1,4 +1,4 @@
-/* global FiberBook, FiberStudio, FiberRoutes, THREE */
+/* global FiberBook, FiberStudio, FiberRoutes, FiberLab, THREE */
 (function(){
 'use strict'
 const $=id=>document.getElementById(id), all=selector=>Array.from(document.querySelectorAll(selector))
@@ -12,7 +12,7 @@ const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll
 const gallery=$('gallery'),drawer=$('drawer'),help=$('instructions'),lightbox=$('lightbox')
 const startItem=()=>find(location.hash.slice(1))||find(params.get('sample'))||find(params.get('id'))||find(12)
 const preferred=[12,21,32,41]
-let item,studio,raf=0,prevTime=0,paused=firstPause,play=false,trace=false,position=0,active=0,look='normal',viewTween=null
+let item,studio,lab,raf=0,prevTime=0,paused=firstPause,play=false,trace=false,position=0,active=0,look='normal',viewTween=null
 let events=null,lastCue='',lastScale=''
 let lastMsg,held=null,pinch=null,dragged=false,captureKind=null,previousTap=null
 const pointers=new Map()
@@ -87,8 +87,8 @@ function animate(now) {
     setProgress(Math.min(1,position+dt/duration))
     if(position>=1)setPlay(false)
   }
-  const moved=studio.sim.advance(dt)
-  if(moved||studio.dirty){studio.render(moved);traceScreen();if(look==='heat')updateScale()}
+  const moved=lab.advance(dt)
+  if(moved||studio.dirty){studio.render(moved);traceScreen();lab.refresh();if(look==='heat')updateScale()}
   if((!paused&&!studio.sim.sleeping)||play||viewTween)invalidate()
 }
 function invalidate(){
@@ -110,6 +110,7 @@ function setProgress(t){
   studio.uniforms.trace.value=t;studio.dirty=true
 }
 function setTrace(on,auto=false) {
+  if(on&&lab.open)lab.toggle(false)
   trace=on;stage.classList.toggle('tracing',on)
   $('follow').setAttribute('aria-pressed',on);$('traceBar').hidden=!on
   $('probe').hidden=!on
@@ -134,6 +135,7 @@ function setLook(mode) {
   mark()
 }
 function freeze(value) {
+  if(!value&&lab.session?.mode==='done')lab.cancel()
   paused=!!value;studio.sim.paused=paused
   $('freeze').innerHTML=icon(paused?'play':'pause')
   const action=paused?'继续仿真':'暂停仿真'
@@ -142,6 +144,7 @@ function freeze(value) {
   invalidate()
 }
 function applyLoad(force=false) {
+  if(force)lab.cancel()
   const g=$('gravity').getAttribute('aria-checked')==='true'
   const v=Number($('load').value)
   $('power').textContent=v+'%';fillRange($('load'))
@@ -150,6 +153,7 @@ function applyLoad(force=false) {
   invalidate()
 }
 function pluck() {
+  lab.cancel()
   const dir=new THREE.Vector3(.28,.79,.61).applyQuaternion(studio.orbit.quaternion.clone().invert())
   studio.sim.pluck(-1,dir.toArray());freeze(false)
 }
@@ -164,7 +168,8 @@ function resetCamera(){
 }
 function reset(){
   clearPointers()
-  studio.sim.reset();studio.fibers.update()
+  studio.sim.tune(studio.sim.defaults)
+  studio.sim.reset();studio.fibers.update();lab.use()
   $('load').value=0;$('gravity').setAttribute('aria-checked','false')
   applyLoad();freeze(firstPause)
   setGround(true);setTrace(false);setLook('normal')
@@ -205,7 +210,7 @@ function select(it,changeUrl=true){
   $('openAtlas').href=$('fallbackLink').href='atlas.html#'+it.id
   document.title=it.name+' · 线的走法'
   viewTween=null;active=0;events=null
-  studio.use(it.id)
+  studio.use(it.id);lab.use()
   const form=studio.form
   $('itemName').textContent=it.name;$('en').textContent=it.en
   $('type').textContent=it.type
@@ -311,7 +316,7 @@ function bindControls() {
     if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('tiles').querySelector('.tile')?.click()}
   }
   $('all').onclick=openGallery
-  $('help').onclick=()=>help.showModal()
+  $('help').onclick=()=>{help.showModal();help.querySelector('.dialogBody').scrollTop=0}
   $('sources').onclick=openDrawer
   $('follow').onclick=()=>setTrace(!trace,true)
   $('traceEnd').onclick=()=>setTrace(false)
@@ -340,6 +345,7 @@ function bindControls() {
     switch(e.key.toLowerCase()){
       case 'arrowleft':trace?nextCue(-1):shift(-1);break
       case 'arrowright':trace?nextCue(1):shift(1);break
+      case 'l':if(!embed)lab.toggle(!lab.open);break
       case 'b':if(studio.ground)setGround(!studio.ground.visible);break
       case '+':case '=':zoomBy(1.22);break
       case '-':zoomBy(.82);break
@@ -348,7 +354,7 @@ function bindControls() {
       case 'r':reset();break
       case ' ':if(trace)setPlay(!play);else freeze(!paused);break
       case 'p':pluck();break
-      case 'escape':setTrace(false);break
+      case 'escape':if(lab.open)lab.toggle(false);else setTrace(false);break
       case '?':if(!embed)help.showModal();break
       default:return
     }
@@ -413,6 +419,7 @@ function bindPointers(){
     else if(captureKind==='strand'&&held){
       const grip=$('grip')
       grip.hidden=embed;grip.style.left=x+'px';grip.style.top=y+'px'
+      lab.cancel()
       studio.sim.pull(held.i,studio.unproject(x+held.x-a.sx,y+held.y-a.sy,held.depth))
       if(paused)freeze(false)
       invalidate()
@@ -434,6 +441,7 @@ function bindPointers(){
           setTrace(true,true)
         }else {
           const dir=new THREE.Vector3(.3,.67,.68).applyQuaternion(studio.orbit.quaternion.clone().invert())
+          lab.cancel()
           studio.sim.pluck(held.i,dir.toArray());freeze(false)
         }
         previousTap=null
@@ -456,13 +464,14 @@ function bindPointers(){
 try{
   $('fallbackLink').href='atlas.html#'+startItem().id
   studio=new FiberStudio(canvas)
+  lab=new FiberLab({studio,resize,mark,invalidate,setTrace,tracing:()=>trace,freeze,reset,clearPointers})
   bindControls();bindPointers()
   resize();select(startItem(),false)
   const observer=new ResizeObserver(resize)
   observer.observe(stage)
   window.addEventListener('resize',resize)
   window.__fibers={
-    ready:true,get studio(){return studio},get id(){return item.id},get tracing(){return trace},
+    ready:true,lab,get studio(){return studio},get id(){return item.id},get tracing(){return trace},
     select(key){const it=find(key);if(!it)throw Error('找不到该样本');select(it,false)},
     get events(){return events},get position(){return position},stats:()=>studio.sim.capture(),reset,freeze,pluck,reverse,setLook,setTrace
   }

@@ -7,6 +7,7 @@
   <title>线的走法 · 绳结与织绣图录</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="lab.css">
   <script>if(new URLSearchParams(location.search).get("embed")==="1") document.documentElement.className="embed"</script>
 </head>
 <body>
@@ -33,6 +34,7 @@
   <symbol id="camera" viewBox="0 0 24 24"><path d="M5 7H3v13h18V7h-5l-1-3H9L7 7z"/><circle cx="12" cy="13.5" r="3.6"/></symbol>
   <symbol id="rotate" viewBox="0 0 24 24"><path d="M8 8c-4 .7-6 2-6 4 0 2.6 4.4 4.6 10 4.6s10-2 10-4.6c0-2-2-3.3-6-4M9 14l3 2.6-3 3.2"/><path d="M12 3v8"/></symbol>
   <symbol id="drag" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20m-13-7 3-3 3 3m-6 14 3 3 3-3M5 9l-3 3 3 3m14-6 3 3-3 3"/></symbol>
+  <symbol id="tune" viewBox="0 0 24 24"><path d="M3 6h4m5 0h9M3 18h9m5 0h4M3 12h10m5 0h3"/><circle cx="9.5" cy="6" r="2.5"/><circle cx="15.5" cy="12" r="2.5"/><circle cx="14.5" cy="18" r="2.5"/></symbol>
   <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3"/></symbol>
 </defs>
 </svg>
@@ -65,6 +67,7 @@
   </section>
   <div id="stage">
     <canvas id="fiber" tabindex="0" aria-label="三维线材。拖动线股牵拉，拖动空白处旋转。"></canvas>
+    <svg id="supports" aria-hidden="true" class="hud" hidden><path></path></svg>
     <span id="probe" hidden></span>
     <span id="grip" hidden></span>
     <div class="hud styleRow">
@@ -108,6 +111,7 @@
     <button id="gravity" class="plain" role="switch" aria-checked="false">重力<span class="switch"></span></button>
     <i></i>
     <button id="freeze" class="ico" aria-label="暂停仿真" title="暂停仿真　空格"><svg><use href="#pause"/></svg></button>
+    <button id="labToggle" class="ico" aria-pressed="false" aria-label="仿真实验" title="仿真实验　L" aria-controls="lab"><svg><use href="#tune"/></svg></button>
   </div>
 </main>
 <footer class="hud shelf">
@@ -115,6 +119,34 @@
   <div id="strip" aria-label="同类样本"></div>
   <button id="following" class="ico" title="下一个　→" aria-label="下一个样本"><svg><use href="#next"/></svg></button>
 </footer>
+<section id="lab" class="hud" aria-label="仿真实验" hidden>
+  <div class="labTitle">
+    <h2>拉放实验<button id="labHelp" aria-label="仿真参数说明" title="仿真参数说明"><svg><use href="#info"/></svg></button></h2>
+    <small id="infoN"></small>
+    <button id="cycle" title="从初形开始，三秒内逐渐加载至 70%，保持，再卸载。重力关闭。">拉放一次</button>
+    <button id="original" title="恢复初形和本样本的默认参数">恢复默认</button>
+  </div>
+  <div class="dials">
+    <label title="改变保持原有弯度的强弱"><span>抗弯</span><input id="bend" type="range" min="25" max="200" step="5"><output for="bend"></output></label>
+    <label title="限制接触点的相对滑动"><span>摩擦</span><input id="friction" type="range" min="0" max="100" step="1"><output for="friction"></output></label>
+    <label title="让线芯返回原始造型的辅助力，调到零可关闭"><span>回形</span><input id="memory" type="range" min="0" max="100" step="1"><output for="memory"></output></label>
+  </div>
+  <div id="plot" title="绿色曲线显示自由节点相对初形的最大位移。d 为线芯的代表直径。浅橙区域为输入档位。">
+    <div><span>最大位移 <b id="delta">0.00 d</b></span><small id="phase">0.00 s</small></div>
+    <svg viewBox="0 0 300 64" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 2H300M0 32H300M0 62H300M100 2V62M200 2V62" class="ruler"/>
+      <path id="signal"/><path id="response"/>
+    </svg>
+    <div class="desc"><span>输入</span><span>位移</span><small id="peakD">0 – 3 s</small></div>
+  </div>
+  <div class="labTools">
+    <button id="pins" aria-pressed="false">约束点</button>
+    <select id="speed" aria-label="仿真播放速度"><option value="1">1 ×</option><option value="0.5">0.5 ×</option><option value="0.25">0.25 ×</option></select>
+    <button id="tick" title="暂停仿真并前进 1/120 秒">单步</button>
+    <button id="csv" aria-label="保存最近三秒的仿真数据" title="保存最近三秒的仿真数据">CSV<svg><use href="#arrow-down"/></svg></button>
+  </div>
+  <button class="ico" id="labClose" aria-label="退出实验"><svg><use href="#close"/></svg></button>
+</section>
 <dialog id="drawer" aria-labelledby="refTitle">
   <div class="dialogHead"><h2 id="refTitle">图解与出处</h2><button class="ico" data-close aria-label="关闭"><svg><use href="#close"/></svg></button></div>
   <div class="dialogBody" id="refBody"></div>
@@ -129,6 +161,8 @@
     <h3>从哪一股开始</h3><p>按「沿线看」，选择一股，播放或拖动进度条。金点沿线芯移动，被遮挡时变为空心。按两侧箭头逐处查看交叉、加发或穿布位置。标注以初始正面为准，翻面或牵拉后仍按原顺序显示。绣线可按眼睛图标隐藏底布，针孔约束仍然保留。</p>
     <h3>翻面与放大</h3><p>拖空白处旋转，用滚轮或双指缩放。放大后按住 Shift 拖动，或双指平移。双击空白处回到初始视角。</p>
     <h3>试一试受力</h3><p>拖线股再松手，或按「轻拨」。拉动滑杆改变绳端间距，绣线则缩短静长，出入针点保持固定。应变图用蓝色显示局部缩短、红色显示局部伸长，数值相对当前静长计算。色标按平滑后的局部峰值自动调整，小幅变化会被放大。</p>
+    <h3 id="labHelpTitle">拉放实验　L</h3><p>按暂停键右边的调节图标打开。点「拉放一次」从初形开始，关闭重力，在 3 秒仿真时间内逐渐加载至 70%，保持后松开，结束时暂停。浅橙区域表示输入档位，绿色曲线表示自由节点相对初形的最大位移，纵轴自动缩放。d 为各股标称直径排序后的中间值，偶数股时取中间两者中较大的一个。输入百分比表示滑杆档位。</p>
+    <p>抗弯调节线芯保持原有弯度的强弱。摩擦影响接触点的相对滑动。回形调节辅助恢复初形的力度，设为零后只保留局部弯曲、长度、接触和固定约束。试着打开重力，或降低回形再拉放。点「约束点」看受控位置，点「单步」暂停并前进 1/120 秒。CSV 保存最近三秒的参数和响应，平时每两步记录一次。以上参数用于对比，未换算为实测单位。</p>
     <p>这些样本从已成形的结构开始。线芯有弹性、弯曲约束、近似摩擦和回形力。发丝按束计算。材料参数未经实测，不能用来判断绳结安全性。</p>
     <div class="keys"><span>样本 / 走线顺序</span><b>←　→</b><span>暂停 / 继续</span><b>空格</b><span>翻面 / 复位</span><b>F　R</b><span>切换类别</span><b>1　2　3　4</b></div>
   </div>
@@ -147,6 +181,8 @@
 <script src="ground.js"></script>
 <script src="studio.js"></script>
 <script src="routes.js"></script>
+<script src="experiment.js"></script>
+<script src="lab.js"></script>
 <script src="viewer.js"></script>
 </body>
 </html>

@@ -308,8 +308,8 @@ class Studio {
     this.resetCamera()
     this.dirty=true
   }
-  bounds(matrix){
-    const box=new T.Box3(),p=this.sim.rest
+  bounds(matrix,p=this.sim.rest){
+    const box=new T.Box3()
     const v=new V()
     function accept(x,y,z,r){
       v.set(x,y,z).applyMatrix4(matrix)
@@ -346,10 +346,13 @@ class Studio {
     this.yaw=this.form.yaw;this.pitch=this.form.pitch;this.zoom=1;this.pan=[0,0]
     this.setView()
   }
-  setView(){
+  setView(updating=false){
     this.orbit.rotation.set(this.pitch,this.yaw,0,'XYZ')
     this.orbit.updateMatrixWorld(true)
-    const box=this.bounds(this.body.matrixWorld),dim=box.getSize(new V())
+    const box=this.bounds(this.body.matrixWorld)
+    // 取消回形辅助后，随重力下垂的线股可能比结体长很多。初始倍率下同时容纳锚点和线尾。
+    if(this.sim.material.memory<.75)box.union(this.bounds(this.body.matrixWorld,this.sim.p))
+    const dim=box.getSize(new V())
     const c=box.getCenter(new V())
     const ratio=this.fill||.84
     const [mx,my]=this.reserve||[0,0]
@@ -361,7 +364,7 @@ class Studio {
     Object.assign(this.camera,{left:-hw+dx,right:hw+dx,top:hh+dy,bottom:-hh+dy})
     this.camera.updateProjectionMatrix();this.camera.updateMatrixWorld(true)
     this.sim.down=new V(0,-1,0).applyQuaternion(this.orbit.quaternion.clone().invert()).toArray()
-    if(this.sim.gravity)this.sim.wake()
+    if(this.sim.gravity&&!updating)this.sim.wake()
     this.shadowsDirty=true
     this.dirty=true
   }
@@ -393,7 +396,10 @@ class Studio {
   }
   render(update=false){
     const gl=this.renderer,u=this.uniforms
-    if(update) {this.fibers.update();this.shadowsDirty=true}
+    if(update) {
+      this.fibers.update();this.shadowsDirty=true
+      if(this.sim.material.memory<.75&&!this.sim.grab&&this.zoom===1&&this.pan[0]===0&&this.pan[1]===0)this.setView(true)
+    }
     if(u.heat.value){
       this.peak=0
       for(const v of this.sim.heat)this.peak=max(this.peak,Math.abs(v))

@@ -1,0 +1,154 @@
+#supports{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;fill:#efaa39;stroke:#fff;stroke-width:1.3;filter:drop-shadow(0 1px 2px #54341a80);z-index:1}
+#labToggle{margin-left:-19px}
+#labToggle[aria-pressed=true],#pins[aria-pressed=true]{background:#e6ddd0;color:var(--accent)}
+#labToggle svg{width:20px;height:20px}
+.lab-open .shelf{display:none}
+.lab-open{--shelf:clamp(146px,18.2vh,188px)}
+#lab{display:grid;grid-template-columns:max-content minmax(190px,285px) minmax(227px,405px) max-content;gap:clamp(30px,5vw,99px);justify-content:center;align-items:center;position:relative;background:#f0ece3c7;border-top:1px solid #d5d2c5;padding:8px 65px 8px 35px}
+#labClose{position:absolute;right:18px;top:12px}
+#lab h2{font:700 23px var(--display);letter-spacing:.08em}
+.labTitle small{display:block;margin:5px 0 13px;color:#6c7064;font-size:12px;white-space:nowrap}
+#cycle{color:white;background:var(--deep);padding:9px 16px;border-radius:25px;font-size:13px;min-width:97px}
+#original{margin-left:13px;font-size:13px;color:var(--tone,#68675a);text-decoration:underline;text-decoration-color:#bcb7aa;text-underline-offset:4px}
+.dials{display:grid;gap:3px}
+.dials label{display:flex;gap:17px;align-items:center;white-space:nowrap;font-size:14px}
+.dials label input{min-width:40px;width:100%}
+.dials output{min-width:3.1em;text-align:right;font-size:13px}
+#plot{min-width:0}
+#plot>div{display:flex;gap:15px;align-items:baseline;font-size:14px}
+#plot b{font:normal 14px ui-monospace,Consolas,monospace;color:var(--deep)}
+#plot small{margin-left:auto}
+#plot svg{width:100%;height:60px;display:block;margin:4px 0;overflow:visible}
+#plot path{vector-effect:non-scaling-stroke}
+.ruler{stroke:#d4cfc3;stroke-width:1px}
+#response{stroke:var(--deep);stroke-width:1.9px}
+#signal{fill:#e1a47a66;stroke:none}
+#plot .desc,#plot small{font-size:12px;color:#726e62;white-space:nowrap;font-variant-numeric:tabular-nums}
+#plot .desc span:before{content:"";display:inline-block;width:14px;height:7px;background:#e1a47a90;margin-right:5px}
+#plot .desc span+span:before{height:2px;background:var(--deep);vertical-align:middle}
+.labTools{display:grid;grid-template-columns:auto auto;align-items:center;gap:10px}
+.labTools>*{border-radius:24px;background:transparent;border:1px solid #cac6b9;font-size:13px;padding:0 13px;min-height:34px}
+.labTools select{padding:0 4px 0 10px;cursor:pointer}
+#labHelp{display:grid;place-items:center;border:none}
+#labHelp svg{width:21px;height:21px}
+#labHelpTitle{scroll-margin-top:12px}
+@media(hover:hover){#labToggle:hover,.labTools button:hover{background:#e4dfd3}#cycle:hover{background:#32665a}#original:hover{color:var(--accent)}}
+@media(max-width:1100px){
+ #lab{gap:30px}
+ .dials label{gap:10px}
+ .labTools{gap:6px}
+ .labTools>*{padding:0 8px}
+}
+@media(max-width:960px){
+ #lab{gap:20px;grid-template-columns:150px minmax(165px,1fr) minmax(185px,1.15fr) max-content;padding:9px 48px 9px 21px}
+ #labClose{right:3px;top:5px}
+ #lab h2{font-size:20px}
+ #labToggle{margin-left:-12px}
+ #cycle{min-width:84px;padding:8px 10px}
+ #original{margin-left:7px}
+ .labTools>*{font-size:12px;min-height:31px}
+ #plot>div,.dials label,.dials output,#plot b{font-size:12px}
+ #plot>div{gap:4px}
+ #plot .desc,#plot small{font-size:11px}
+ .labTools select{padding-left:4px}
+ .bench{gap:11px}
+}
+@media(max-width:700px) and (min-height:501px), (max-width:880px) and (orientation:portrait){
+ .lab-open{--shelf:calc(179px + env(safe-area-inset-bottom))}
+ #lab{grid-template-columns:minmax(150px,.95fr) minmax(158px,1.1fr);grid-template-rows:36px auto 33px;gap:4px 19px;padding:10px 17px calc(11px + env(safe-area-inset-bottom))}
+ .labTitle{grid-column:1/-1;display:flex;align-items:center;gap:11px}
+ .labTitle h2{padding-right:5px;font-size:17px!important;white-space:nowrap}
+ .labTitle small{display:none}
+ #labClose{top:9px;right:7px;width:35px;height:35px}
+ .dials,.dials label{gap:2px}
+ .dials label{gap:8px}
+ .dials input[type=range]{height:24px}
+ #cycle{font-size:12px;padding:7px 9px}
+ #original{margin:0;font-size:12px}
+ #plot svg{height:34px;margin:3px 0}
+ #plot>div{font-size:11px;gap:2px}
+ #plot .desc,#plot small{font-size:10px}
+ #plot .desc span:before{margin-right:3px;width:9px}
+ .labTools{grid-column:1/-1;display:flex;gap:9px}
+ .labTools>*{flex:1;min-height:30px}
+ .labTools select{padding-left:11px}
+ #labHelp{flex:0 0 31px;padding:0 5px}
+ .bench{gap:6px;padding:0 3px 0 11px}
+ .bench .ico{width:33px;height:33px}
+ #freeze,#labToggle{margin-left:-4px}
+ .bench .slider{gap:10px}
+ #load{width:clamp(55px,15vw,91px)}
+ #power{min-width:2.7em}
+}
+@media(max-width:377px){
+ .bench i{display:none}
+ .bench{gap:5px}
+ .bench .slider{gap:7px}
+ .bench button,.bench .slider{font-size:12px}
+ #lab{padding-inline:10px;column-gap:12px;grid-template-columns:minmax(134px,.97fr) minmax(144px,1fr)}
+ .dials label{gap:6px}
+ #plot b{font-size:11px}
+ .labTitle{gap:8px}
+ #plot small{font-size:10px}
+}
+@media(max-width:345px){
+ .bench{padding-left:7px;width:calc(100% - 16px)}
+ .bench .ico{width:29px}
+ .bench button{gap:3px}
+ #load{width:47px}
+ #pluck svg{width:20px}
+}
+@media(max-height:675px) and (orientation:portrait){
+ .lab-open{--shelf:calc(156px + env(safe-area-inset-bottom))}
+ #lab{padding-top:3px;padding-bottom:6px;row-gap:0}
+ #labClose{top:4px}
+ .dials label input[type=range]{height:22px}
+}
+@media(max-height:560px) and (orientation:landscape){
+ .lab-open{--shelf:106px}
+ #lab{grid-template-columns:107px minmax(138px,1fr) minmax(156px,1.4fr) max-content;gap:15px;padding:5px 40px 5px 17px}
+ #lab h2{font-size:16px}
+ #labClose{width:30px;height:30px;top:4px}
+ #infoN{display:none}
+ #cycle{padding:6px 11px;display:block;margin-top:6px;font-size:12px}
+ #original{font-size:11px;margin-top:4px}
+ .dials{gap:0}
+ .dials input[type=range]{height:27px}
+ .dials label{gap:8px}
+ #plot svg{height:42px}
+ .labTools>*{padding:0 5px}
+ .bench{gap:9px}
+ #labToggle{margin-left:-10px}
+}
+@media(max-height:500px) and (orientation:landscape) and (max-width:665px){
+ #lab{grid-template-columns:85px minmax(140px,1fr) minmax(140px,1.2fr) 72px;gap:9px;padding:4px 33px 4px 10px}
+ #plot .desc{font-size:10px}
+ .bench{gap:6px}
+ .bench i{display:none}
+ #freeze,#labToggle{margin-left:-3px}
+ .labTools{grid-template-columns:1fr;gap:2px}
+ .labTools>*{min-height:26px}
+ #labHelp{display:none}
+}
+
+@media(max-height:400px) and (orientation:landscape){
+ .lab-open #stage{top:22px}
+ .lab-open .styleRow{top:-20px;right:2px}
+ .lab-open .views{top:50%}
+ .lab-open .views .ico{height:24px}
+ .lab-open #looks{padding:2px}
+ .lab-open #looks button{padding:3px 8px}
+ .lab-open #stage:has(#ground:not([hidden])) #zoomIn,.lab-open #stage:has(#ground:not([hidden])) #zoomOut,.lab-open #stage:has(#ground:not([hidden])) .views i{display:none}
+}
+
+.labTitle h2{display:flex;align-items:center;gap:7px}
+#labHelp{display:grid;place-items:center;border:none;padding:0;cursor:help}
+#labHelp svg{width:17px;height:17px}
+#csv{display:flex;gap:3px;align-items:center;justify-content:center}
+#csv svg{width:15px;height:15px}
+@media(max-height:500px) and (orientation:landscape) and (max-width:665px){
+ #labHelp{display:none}
+ .labTools{gap:1px}
+ .labTools>*{min-height:22px;font-size:11px}
+}
+@media(max-width:345px){#labHelp{display:none}.labTools>*{padding:0 6px}}
