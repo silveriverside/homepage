@@ -19,9 +19,11 @@ export function echo() {
     const last=candidate.at(-1);
     const t=Math.max(0,stamp-start)/1000;
     if(last && Math.hypot(x-last.x,y-last.y)<.003 && t-last.t<.11) return;
-    if(candidate.length<640) candidate.push({x,y,t,p:p.clone()});
+    if(candidate.length>=640) return false;
+    candidate.push({x,y,t,p:p.clone()});
     // 水滴仍会激起涟漪，只有新笔画真的铺开了才撤掉上一笔。
     if(candidate.length>=3 && Math.hypot(x-candidate[0].x,y-candidate[0].y)>.015) points=candidate;
+    return points===candidate;
   }
   function path(root, color, radius) {
     const group=new T.Group();
@@ -48,7 +50,7 @@ export function echo() {
       bars.instanceMatrix.needsUpdate=true;
     };
   }
-  // 水面笔迹只在落笔或续画时更新，材质按水面的世界坐标读它。手指离开画面仍保留最后一笔。
+  // 只在续画时更新纹理。水上的暖光可以散去，最后一笔仍留在纸上。
   function onLake(home) {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 1024;

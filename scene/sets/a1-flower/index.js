@@ -68,9 +68,9 @@ export function create(ctx) {
   let press = null, blowAt = 0, passing = null;
   let gust = null, nextGust = FIRST_GUST, gusts = 0, leadAt = null;
   const breach = new T.Vector2(2.1, 18.6);
-  const destination = breach.clone();
+  const destination = breach.clone(), resting = breach.clone(), openingAt = breach.clone();
   let glimpse = 0, openedAt = null, lastTouch = -10, response = 0;
-  let lakeAt = null, lifted = 0, emergence = 0, energy = 0, peak = 0, drawing = false, lastPoint = null;
+  let crestSide = 0, crestAt = null, lakeAt = null, lifted = 0, emergence = 0, energy = 0, peak = 0, drawing = false, lastPoint = null;
   const exit = { lead: null, kept: flower.kept, released: 0, total: SEEDS, guide: null, window: castle.window.clone(), emergence: 0, castle: false, stroke: 0 };
 
   function aim(info) {
@@ -90,7 +90,7 @@ export function create(ctx) {
   }
   // 按湖面上的路程布波源。拖动只收到一次 move，也能留下连续的笔迹。
   const spacing = .31, pen = V();
-  let untilNext = spacing;
+  let untilNext = spacing, wetAt = -10;
   function mark(info, p) {
     const tip = { p:p.clone(), x:info.x/info.w, y:info.y/info.h, now:info.now,
       depth:Math.max(.01, -pen.copy(p).applyMatrix4(camera.matrixWorldInverse).z) };
@@ -107,9 +107,11 @@ export function create(ctx) {
         pen.lerpVectors(from.p,p,u);
         // 透视下近的一段在屏幕上占的距离更长。保留屏幕上的折返和实际用时。
         const v = tip.depth*u / (from.depth*(1-u) + tip.depth*u);
-        stroke.record(T.MathUtils.lerp(from.x,tip.x,v), T.MathUtils.lerp(from.y,tip.y,v), pen,
+        const ink = stroke.record(T.MathUtils.lerp(from.x,tip.x,v), T.MathUtils.lerp(from.y,tip.y,v), pen,
           T.MathUtils.lerp(from.now,tip.now,v));
-        water.impulse(pen.x,pen.z);
+        if (ink) wetAt = t;
+        // 连续推水会带动更宽的波前。起笔处仍是小涟漪，回波能否赶上由网格传播决定。
+        water.sweep(pen.x,pen.z);
       }
       untilNext -= length;
     }
@@ -316,6 +318,10 @@ export function create(ctx) {
       const sim = water.advance(SIM_LEAD + (t - lakeAt));
       emergence = sim.crest === Infinity ? 0 : Math.max(0, SIM_LEAD + (t - lakeAt) - sim.crest);
       energy = sim.energy;
+      if (sim.crest !== Infinity) {
+        crestAt = lakeAt + sim.crest - SIM_LEAD;
+        crestSide = sim.bias;
+      }
       peak = sim.peak;
     } else {
       water.ripple(dt);
@@ -327,12 +333,16 @@ export function create(ctx) {
     const age = openedAt === null ? 0 : t - openedAt;
     // 模拟在湖面时钟到 5.4 秒后才可能触发合浪，提前收拢透视，避免晚落笔时突然抬头。
     const returnToLake = lakeAt === null ? 0 : smooth(4.12, 5.34, t - lakeAt);
-    breach.lerp(destination, 1-Math.exp(-dt*2.33));
+    // 划得很远时也先在指下透开，收笔后再让视线沿着回流落到暖窗上。
     const after = t-lastTouch;
+    openingAt.copy(destination).lerp(resting, .92 * smooth(.05,.81,after));
+    breach.lerp(openingAt, 1-Math.exp(-dt*2.33));
     const windGap = smooth(0, 1.41, age) * (1 - smooth(2.15, 3.51, age));
     // 风开的第一道缝合上后，迟来的手也能拨开一小片。合浪前把视线交回水面。
     response += (.78 * (1-smooth(.36,1.43,after)) - response) * (1-Math.exp(-dt*4.28));
-    glimpse = Math.max(windGap, response) * (1 - returnToLake);
+    // 划动时的视角仍跟着指尖。收笔后让亮浪过去，再给水下的楼群留一瞬。
+    const clearing = smooth(.12,.61,t-wetAt) * (1 - smooth(1.24,2.4,t-wetAt));
+    glimpse = Math.max(windGap, response, clearing) * (1 - returnToLake);
     floatSeeds();
 
     // 镜头：第一批种子离开、访客停手后，原地转头看向湖面；水丘起来时贴近看，水退后拉开。
@@ -343,7 +353,7 @@ export function create(ctx) {
     eyes.update(t, dt, pointer, camera);
     backdrop.update(t, 1, 0);
     castle.update(emergence, 0, t, Infinity);
-    if (env.draw) water.render(t, emergence, glimpse, breach);
+    if (env.draw) water.render(t, emergence, glimpse, breach, t - wetAt);
     handover();
   }
 
@@ -466,7 +476,7 @@ export function create(ctx) {
       released: exit.released, total: SEEDS, lead: leadAt, leadAge: leadAt === null ? null : t - leadAt, done,
       modes: Array.from(flower.modes).reduce((count, mode, i) => { if (flower.isReleased(i)) count[mode]++; return count; }, [0, 0, 0, 0]),
       landed: landings.filter((l) => l.done).length, lifted, eyes: eyes.state,
-      lake: lakeAt, glimpse, breach: breach.toArray(), emergence, energy, peak, drawing, stroke: stroke.count(), castle: emergence >= 2.46,
+      lake: lakeAt, glimpse, breach: breach.toArray(), emergence, energy, crestSide, crestAt, peak, drawing, stroke: stroke.count(), castle: emergence >= 2.46,
       exit: exit.lead && { p: exit.lead.position.toArray(), v: exit.lead.velocity.toArray() },
     }),
     dispose() {

@@ -170,6 +170,9 @@ void main() {
   col += honey * path * (.032 + .083 * tooth + .35 * bristle) * (.78 + .22 * graze);
   col += vec3(.034, .057, .071) * (tooth * .63 + bristle * .84) * (.26 + graze);
   col = mix(col, vec3(.095, .139, .171), .23 * (1. - smoothstep(0., .037, below)));
+  // 亮痕集中在迎光的波脊。先画水面，水底透开时把高光一起打断，避免整圈亮斑盖住屋顶。
+  float facet = smoothstep(.06,.61, h.z + .58*h.y + .29*b + .22*fleck);
+  col += vec3(.16,.32,.35) * shine * (.16 + .84 * facet) * (.62 + .78 * tooth);
   // 拂水时在波前后露出远近不同的建筑。保留波纹和光斑，等水合上，才让那扇窗回到倒影中。
   if (glimpse > .001) {
     float ray = n(p * vec2(.29, .097) - time * vec2(.043, .12));
@@ -178,7 +181,7 @@ void main() {
     vec2 spread = (p - breach) / vec2(7.9, 6.2);
     float hole = 1. - smoothstep(.13, .95, length(spread) + caustic + .4 - glimpse * .97 - .5 * length(h.yz));
     float reveal = hole * glimpse * smoothstep(.035, .113, below);
-    vec2 refractAt = uv + vec2(.18 * offset.x, -.31 * offset.y) + vec2(.005 * b,.006 * a);
+    vec2 refractAt = uv + vec2(.18 * offset.x, -.19 * offset.y) + vec2(.005 * b,.006 * a);
     vec3 still = texture2D(through, clamp(refractAt,.001,.999)).rgb;
     float shaft = smoothstep(.47,.91, ray + .12 * b);
     still *= vec3(.67,.81,1.) * (.82 + .48 * shaft);
@@ -238,15 +241,18 @@ void main() {
   float dent = 1.-smoothstep(.14,.71,abs(wave-.78-.14*fleck));
   float broken = smoothstep(-.11,.36,b + .71*fleck + .1*a);
   float drawBack = foamFront.y * exp(-abs(wave+2.49+.66*b)*.74);
-  col += vec3(.16,.32,.35)*shine + vec3(.29,.43,.46)*impact*foam;
+  col += vec3(.29,.43,.46)*impact*foam;
   col += vec3(.48,.64,.68) * (impact*dent*(.21+.79*boil) + drawBack*.41*broken*foam);
   if (penned > .001) {
-    vec2 nib = (p - home - vec2(0.,12.)) / 32. + .5;
+    // 笔尖的光散在波面上，岸边的线跟着坡度折回来。原笔画的落点不动。
+    vec2 drift = .38 * h.yz + vec2(.032*a,.044*b) * (1. - penned);
+    vec2 nib = (p - home - vec2(0.,12.) + drift) / 32. + .5;
     float layer = texture2D(trail, nib).a;
     // 宽笔压低，中心只留一线暖反光。波峰的明暗和位置都来自这一片水。
-    float hair = smoothstep(.15,.91,layer) * (.79 + .21 * wash.g);
-    col += vec3(.18,.096,.027) * layer * penned;
-    col = mix(col, vec3(1.,.734,.31) * (.74 + .38 * b + .28 * shine), hair * penned);
+    float hair = smoothstep(.15,.91,layer) * (.43 + .33 * tooth + .24 * wash.g);
+    float traceLight = penned * (1. - .76 * glimpse);
+    col += vec3(.18,.096,.027) * layer * traceLight;
+    col = mix(col, vec3(1.,.734,.31) * (.74 + .38 * b + .28 * shine), hair * traceLight);
   }
   gl_FragColor = vec4(col, 1.);
   #include <colorspace_fragment>
@@ -408,6 +414,10 @@ export function createWater(ctx, { backdrop, castle, trace }) {
     impulse(x, z, amount = 0.49, radius = 2.18) {
       waves.impulse(x - home.x, z - home.z, amount, radius);
     },
+    // 水花按路程落下，连续移动时横向带动一片水。振幅和离散半径使用场景单位与网格格数。
+    sweep(x,z) {
+      waves.impulse(x - home.x, z - home.z, .49, 3.58);
+    },
     clear() { waves.clear(); },
     ripple(dt) {
       if (waves.ripple(dt)) field.needsUpdate = true;
@@ -435,9 +445,11 @@ export function createWater(ctx, { backdrop, castle, trace }) {
       return state;
     },
     // 在主画面渲染之前调用：先从镜像相机画一遍倒影；水丘期间再画一遍「透过水帘看到的城堡」
-    render(time, emergence, glimpse, breach) {
-      trace.paint();
-      uniforms.penned.value = 1 - T.MathUtils.smoothstep(emergence, .46, 2.62);
+    render(time, emergence, glimpse, breach, penAge = Infinity) {
+      // 到书上再见到它。轻点不让已消失的旧笔迹重新发亮。
+      uniforms.penned.value = (1 - T.MathUtils.smoothstep(penAge, .52, 3.2))
+        * (1 - T.MathUtils.smoothstep(emergence, .18, 1.63));
+      if (uniforms.penned.value > .001) trace.paint();
       uniforms.glimpse.value = glimpse;
       uniforms.breach.value.copy(breach);
       uniforms.time.value = time;

@@ -125,6 +125,37 @@ async function main() {
       await finish(p);
     }
     {
+      // 起笔处的水滴和连续拂水都落在网格里。只检查这条路径与来波相遇的效果，
+      // 短划、晚落的一笔都可能错过，不能给所有输入一个固定的提前量。
+      const crests = {};
+      for (const mode of ['静候','轻点','折返']) {
+        const p = await open(http+'?at=14&q=low');
+        if (mode === '轻点') await p.mouse.click(.51*size.width,.676*size.height);
+        if (mode === '折返') {
+          for (let i = 0; i <= 50; i++) {
+            const u = i / 50;
+            const x = .29 + .417*u + .089*Math.sin(u*2*Math.PI);
+            const y = .758 - .216*u - .086*Math.sin(2.22*2*Math.PI*u);
+            await p.mouse.move(x*size.width, y*size.height);
+            if (!i) await p.mouse.down();
+            await run(p,1/30);
+          }
+          await p.mouse.up();
+          const clearing = await run(p,1.05,true);
+          check('收笔后透出湖底，暖窗回到透视范围', clearing.glimpse > .92 &&
+            Math.hypot(clearing.breach[0]-2.1, clearing.breach[1]-18.6) < 3.1);
+        }
+        crests[mode] = await run(p,23.1-(await info(p)).time,true);
+        await finish(p);
+      }
+      const { 静候: still, 轻点: drop, 折返: hand } = crests;
+      check('静候也会合浪，轻点没有提前放映下一幕', still.crestAt > 19 && drop.stroke === 0 &&
+        Math.abs(still.crestAt-drop.crestAt) < .08 && Math.abs(still.crestSide-drop.crestSide) < .1);
+      check('折返拂水和回波相遇，合浪时机与偏向都改变', hand.stroke > 50 && hand.crestAt > 0 &&
+        still.crestAt-hand.crestAt > .4 && still.crestSide-hand.crestSide > .8,
+        [still,drop,hand].map(s=>[s.crestAt,s.crestSide].map(v=>v?.toFixed(2)).join('/')).join(' '));
+    }
+    {
       const result = [];
       for (const steps of [1,6,60]) {
         const p = await open(http+'?at=14&q=low');
