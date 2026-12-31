@@ -11,6 +11,8 @@ const icon=(id,name,tip)=>{
   el.querySelector('use').setAttribute('href','#ic-'+name)
   el.title=tip;el.setAttribute('aria-label',tip)
 }
+const asset=name=>window.FiberPocket?.files[name]??name
+const thumb=id=>asset('thumbs/'+id+'.webp')
 const param=new URLSearchParams(location.search),flag=k=>param.get(k)==='1'
 const embed=flag('embed'),reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
 const autoplay=flag('play')||(!flag('paused')&&!flag('still')&&!reduced&&param.get('play')!=='0')
@@ -88,7 +90,7 @@ function swatches(){
     const m=FiberBook.find(id)
     const btn=document.createElement('button')
     btn.className='swatch';btn.dataset.id=id
-    btn.innerHTML='<small>'+m.num+'</small><img alt="" src="thumbs/'+id+'.webp"><span>'+m.name+'</span>'
+    btn.innerHTML='<small>'+m.num+'</small><img alt="" src="'+thumb(id)+'"><span>'+m.name+'</span>'
     btn.onclick=()=>{$('picker').close();choose(id)}
     $('grid').append(btn)
   }
@@ -223,7 +225,11 @@ function controls(){
   press('gravity',gravity)
   press('weight',weighted)
   $('weight').hidden=!!trial
-  $('checks').href=weighted?'自重数据.csv':'打结数据.csv'
+  const file=weighted?'自重数据.csv':'打结数据.csv'
+  if($('checks').download!==file){
+    $('checks').href=asset(file)
+    $('checks').download=file
+  }
   say('checks',weighted?'自重检查数据 ↓':'20 结检查数据 ↓')
   press('marks',marks);press('strain',strain)
   st.uniforms.heat.value=+strain
@@ -253,7 +259,7 @@ function change(key,{play=autoplay,at=0,extract=false}={}){
   say('name',item.name);say('english',item.en);say('number',item.num);say('type',item.type)
   $('model').href='index.html#'+id
   for(const a of ['source','finished','atlas','fallback'])$(a).href='atlas.html#'+id
-  $('finished').querySelector('img').src='thumbs/'+id+'.webp'
+  $('finished').querySelector('img').src=thumb(id)
   clockList()
   notice(phaseAt(goal))
   controls();details();measure()
@@ -634,6 +640,10 @@ document.querySelectorAll('dialog').forEach(d=>{
     if(e.clientX<r.x||e.clientX>r.right||e.clientY<r.y||e.clientY>r.bottom)d.close()
   }
   d.onclose=()=>{if(open===d)open=null;last=0;wake(true)}
+})
+window.FiberPocket?.bind(()=>{
+  if(open)open.close()
+  help('plates')
 })
 $('download').onclick=()=>{
   const r=run,name=item.num+'-'+item.name+(weighted?'-自重':''),phases=plan.phases.slice()
