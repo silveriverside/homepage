@@ -1,0 +1,947 @@
+<!doctype html><html lang="zh-Hans"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>相同接触 · 折叠研究 08</title>
+<style>
+:root{color-scheme:dark;--bg:#101821;--ink:#ebece3;--plain:#acb8bf;--hint:#82939f;--line:#e0f0ff21;--warm:#f6b474;--a:#87d4ec;--b:#f5b76e;--mint:#80e5b6;--red:#ff9382;--serif:"Songti SC",STSong,SimSun,serif}
+*{box-sizing:border-box}body,html{margin:0;height:100%;background:var(--bg);color:var(--ink)}
+body{font:14px/1.68 "Microsoft YaHei","PingFang SC",sans-serif;height:100dvh;display:grid;grid-template-rows:auto 1fr}
+h1,h2,h3,p,figure{margin:0}h1,h2,h3{font:600 25px/1.45 var(--serif);letter-spacing:.07em}
+button,select,input{color:inherit;font:inherit;cursor:pointer;min-width:0}
+button,select{border:1px solid var(--line);background:transparent;border-radius:6px;padding:.42em .85em;white-space:nowrap}
+button:hover,select:hover{background:#23313b;border-color:#c2d7e277}select option{color:#f7f4ec;background:#101822}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--warm);outline-offset:1px}
+button[aria-pressed=true],#run{background:var(--ink);color:#181e26}
+input{accent-color:var(--a);width:100%;height:22px;margin:0;touch-action:none}
+[hidden],.embed .hud{display:none!important}
+header,.row,#foot{display:flex;align-items:center;gap:12px;justify-content:space-between}
+header{padding:0 clamp(22px,3.3vw,62px);height:69px;border-bottom:1px solid var(--line)}
+header .kicker{font-size:12px;letter-spacing:.13em;color:var(--warm)}
+header h1{margin-right:auto}header button,header select{font-size:13px}
+#piece{max-width:200px}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(354px,29.5vw,448px);min-height:0}
+#playground{display:grid;grid-template-rows:minmax(305px,1fr) auto;min-height:0;min-width:0;overflow:auto}
+#duet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-height:0;gap:1px;background:var(--line);isolation:isolate}
+#duet figure{position:relative;overflow:hidden;background:#101822;touch-action:none;user-select:none}
+#duet canvas{width:100%;height:100%;position:absolute;inset:0;display:block;cursor:grab}
+#duet canvas:active{cursor:grabbing}
+#duet .trace{pointer-events:none}
+#duet .caption,#duet .status{position:absolute;left:clamp(13px,2.1vw,29px);right:clamp(13px,2.1vw,29px);color:var(--plain)}
+#duet .caption{top:20px;display:flex;align-items:baseline;gap:11px;font-size:13px}
+#duet .caption strong{font:bold 25px Georgia;color:var(--a)}
+#duet figure+figure .caption strong{color:var(--b)}
+#duet .status{bottom:19px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 7px;font-size:13px}
+#duet .status b{font:normal 18px Georgia,serif;color:var(--ink)}
+#duet .status span:first-child{color:var(--mint)}
+#duet .status.danger span:first-child{color:var(--red)}
+#bottom{padding:20px clamp(20px,2.6vw,42px) 25px;border-top:1px solid var(--line)}
+#route{display:grid;grid-template-columns:auto 1fr auto auto;gap:19px;align-items:center}
+#run,.action{font-size:13px;min-width:66px}
+#progressValue{font:20px Georgia;color:var(--a);text-align:right;min-width:47px}
+#explain{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:18px;margin-bottom:18px}
+#explain h2{font-size:20px;letter-spacing:.02em;color:var(--ink);white-space:nowrap}
+#story,#foot{color:var(--plain);font-size:13px;line-height:1.65}
+#foot{font-size:12px;margin-top:18px;border-top:1px solid var(--line);padding-top:13px;justify-content:start;gap:10px 24px;flex-wrap:wrap}
+#foot i,.dot{display:inline-block;width:9px;height:9px;background:var(--b);margin-right:6px;border-radius:50%}
+#foot i.blue{background:#58a7d0}#foot i.green{background:var(--mint)}#foot i.ax{background:var(--a);height:2px;border-radius:0;vertical-align:middle}
+#foot label{display:inline-flex;gap:6px;align-items:center;margin-left:auto}
+#foot input{width:15px}
+aside{border-left:1px solid var(--line);display:flex;flex-direction:column;justify-content:safe center;overflow:auto;padding:clamp(16px,2.3vw,33px);gap:20px}
+#tabs{display:flex;gap:4px;border-radius:7px;padding:3px;border:1px solid var(--line)}
+#tabs button{flex:1;padding:.35em .38em;font-size:13px;border:none;border-radius:4px;color:var(--plain)}
+#tabs button[aria-pressed=true]{color:var(--ink);background:#30424f}
+article{display:grid;gap:14px}
+h3{font-size:20px;letter-spacing:.04em}
+.small,article p{font-size:13px;line-height:1.74;color:var(--plain)}
+#counts{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--line)}
+#counts div{background:var(--bg);display:grid;gap:5px;font-size:12px;color:var(--plain)}
+#counts div+div{padding-left:20px}
+#counts b{font:clamp(27px,2.7vw,38px) Georgia;color:var(--a)}#counts div+div b{color:var(--b)}
+#matrix{display:grid;gap:5px;grid-template-columns:24px repeat(6,minmax(0,1fr));align-items:center;text-align:center}
+#matrix small{color:var(--hint);font:13px Georgia,serif}
+#matrix button{position:relative;display:flex;align-items:center;justify-content:center;font:14px Georgia,serif;gap:4px;border-radius:5px;height:clamp(31px,4.5vh,46px);padding:0;background:#ffffff03}
+#matrix button:before{content:'';position:absolute;top:50%;left:50%;height:48%;width:1px;background:var(--line);transform:translateY(-50%)}
+#matrix span{flex:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+#matrix button:hover{background:#30404b}#matrix button[aria-pressed=true]{background:#31404b;border-color:var(--warm);box-shadow:inset 0 0 0 .4px var(--warm)}
+.up{color:var(--mint)}.stay{color:var(--hint)}.down{color:var(--b)}.blocked{color:var(--red)}
+#pretty{display:flex;gap:5px;justify-content:space-between;font-size:12px;color:var(--plain)}
+#pretty b{font:16px Georgia}
+#chooseMain{color:var(--b);padding:.35em .55em;font-size:12px}
+#baseContact{border-top:1px solid var(--line);padding-top:11px}
+#plotFrame{height:clamp(145px,22vh,252px);position:relative}
+#plot{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:pan-y}
+#comparison,#infoRows{display:grid;gap:9px}
+#comparison .row,#infoRows .row{border-bottom:1px solid var(--line);padding-bottom:8px;font-size:13px}
+#comparison b,#infoRows b{font:22px Georgia}
+#aggregation,#previous{padding:.3em .38em;font-size:13px}
+#steps{font:20px Georgia;color:var(--warm)}
+#infoRows .row{padding-block:10px}
+.strong{color:var(--warm)}
+#pastValues{height:132px;display:grid;gap:13px;align-content:center}
+#pastValues div{height:16px;background:#ffffff0b;border-radius:2px;overflow:hidden}
+#pastValues i{height:100%;display:block;background:var(--a)}
+#pastValues div+div i{background:var(--b)}
+#pastValues span{font-size:12px;color:var(--plain)}
+#pastValues span b{font:17px Georgia;color:var(--ink);float:right}
+dialog{max-width:min(92vw,565px);padding:clamp(20px,3vw,36px);border:1px solid var(--line);border-radius:12px;background:#15212b;color:var(--ink)}
+dialog::backdrop{background:#030810aa}dialog p{margin-top:15px;line-height:1.88;color:#c9d1d2}dialog h2{font-size:22px}
+#err{position:fixed;inset:25% 10% auto;color:#b83f2c;background:#fff;padding:2em}
+.embed,.embed main,.embed #playground{height:100dvh;display:block}
+.embed #duet{height:100%;width:100%}
+@media(max-height:780px){
+ header{height:56px}#bottom{padding:16px 24px}#foot{margin-top:14px;padding-top:9px}
+ aside{padding:16px 23px;gap:14px}article{gap:10px}#matrix button{height:clamp(27px,4.5vh,35px)}
+ #explain{gap:11px;margin-bottom:12px}#explain h2{font-size:17px}#story,.small,article p{font-size:12px}
+}
+@media(max-width:1120px){
+ header h1{font-size:22px}#duet .status{font-size:12px}#foot{gap:9px 15px}#bottom{padding-inline:17px}aside{padding-inline:18px;gap:13px}
+ #explain{grid-template-columns:1fr;gap:6px}#route{gap:12px}#foot label{margin-left:0}
+}
+@media(max-width:884px) and (orientation:portrait),(max-width:730px){
+ header{height:53px;padding:0 13px;gap:7px}header h1{font-size:19px}header select,header button{font-size:12px;padding:.4em .54em}
+ header .kicker{display:none}#piece{max-width:119px}
+ main{grid-template-columns:100%;grid-template-rows:minmax(370px,1fr) auto;overflow:auto}
+ #playground{grid-template-rows:minmax(211px,1fr) auto}
+ #bottom{padding:13px 14px}
+ #duet .status,#duet .caption{font-size:10px;left:12px;right:10px;gap:0 5px;line-height:1.5}
+ #duet .status{bottom:9px}#duet .status b{font-size:12px}
+ #duet .caption{top:10px}#duet .caption strong{font-size:18px}
+ #explain{display:block;margin-bottom:10px}#explain h2{font-size:15px;display:inline;margin-right:10px}#story{font-size:11px;display:inline}
+ #route{gap:8px}#run,.action{padding:.5em .7em;font-size:11px;min-width:0}
+ #progressValue{font-size:16px;min-width:36px}#foot{font-size:10px;gap:6px 10px;margin-top:8px;padding-top:6px}
+ #foot i{margin-right:3px;width:7px;height:7px}#foot label{gap:3px}
+ aside{display:flex;border:0;border-top:1px solid var(--line);overflow:visible;padding:12px 15px max(14px,env(safe-area-inset-bottom));gap:11px}
+ #tabs button{font-size:12px}article{gap:10px}
+ #counts b{font-size:23px}#counts div{gap:0}
+ #moves{grid-template-columns:1fr}#matrix{gap:4px;grid-template-columns:20px repeat(6,minmax(0,1fr))}
+ #matrix button{font-size:14px;height:30px}#matrix small{font-size:12px}
+ #counts div{display:flex;gap:10px;align-items:baseline}
+ #counts div+div{padding-left:12px}#counts span{font-size:11px}
+ #baseContact{padding-top:6px}#moves h3,h3{font-size:16px}
+ #plotFrame{height:158px}#comparison{gap:7px}#comparison .row{padding-bottom:4px}#comparison b{font-size:18px}
+}
+@media(max-height:610px) and (min-width:731px){
+ header{height:44px}header h1{font-size:18px}header .kicker{display:none}header button,header select{font-size:12px;padding:.33em .67em}
+ main{grid-template-columns:minmax(0,1fr) 302px}#bottom{padding-block:10px}
+ #foot{display:none}#playground{grid-template-rows:minmax(190px,1fr) auto}#explain{margin-bottom:9px}
+ #duet .caption,#duet .status{font-size:11px;left:12px;right:12px}#duet .caption{top:10px}#duet .status{bottom:9px}
+ aside{padding:13px;gap:9px}article{gap:8px}#matrix button{height:25px}#pretty{font-size:11px}
+ #tabs button{font-size:11px}#counts b{font-size:21px}
+}
+@media(max-width:372px){header{gap:5px;padding-inline:8px}header h1{font-size:16px}header button,header select{font-size:11px}#piece{max-width:97px}#counts b{font-size:20px}#counts div{gap:6px}#counts div+div{padding-left:5px}#counts span{font-size:10px}#foot{gap:4px 8px}}
+.actionBox{display:flex;gap:8px}#catchup{color:var(--mint);border-color:#80e5b690;background:#80e5b610}
+@media(max-width:400px){#route{gap:6px}.actionBox{gap:4px}#route button{font-size:11px;padding-inline:6px}#duet .status{font-size:10px}}
+#rounds{display:grid;gap:7px;padding-block:7px}
+#rounds div{display:grid;align-items:center;gap:10px;grid-template-columns:54px 1fr 52px;color:var(--plain);font-size:12px}
+#rounds b{font:normal 16px Georgia,serif;text-align:right;color:var(--ink)}
+#rounds i{height:9px;background:var(--a);min-width:1px;border-radius:1px}
+#rounds div:last-child i{background:var(--b)}
+#refine select{font-size:13px;padding:.23em .52em}
+#verdict{padding-top:13px;border-top:1px solid var(--line);color:var(--ink)}
+@media(max-width:1040px){#tabs button{font-size:12px;padding-inline:.2em}}
+</style></head><body>
+<header class="hud"><span class="kicker">折叠研究　08</span><h1>相同接触</h1>
+<select id="piece" aria-label="初始构象对照"></select>
+<button id="reset">复位</button><button id="help">说明</button></header>
+<main>
+ <section id="playground">
+  <div id="duet">
+   <figure><canvas id="model0" aria-label="构象 A，拖动旋转两边，滚轮缩放"></canvas><canvas class="trace" id="trace0" aria-hidden="true"></canvas>
+    <div class="hud caption"><strong>A</strong><span id="title0"></span></div><div id="status0" class="hud status"></div></figure>
+   <figure><canvas id="model1" aria-label="构象 B，拖动旋转两边，滚轮缩放"></canvas><canvas class="trace" id="trace1" aria-hidden="true"></canvas>
+    <div class="hud caption"><strong>B</strong><span id="title1"></span></div><div id="status1" class="hud status"></div></figure>
+  </div>
+  <section class="hud" id="bottom">
+   <div id="explain"><h2 id="moveTitle"></h2><p id="story"></p></div>
+   <div id="route"><button id="run">慢放</button><input type="range" min="0" max="900" value="0" id="angle" aria-label="尝试转角"><output id="progressValue"></output><span class="actionBox"><button class="action" id="end">看终点</button> <button class="action" id="catchup" hidden>再转一次</button></span></div>
+   <div id="foot"><span><i></i>H 珠</span><span><i class="blue"></i>P 珠</span><span><i class="ax"></i>转轴</span><span><i class="green"></i>新增接触</span><label><input type="checkbox" id="numbers" checked>编号</label></div>
+  </section>
+ </section>
+ <aside class="hud" id="panel">
+  <div id="tabs"><button>转动提议</button><button>首达率</button><button>前一步</button><button>分组</button></div>
+  <article id="moves">
+   <div class="row"><h3>能增加接触的提议</h3><button id="chooseMain">回到示例</button></div>
+   <div id="counts"><div><span>A　可增加</span><b id="more0"></b></div><div><span>B　可增加</span><b id="more1"></b></div></div>
+   <p id="hint" class="small">行是支点编号，列是转轴和方向。每格左边是 A，右边是 B。点一格，同时慢放这次提议。</p>
+   <div id="matrix" aria-label="42 次提议"></div>
+   <div id="pretty"><span><b class="up">＋</b> 增</span><span><b class="stay">＝</b> 持平</span><span><b class="down">−</b> 减</span><span><b class="blocked">×</b> 碰撞</span><span>· 原地</span></div>
+   <p id="baseContact"></p>
+  </article>
+  <article id="future" hidden>
+   <h3>多少条路径能到四对？</h3>
+   <p>从 A、B 的原始位置出发，实线保留完整形状，虚线只记分组。每次转动都等概率提议。</p>
+   <div class="row"><label for="aggregation">分组依据</label><select id="aggregation"><option>接触数</option><option>哪些 H 接触</option><option>全部近邻</option></select></div>
+   <div id="plotFrame"><canvas id="plot" aria-label="到达四对接触的累计概率"></canvas></div>
+   <div class="row"><label for="time">尝试次数</label><output id="steps"></output></div>
+   <input type="range" id="time" min="1" max="240" step="1" value="12" aria-label="首达的尝试次数">
+   <div id="comparison"></div>
+   <p id="prediction"></p>
+  </article>
+  <article id="memory" hidden>
+   <h3>知道前一步，有用吗？</h3>
+   <p id="memoryText"></p><div class="row"><label for="previous">前一步</label><select id="previous"></select></div>
+   <div id="pastValues"></div>
+   <div id="infoRows"></div><p id="explainPast"></p>
+  </article>
+  <article id="refine" hidden>
+   <h3>最少要分几组？</h3>
+   <p>64,661 个构象，按对称性合并后有 8,453 类。如果同组内走向各组的概率不同，就继续把它拆开。</p>
+   <div class="row"><label for="startGroup">初始分组</label><select id="startGroup"><option>接触数</option><option>哪些 H 接触</option><option>全部近邻</option></select></div>
+   <div class="row"><label for="cold">接受规则</label><select id="cold"><option>正温度</option><option>零温度</option></select></div>
+   <div id="rounds"></div>
+   <p id="verdict"></p>
+   <p class="small">只讨论这条链、42 个等概率提议和任意起点都要精确的一步转移。切换零温只影响此处的分组结果。</p>
+  </article>
+ </aside>
+</main>
+<dialog id="info"><div class="row"><h2>一样的接触，不同的下一步</h2><button id="close">关闭</button></div>
+<p>从 64,661 个九珠格点构象中挑了四对。每一对的所有非相邻近邻配对完全相同，包括不计能量的配对。只有非相邻 H 珠在格点上相距 1 时才计一对，分数越高能量越低。这条链最多有四对。第一组默认动作结束后，按“再转一次”让 A 继续转，B 原地等候。</p>
+<p>在第 2 到第 8 颗珠子中选一个支点，让后面的一段绕 X、Y 或 Z 轴正转或反转 90°。每种提议的概率都是 1/42。青色虚线表示转轴。金色短线是已有接触，绿色是新接触。数字跟随珠子，画出的球面略小于计算用的排斥球面。</p>
+<p>矩阵慢放一次几何提议。相碰会在安全边界停下，实际算法拒绝整步。几何允许且减少接触的提议，按 exp(接触变化量 / 0.42) 的概率接受。此处演示它能转到的位置，未抽签。所有统计都把拒绝计作原地等待。</p>
+<p>首达曲线对比完整状态与分组近似。分组模型在每一步都用平衡下组内各构象的权重平均转移，给 A 与 B 相同预测。前一步面板在平衡分布里比较条件概率，与从固定 A、B 出发的实验分开。</p>
+<p>这是讨论蛋白质折叠中状态简化问题的抽象棋子模型。没有真实分子、氨基酸参数或时间标定。拖动转视角，双指或滚轮缩放。空格慢放，左右键微调，R 复位。</p>
+</dialog>
+<div id="err" hidden></div>
+<script>
+// 转动与排斥开始
+'use strict';
+// 9 个格点，固定起点和第一条键。只除去第一键的六个取向，其余旋转和镜像有权重。
+const N=9,DIR=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+const {sin,cos,PI,hypot,abs,min,max,sqrt,exp,log}=Math;
+const bound=(x,a,b)=>min(b,max(a,x)),mix=(a,b,t)=>a+(b-a)*t;
+function turnsToPoints(code){
+ const p=[[0,0,0],[1,0,0]];
+ for(let i=2;i<N;i++){
+   const d=DIR[code%6];code=Math.floor(code/6);p.push(d.map((v,k)=>v+p[i-1][k]));
+ }
+ return p;
+}
+function encode(p){
+ let code=0;
+ for(let i=N-1;i>=2;i--){
+   const j=DIR.findIndex(d=>d.every((z,k)=>p[i][k]-p[i-1][k]===z));
+   if(j<0)throw Error('键长不符');code=code*6+j;
+ }
+ return code;
+}
+const dist2=(p,q)=>(p[0]-q[0])**2+(p[1]-q[1])**2+(p[2]-q[2])**2;
+const pairs=[];
+for(let i=0;i<N;i++)for(let j=i+3;j<N;j+=2)pairs.push([i,j]);
+function eligible(seq){
+ return pairs.reduce((a,[i,j],k)=>seq[i]==='H'&&seq[j]==='H'?a|(1<<k):a,0);
+}
+function bitcount(v){let n=0;for(;v;v&=v-1)n++;return n}
+function landscape(){
+ const entries=[],ids=new Int32Array(6**(N-2)).fill(-1),masks=[];
+ const cells=new Uint8Array(19**3);
+ const pack=([x,y,z])=>(x+9)*361+(y+9)*19+z+9;
+ const walk=[[0,0,0],[1,0,0]];
+ const partial=new Uint32Array(N);partial[0]=1;
+ cells[pack(walk[0])]=cells[pack(walk[1])]=1;
+ function step(code,stride){
+   const i=walk.length-1;
+   partial[i]++;
+   if(i===N-1){
+     ids[code]=entries.length;entries.push(code);
+     let m=0;
+     for(let k=0;k<pairs.length;k++){
+       const [a,b]=pairs[k];if(dist2(walk[a],walk[b])===1)m|=1<<k;
+     }
+     masks.push(m);return;
+   }
+   for(let j=0;j<6;j++){
+     const q=DIR[j].map((v,k)=>v+walk[i][k]),u=pack(q);
+     if(cells[u])continue;
+     cells[u]=1;walk.push(q);step(code+stride*j,stride*6);walk.pop();cells[u]=0;
+   }
+ }
+ step(0,1);
+ return {codes:Uint32Array.from(entries),ids,masks:Uint16Array.from(masks),count:entries.length,partial};
+}
+function spectrum(L,seq){
+ const mask=eligible(seq),g=[],best=[],scores=new Uint8Array(L.count);
+ let top=-1;
+ for(let i=0;i<L.count;i++){
+   const n=bitcount(L.masks[i]&mask);scores[i]=n;g[n]=(g[n]||0)+1;
+   if(n>top){top=n;best.length=0}
+   if(n===top)best.push(i);
+ }
+ return {g,mask,scores,best,top,seq};
+}
+function equilibrium(s,T){
+ const {top,g}=s;
+ const weights=Array.from({length:top+1},(_,j)=>T===0?Number(j===top):exp((j-top)/T));
+ const Z=g.reduce((sum,d,j)=>sum+d*weights[j],0);
+ const prob=weights.map((w,j)=>w*(g[j]||0)/Z);
+ const mean=prob.reduce((v,p,j)=>v+p*j,0);
+ const variance=prob.reduce((v,p,j)=>v+p*(j-mean)**2,0);
+ return {mean,prob,variance,weights,Z,C:T?variance/T**2:0};
+}
+
+const MOVES=6*(N-2),DIAMETER=.82;
+function decode(m){return {pivot:1+Math.floor(m/6),axis:Math.floor((m%6)/2),sign:m%2?-1:1}}
+// 连续转动整个后段。在转轴的法平面内，两个向量的点积为 A cos θ + B sin θ。
+// 检查整个 90° 区间的最小距离，包含区间内部的驻点。
+function sweep2(p,m){
+ const {pivot,axis,sign}=decode(m),u=(axis+1)%3,v=(axis+2)%3,o=p[pivot];
+ let answer=Infinity;
+ for(let i=0;i<pivot;i++){
+   const a=p[i],x=a[u]-o[u],y=a[v]-o[v];
+   for(let j=pivot+1;j<N;j++){
+     const b=p[j],h=a[axis]-b[axis];
+     if(h*h>=answer)continue;
+     const s=b[u]-o[u],t=b[v]-o[v];
+     const A=x*s+y*t,B=(y*s-x*t)*sign;
+     const d=x*x+y*y+s*s+t*t+h*h-2*(A>0&&B>0?sqrt(A*A+B*B):max(A,B));
+     answer=min(answer,d);
+     if(answer<=0)return 0;
+   }
+ }
+ return answer;
+}
+function rotate(p,m,f){
+ const {axis,sign,pivot}=decode(m),u=(axis+1)%3,v=(axis+2)%3,o=p[pivot];
+ const c=f===1?0:cos(f*PI/2),s=(f===1?1:sin(f*PI/2))*sign;
+ return p.map((a,j)=>{
+   if(j<=pivot)return a;
+   const b=a.slice(),x=a[u]-o[u],y=a[v]-o[v];
+   b[u]=o[u]+c*x-s*y;b[v]=o[v]+s*x+c*y;
+   return b;
+ });
+}
+function proposal(L,id,m,points){
+ const p=points||turnsToPoints(L.codes[id]),q=rotate(p,m,1);
+ const code=encode(q);
+ if(code===L.codes[id])return -1;
+ const next=L.ids[code];
+ if(next<0||sweep2(p,m)<DIAMETER**2-1e-10)return -1;
+ return next;
+}
+function metropolis(d,T){
+ if(d>=0)return 1;
+ return T>0?exp(d/T):0;
+}
+// 同一条抽象九珠链。H 与 P 是两类棋子。对照只改变它们的空间排列。
+const seq='HHPHPHPPH',T=.42,STEPS=240;
+const examples=[
+ {score:3,code:[105776,129104],m:32,title:'还差一对',pair:[1,8],tip:'开头七颗珠子完全重合。让最后两颗绕第 7 颗转动，观察 2 和 9 之间的距离。'},
+ {score:2,code:[71000,262700],m:18,title:'转到一半',pair:[0,5],tip:'两边原本都有两对接触。左边在转到终点之前碰到另一颗珠子，右边可以转完。'},
+ {score:1,code:[25634,181898],m:11,title:'同一对',pair:[1,8],tip:'两边都有 6 和 9 的接触，右边有九个转动提议可以增加接触数。'},
+ {score:0,code:[191880,82322],m:9,title:'还没接触',pair:[0,5],tip:'两边都没有接触。右边一次转动最多可以同时建立两对接触。'}
+];
+const PIVOT=['X＋','X−','Y＋','Y−','Z＋','Z−'];
+function contacts(L,S,id){
+ return pairs.filter((_,k)=>(S.mask&L.masks[id]&(1<<k))!==0);
+}
+// 查找转动过程中第一对到达排斥直径的球。d²(θ)=K−2(A cos θ + B sin θ)。
+function barrier(p,m){
+ const {pivot,axis,sign}=decode(m),u=(axis+1)%3,v=(axis+2)%3,o=p[pivot];
+ let stop=1,hit=null;
+ for(let i=0;i<pivot;i++)for(let j=pivot+1;j<N;j++){
+   const x=p[i][u]-o[u],y=p[i][v]-o[v],s=p[j][u]-o[u],t=p[j][v]-o[v],h=p[i][axis]-p[j][axis];
+   const A=x*s+y*t,B=(y*s-x*t)*sign;
+   const required=(x*x+y*y+s*s+t*t+h*h-DIAMETER**2)/2;
+   const R=hypot(A,B);
+   if(B<=0||(A>0?R:B)<=required+1e-10)continue;
+   const first=2*(Math.atan2(B,A)-Math.acos(bound(required/R,-1,1)))/PI;
+   if(first<stop){stop=max(0,first);hit=[i,j]}
+ }
+ return {stop,hit};
+}
+function inspect(L,S,id,m){
+ const p=turnsToPoints(L.codes[id]),score=S.scores[id];
+ const q=rotate(p,m,1),code=encode(q),dest=L.ids[code];
+ const {hit,stop}=barrier(p,m);
+ const kind=hit?dest<0?'重叠':'途中相碰':dest===id?'原地':'可转';
+ const valid=kind==='可转',change=valid?S.scores[dest]-score:0;
+ const accept=valid?metropolis(change,T):0;
+ const before=contacts(L,S,id),after=valid?contacts(L,S,dest):before;
+ const added=after.filter(e=>!before.some(d=>e[0]===d[0]&&e[1]===d[1]));
+ const lost=before.filter(e=>!after.some(d=>e[0]===d[0]&&e[1]===d[1]));
+ return {p,q,m,id,score,code,dest,hit,stop,kind,valid,change,accept,before,after,added,lost};
+}
+function examine(L,S,code){
+ const id=L.ids[code],score=S.scores[id];
+ const moves=Array.from({length:MOVES},(_,m)=>inspect(L,S,id,m));
+ const one=new Float64Array(S.top+1),up=[];
+ let bad=0;
+ for(const a of moves){
+   one[score+a.change]+=a.accept/MOVES;one[score]+=(1-a.accept)/MOVES;
+   if(a.change>0)up.push(a.m);
+   if(a.hit)bad++;
+ }
+ return {moves,score,one,up,bad};
+}
+function pose(move,f){
+ const u=min(bound(f,0,1),move.stop);
+ return rotate(move.p,move.m,u);
+}
+function pairText([i,j]){return (i+1)+'–'+(j+1)}
+
+// 转动与排斥结束
+const evidence=[{"code":[105776,129104],"hit":[[0,0,5668934,14645648,25445950,37127449,49096103,60984978,72575631,83746281,94437431,104629026,114325321,123544903,132314190,140663239,148623111,156224267,163495636,170464131,177154445,183589020,189788131,195770016,201551045,207145897,212567732,217828354,222938371,227907327,232743831,237455668,242049892,246532921,250910603,255188291,259370891,263462921,267468550,271391635,275235758,279004252,282700229,286326597,289886087,293381262,296814540,300188200,303504396,306765173,309972465,313128113,316233869,319291401,322302299,325268083,328190207,331070058,333908969,336708215,339469018,342192554,344879950,347532290,350150616,352735930,355289196,357811344,360303269,362765832,365199864,367606166,369985511,372338644,374666285,376969127,379247842,381503075,383735451,385945575,388134029,390301377,392448164,394574915,396682139,398770328,400839957,402891487,404925362,406942012,408941853,410925287,412892704,414844481,416780982,418702559,420609556,422502301,424381115,426246307,428098179,429937019,431763109,433576722,435378120,437167561,438945290,440711549,442466568,444210574,445943784,447666410,449378656,451080721,452772797,454455072,456127726,457790935,459444868,461089691,462725563,464352641,465971075,467581010,469182589,470775949,472361225,473938545,475508035,477069819,478624014,480170736,481710096,483242204,484767166,486285083,487796056,489300182,490797555,492288267,493772406,495250060,496721312,498186245,499644938,501097470,502543915,503984348,505418839,506847458,508270273,509687351,511098756,512504549,513904794,515299548,516688870,518072817,519451444,520824804,522192950,523555934,524913805,526266612,527614403,528957224,530295120,531628136,532956315,534279700,535598331,536912250,538221495,539526105,540826119,542121572,543412502,544698943,545980930,547258497,548531678,549800504,551065007,552325219,553581171,554832892,556080411,557323758,558562960,559798046,561029042,562255975,563478872,564697758,565912658,567123597,568330600,569533689,570732890,571928225,573119717,574307387,575491259,576671353,577847691,579020293,580189182,581354375,582515895,583673760,584827989,585978602,587125618,588269055,589408931,590545264,591678073,592807374,593933185,595055523,596174405,597289847,598401866,599510478,600615699,601717545,602816030,603911172,605002984,606091483,607176682,608258596,609337241,610412630,611484777,612553698,613619404,614681911,615741232,616797380,617850369],[0,71428571,126582410,170081398,205061756,233710474,257579713,277786896,295146932,310261572,323580697,335444833,346114936,355793451,364639329,372778840,380313425,387325452,393882483,400040459,405846105,411338769,416551837,421513827,426249263,430779350,435122533,439294931,443310699,447182326,450920873,454536180,458037029,461431290,464726040,467927662,471041933,474074098,477028932,479910795,482723680,485471252,488156887,490783696,493354562,495872153,498338950,500757264,503129249,505456920,507742164,509986749,512192340,514360501,516492708,518590353,520654753,522687152,524688731,526660610,528603853,530519468,532408419,534271620,536109945,537924225,539715257,541483798,543230574,544956281,546661581,548347110,550013480,551661272,553291049,554903347,556498682,558077550,559640426,561187767,562720014,564237589,565740898,567230332,568706267,570169067,571619079,573056639,574482072,575895689,577297791,578688667,580068596,581437849,582796684,584145352,585484096,586813148,588132734,589443071,590744369,592036831,593320652,594596023,595863125,597122136,598373225,599616558,600852294,602080588,603301588,604515440,605722281,606922248,608115471,609302076,610482186,611655918,612823389,613984707,615139982,616289317,617432813,618570568,619702677,620829230,621950318,623066026,624176439,625281636,626381698,627476699,628566715,629651817,630732075,631807556,632878326,633944450,635005988,636063002,637115549,638163687,639207471,640246954,641282189,642313226,643340115,644362904,645381640,646396368,647407132,648413975,649416940,650416067,651411396,652402966,653390815,654374979,655355494,656332396,657305718,658275493,659241756,660204536,661163865,662119773,663072289,664021443,664967263,665909776,666849008,667784987,668717738,669647285,670573655,671496869,672416953,673333930,674247820,675158648,676066434,676971199,677872965,678771752,679667579,680560466,681450432,682337497,683221678,684102994,684981462,685857100,686729925,687599954,688467204,689331690,690193428,691052435,691908726,692762316,693613219,694461451,695307026,696149959,696990262,697827951,698663038,699495538,700325463,701152826,701977640,702799917,703619671,704436913,705251656,706063911,706873691,707681006,708485869,709288291,710088282,710885855,711681020,712473787,713264168,714052173,714837812,715621096,716402034,717180638,717956917,718730880,719502538,720271900,721038976,721803775,722566307,723326580,724084604,724840388,725593942],[0,8010681,15805462,23394755,30788375,37995583,45025119,51885232,58583716,65127933,71524845,77781034,83902726,89895816,95765882,101518211,107157810,112689425,118117559,123446480,128680240,133822686,138877469,143848059,148737754,153549686,158286837,162952041,167547995,172077267,176542301,180945426,185288858,189574713,193805005,197981654,202106494,206181274,210207660,214187247,218121554,222012035,225860077,229667005,233434087,237162535,240853507,244508112,248127410,251712415,255264099,258783392,262271183,265728327,269155641,272553906,275923875,279266266,282581769,285871047,289134735,292373440,295587749,298778223,301945400,305089798,308211915,311312228,314391196,317449261,320486847,323504362,326502199,329480735,332440334,335381347,338304109,341208945,344096168,346966079,349818969,352655116,355474791,358278255,361065757,363837541,366593840,369334880,372060880,374772049,377468592,380150705,382818579,385472398,388112340,390738577,393351276,395950599,398536702,401109737,403669851,406217187,408751883,411274072,413783886,416281451,418766889,421240321,423701861,426151623,428589716,431016247,433431321,435835037,438227496,440608792,442979019,445338269,447686630,450024189,452351032,454667241,456972896,459268078,461552862,463827325,466091541,468345582,470589518,472823420,475047354,477261389,479465588,481660017,483844738,486019812,488185300,490341262,492487756,494624839,496752568,498870999,500980185,503080181,505171040,507252814,509325553,511389309,513444131,515490068,517527170,519555482,521575053,523585930,525588157,527581780,529566844,531543394,533511472,535471122,537422387,539365308,541299928,543226288,545144428,547054389,548956211,550849933,552735595,554613236,556482894,558344606,560198411,562044347,563882449,565712756,567535302,569350125,571157261,572956744,574748610,576532894,578309631,580078854,581840599,583594899,585341788,587081299,588813466,590538321,592255897,593966226,595669342,597365275,599054059,600735723,602410301,604077823,605738320,607391823,609038363,610677970,612310675,613936507,615555498,617167675,618773070,620371712,621963629,623548851,625127407,626699326,628264636,629823366,631375545,632921199,634460358,635993050,637519301,639039141,640552595,642059692,643560458,645054922,646543109,648025046,649500761,650970279,652433627,653890832,655341919,656786914,658225844,659658734,661085609,662506496,663921420,665330405,666733478,668130663,669521985],[0,18315018,35629307,52014046,67534688,82251452,96219782,109490757,122111469,134125360,145572533,156490037,166912121,176870469,186394411,195511120,204245790,212621790,220660821,228383044,235807202,242950737,249829890,256459793,262854556,269027347,274990462,280755389,286332874,291732971,296965093,302038064,306960154,311739125,316382264,320896417,325288020,329563125,333727432,337786305,341744802,345607688,349379462,353064368,356666415,360189390,363636874,367012253,370318730,373559339,376736953,379854292,382913938,385918336,388869808,391770556,394622670,397428137,400188843,402906582,405583058,408219891,410818625,413380727,415907592,418400553,420860874,423289763,425688370,428057790,430399069,432713202,435001141,437263792,439502021,441716652,443908476,446078244,448226676,450354459,452462249,454550674,456620332,458671798,460705619,462722320,464722401,466706344,468674606,470627627,472565828,474489611,476399362,478295451,480178230,482048040,483905204,485750035,487582830,489403876,491213447,493011807,494799208,496575892,498342092,500098031,501843923,503579975,505306384,507023339,508731024,510429613,512119276,513800174,515472463,517136294,518791810,520439151,522078450,523709835,525333432,526949359,528557732,530158660,531752253,533338612,534917836,536490023,538055265,539613651,541165268,542710199,544248525,545780324,547305671,548824640,550337301,551843722,553343970,554838109,556326200,557808304,559284480,560754784,562219271,563677995,565131006,566578357,568020094,569456267,570886921,572312102,573731853,575146216,576555233,577958946,579357392,580750612,582138641,583521518,584899277,586271953,587639581,589002195,590359826,591712506,593060267,594403140,595741154,597074339,598402723,599726335,601045202,602359352,603668811,604973604,606273759,607569299,608860251,610146638,611428484,612705812,613978647,615247011,616510926,617770414,619025498,620276200,621522539,622764537,624002215,625235593,626464692,627689531,628910129,630126507,631338683,632546676,633750505,634950189,636145745,637337192,638524548,639707830,640887057,642062244,643233410,644400572,645563746,646722948,647878197,649029507,650176896,651320379,652459973,653595692,654727554,655855573,656979764,658100144,659216728,660329530,661438565,662543849,663645396,664743221,665837338,666927762,668014507,669097588,670177018,671252812,672324983,673393546,674458514,675519901,676577721,677631986,678682712,679729910,680773595],[0,21645022,41703076,60349568,77735233,93990227,109227435,123545182,137029454,149755742,161790574,173192790,184014620,194302585,204098259,213438920,222358096,230886034,239050105,246875143,254383744,261596519,268532317,275208415,281640682,287843731,293831038,299615059,305207326,310618535,315858622,320936828,325861764,330641464,335283431,339794683,344181790,348450909,352607820,356657947,360606391,364457952,368217146,371888233,375475227,378981918,382411884,385768507,389054985,392274343,395429445,398523005,401557594,404535650,407459485,410331297,413153169,415927082,418654919,421338469,423979436,426579440,429140023,431662654,434148733,436599593,439016507,441400686,443753287,446075415,448368123,450632417,452869260,455079568,457264221,459424057,461559878,463672453,465762515,467830768,469877885,471904509,473911259,475898724,477867473,479818047,481750967,483666733,485565824,487448698,489315798,491167545,493004347,494826593,496634659,498428903,500209673,501977300,503732105,505474394,507204463,508922597,510629069,512324142,514008070,515681097,517343458,518995379,520637078,522268765,523890644,525502908,527105747,528699342,530283869,531859495,533426385,534984695,536534578,538076181,539609646,541135109,542652702,544162555,545664791,547159528,548646884,550126970,551599895,553065763,554524676,555976733,557422028,558860654,560292701,561718255,563137400,564550218,565956789,567357188,568751490,570139768,571522091,572898529,574269147,575634010,576993180,578346719,579694685,581037136,582374128,583705716,585031952,586352889,587668577,588979065,590284400,591584630,592879800,594169954,595455136,596735388,598010750,599281264,600546969,601807902,603064102,604315606,605562449,606804666,608042291,609275359,610503902,611727953,612947542,614162701,615373460,616579849,617781897,618979633,620173083,621362277,622547240,623728000,624904582,626077012,627245314,628409514,629569636,630725703,631877739,633025767,634169810,635309889,636446028,637578246,638706567,639831009,640951596,642068346,643181279,644290416,645395776,646497378,647595241,648689383,649779824,650866582,651949674,653029118,654104932,655177132,656245738,657310764,658372228,659430146,660484535,661535411,662582789,663626686,664667117,665704098,666737644,667767770,668794491,669817822,670837778,671854372,672867621,673877537,674884135,675887430,676887434,677884162,678877627,679867843,680854823,681838581,682819129,683796481,684770650]],"base":[16007,1107187,25862335,965003791,8010681],"cond":[[71769,1158698,15773295,966251079,16745160],[16752,1210837,25782369,965871730,7118311],[9762,1103764,27267271,964421416,7197788],[16028,1108183,25846727,965280592,7748471],[33460,983849,23237924,933416725,42328042]]},{"code":[71000,262700],"hit":[[0,0,2834467,6427478,10057959,13514374,16766978,19843526,22783641,25623514,28391999,31110728,33795385,36457112,39103709,41740568,44371358,46998532,49623675,52247768,54871358,57494694,60117811,62740601,65362855,67984299,70604619,73223475,75840517,78455394,81067759,83677273,86283612,88886464,91485535,94080546,96671236,99257361,101838694,104415023,106986152,109551901,112112103,114666605,117215267,119757960,122294569,124824985,127349114,129866867,132378165,134882939,137381123,139872661,142357502,144835602,147306921,149771424,152229082,154679867,157123759,159560738,161990788,164413897,166830055,169239255,171641491,174036760,176425060,178806392,181180757,183548159,185908602,188262091,190608633,192948235,195280906,197606655,199925492,202237427,204542470,206840634,209131930,211416371,213693968,215964736,218228687,220485835,222736193,224979775,227216596,229446670,231670011,233886633,236096552,238299781,240496337,242686233,244869484,247046107,249216115,251379524,253536349,255686606,257830309,259967474,262098117,264222253,266339896,268451064,270555770,272654032,274745863,276831281,278910300,280982937,283049206,285109124,287162707,289209970,291250929,293285601,295314000,297336143,299352047,301361726,303365198,305362478,307353582,309338527,311317330,313290005,315256570,317217041,319171435,321119767,323062056,324998316,326928564,328852818,330771094,332683409,334589780,336490222,338384754,340273392,342156152,344033053,345904111,347769342,349628765,351482396,353330252,355172351,357008709,358839344,360664273,362483514,364297084,366104999,367907278,369703938,371494996,373280470,375060377,376834734,378603559,380366870,382124683,383877018,385623890,387365317,389101318,390831909,392557108,394276932,395991400,397700529,399404335,401102838,402796054,404484000,406166695,407844155,409516399,411183444,412845307,414502006,416153557,417799980,419441290,421077506,422708644,424334723,425955759,427571770,429182773,430788785,432389823,433985905,435577049,437163270,438744586,440321014,441892572,443459276,445021143,446578190,448130435,449677893,451220582,452758519,454291720,455820202,457343982,458863077,460377502,461887275,463392411,464892929,466388843,467880170,469366927,470849130,472326795,473799938,475268575,476732724,478192398,479647615,481098391,482544741,483986681,485424227,486857395,488286200,489710658,491130785,492546596,493958106,495365331],[0,0,2834467,6454430,10325569,14290156,18297358,22327594,26370222,30416897,34459895,38491953,42506465,46497678,50460776,54391879,58287975,62146821,65966827,69746947,73486578,77185474,80843668,84461413,88039132,91577380,95076806,98538135,101962140,105349634,108701450,112018437,115301448,118551335,121768946,124955118,128110676,131236431,134333175,137401684,140442715,143457003,146445266,149408198,152346474,155260749,158151656,161019808,163865798,166690197,169493560,172276420,175039293,177782676,180507047,183212869,185900587,188570629,191223408,193859322,196478754,199082072,201669631,204241771,206798821,209341098,211868905,214382534,216882268,219368376,221841119,224300748,226747504,229181619,231603316,234012811,236410310,238796013,241170111,243532789,245884225,248224590,250554050,252872763,255180884,257478560,259765934,262043143,264310320,266567594,268815088,271052921,273281210,275500066,277709597,279909906,282101096,284283264,286456504,288620908,290776564,292923559,295061976,297191896,299313398,301426557,303531448,305628142,307716710,309797219,311869736,313934324,315991048,318039967,320081142,322114629,324140487,326158770,328169532,330172826,332168703,334157214,336138409,338112334,340079038,342038567,343990966,345936279,347874550,349805822,351730137,353647536,355558060,357461747,359358638,361248771,363132184,365008913,366878996,368742469,370599367,372449726,374293580,376130962,377961908,379786450,381604621,383416452,385221978,387021228,388814234,390601027,392381638,394156096,395924432,397686676,399442856,401193001,402937141,404675303,406407516,408133807,409854205,411568737,413277429,414980309,416677404,418368740,420054343,421734239,423408454,425077014,426739944,428397270,430049016,431695208,433335870,434971026,436600702,438224921,439843708,441457085,443065078,444667709,446265002,447856980,449443667,451025085,452601257,454172206,455737954,457298524,458853938,460404218,461949387,463489466,465024476,466554440,468079379,469599314,471114268,472624259,474129311,475629443,477124677,478615034,480100532,481581194,483057040,484528089,485994362,487455879,488912660,490364724,491812091,493254782,494692814,496126208,497554983,498979158,500398751,501813783,503224272,504630236,506031695,507428666,508821168,510209221,511592841,512972047,514346857,515717289,517083361,518445091,519802496,521155594,522504402,523848939,525189221,526525265,527857089],[0,2486135,5075837,7760492,10532138,13383413,16307510,19298134,22349463,25456109,28613089,31815790,35059944,38341599,41657096,45003048,48376318,51773998,55193397,58632020,62087555,65557861,69040949,72534980,76038246,79549164,83066265,86588187,90113666,93641532,97170695,100700147,104228951,107756238,111281201,114803093,118321217,121834931,125343634,128846772,132343830,135834329,139317827,142793912,146262203,149722345,153174013,156616901,160050730,163475238,166890186,170295350,173690525,177075521,180450164,183814291,187167754,190510417,193842155,197162851,200472402,203770711,207057691,210333262,213597353,216849898,220090838,223320123,226537704,229743541,232937598,236119844,239290251,242448796,245595462,248730233,251853096,254964045,258063072,261150177,264225358,267288618,270339963,273379400,276406938,279422588,282426363,285418279,288398352,291366599,294323041,297267699,300200594,303121750,306031192,308928944,311815034,314689489,317552337,320403608,323243331,326071537,328888258,331693526,334487373,337269833,340040938,342800724,345549225,348286477,351012513,353727372,356431087,359123697,361805238,364475747,367135262,369783820,372421458,375048215,377664129,380269238,382863581,385447197,388020124,390582400,393134066,395675159,398205720,400725786,403235398,405734595,408223415,410701899,413170085,415628013,418075722,420513251,422940640,425357928,427765154,430162357,432549577,434926853,437294224,439651728,441999405,444337294,446665433,448983861,451292617,453591740,455881268,458161239,460431692,462692665,464944197,467186324,469419087,471642521,473856665,476061558,478257235,480443735,482621095,484789353,486948545,489098708,491239880,493372097,495495396,497609814,499715386,501812149,503900140,505979395,508049948,510111837,512165097,514209764,516245872,518273458,520292556,522303202,524305430,526299276,528284774,530261958,532230864,534191525,536143976,538088250,540024382,541952405,543872354,545784261,547688160,549584085,551472068,553352142,555224341,557088698,558945244,560794013,562635036,564468347,566293977,568111958,569922322,571725101,573520327,575308030,577088243,578860997,580626323,582384251,584134814,585878040,587613962,589342610,591064013,592778203,594485209,596185062,597877791,599563426,601241997,602913533,604578064,606235619,607886227,609529917,611166719,612796660,614419771,616036078,617645612,619248399,620844469,622433849,624016568],[0,3030303,6192675,9466797,12834727,16280648,19790627,23352416,26955258,30589728,34247581,37921622,41605584,45294030,48982252,52666190,56342357,60007773,63659905,67296614,70916106,74516896,78097762,81657721,85195992,88711975,92205223,95675426,99122392,102546026,105946322,109323348,112677234,116008162,119316358,122602086,125865639,129107335,132327509,135526512,138704705,141862457,145000141,148118132,151216803,154296529,157357677,160400612,163425692,166433269,169423686,172397279,175354374,178295291,181220338,184129815,187024012,189903210,192767680,195617685,198453477,201275301,204083392,206877975,209659268,212427482,215182817,217925468,220655620,223373452,226079137,228772839,231454717,234124923,236783603,239430899,242066944,244691869,247305797,249908849,252501140,255082780,257653876,260214529,262764838,265304899,267834801,270354634,272864481,275364425,277854545,280334916,282805612,285266705,287718262,290160352,292593037,295016380,297430443,299835284,302230959,304617526,306995036,309363544,311723100,314073755,316415556,318748552,321072789,323388313,325695168,327993397,330283043,332564149,334836755,337100901,339356629,341603975,343842980,346073681,348296115,350510319,352716329,354914182,357103913,359285556,361459147,363624720,365782308,367931946,370073667,372207503,374333488,376451653,378562032,380664656,382759557,384846767,386926316,388998237,391062560,393119315,395168534,397210248,399244485,401271277,403290654,405302645,407307281,409304591,411294604,413277349,415252857,417221157,419182276,421136245,423083092,425022846,426955536,428881190,430799836,432711503,434616219,436514013,438404912,440288944,442166138,444036520,445900119,447756963,449607078,451450492,453287233,455117327,456940803,458757686,460568004,462371784,464169053,465959836,467744162,469522055,471293544,473058653,474817409,476569839,478315968,480055822,481789428,483516810,485237995,486953007,488661874,490364618,492061267,493751846,495436378,497114890,498787405,500453950,502114548,503769224,505418002,507060907,508697964,510329195,511954626,513574280,515188181,516796353,518398819,519995603,521586729,523172219,524752098,526326387,527895110,529458291,531015951,532568113,534114801,535656036,537191842,538722239,540247252,541766900,543281207,544790195,546293885,547792299,549285458,550773384,552256098,553733622,555205976,556673182,558135261,559592234,561044120,562490942,563932719],[0,2903600,6035765,9341105,12777497,16312574,19921217,23583746,27284595,31011352,34754041,38504594,42256445,46004232,49743561,53470831,57183085,60877908,64553330,68207762,71839928,75448827,79033685,82593923,86129130,89639039,93123502,96582477,100016011,103424222,106807294,110165463,113499009,116808247,120093522,123355201,126593670,129809329,133002585,136173855,139323556,142452107,145559926,148647428,151715021,154763110,157792090,160802352,163794273,166768225,169724568,172663654,175585823,178491405,181380720,184254077,187111776,189954106,192781344,195593760,198391614,201175154,203944621,206700246,209442252,212170853,214886256,217588657,220278248,222955211,225619723,228271953,230912063,233540210,236156545,238761212,241354350,243936093,246506571,249065906,251614220,254151627,256678237,259194159,261699494,264194344,266678803,269152965,271616920,274070755,276514552,278948395,281372361,283786527,286190967,288585753,290970954,293346639,295712873,298069721,300417246,302755507,305084565,307404477,309715300,312017089,314309899,316593782,318868790,321134973,323392383,325641066,327881072,330112447,332335237,334549488,336755245,338952552,341141452,343321987,345494201,347658134,349813827,351961322,354100658,356231874,358355011,360470106,362577197,364676324,366767523,368850831,370926286,372993923,375053779,377105891,379150293,381187021,383216109,385237594,387251509,389257889,391256767,393248178,395232156,397208733,399177943,401139819,403094395,405041702,406981773,408914640,410840336,412758893,414670342,416574715,418472043,420362358,422245691,424122073,425991535,427854107,429709820,431558705,433400792,435236110,437064690,438886562,440701755,442510300,444312225,446107559,447896333,449678574,451454313,453223577,454986395,456742796,458492809,460236460,461973780,463704795,465429533,467148023,468860291,470566366,472266274,473960043,475647700,477329272,479004786,480674268,482337746,483995245,485646792,487292413,488932134,490565982,492193982,493816159,495432540,497043150,498648013,500247157,501840605,503428382,505010514,506587025,508157939,509723282,511283077,512837350,514386123,515929421,517467268,518999687,520526703,522048338,523564617,525075562,526581196,528081543,529576626,531066467,532551089,534030514,535504766,536973866,538437836,539896699,541350477,542799191,544242864,545681516,547115170,548543847,549967568,551386354,552800226,554209206,555613314]],"base":[659510,23204032,943601556,30048766,2486135],"cond":[[1233756,18174040,952503311,26022991,2065902],[516546,26872492,943925226,26204538,2481198],[665732,23211992,944912681,28811043,2398552],[571152,20235471,904734158,72640830,1818388],[548033,23157955,910359946,21978022,43956044]]},{"code":[25634,181898],"hit":[[0,0,0,80985,269698,571769,993242,1541166,2219920,3030240,3969656,5033373,6215133,7507891,8904298,10397024,11978961,13643341,15383801,17194400,19069630,21004394,22993988,25034075,27120658,29250052,31418859,33623939,35862396,38131547,40428911,42752187,45099241,47468088,49856887,52263920,54687590,57126404,59578972,62043995,64520258,67006624,69502030,72005480,74516040,77032836,79555046,82081899,84612672,87146684,89683297,92221909,94761957,97302907,99844261,102385547,104926321,107466168,110004692,112541524,115076315,117608736,120138477,122665246,125188767,127708782,130225045,132737326,135245409,137749088,140248171,142742477,145231833,147716081,150195067,152668650,155136696,157599078,160055679,162506388,164951099,167389717,169822148,172248308,174668116,177081498,179488384,181888709,184282412,186669437,189049732,191423249,193789944,196149775,198502705,200848700,203187728,205519761,207844773,210162741,212473644,214777465,217074187,219363796,221646282,223921633,226189843,228450905,230704814,232951568,235191166,237423608,239648894,241867029,244078016,246281861,248478570,250668150,252850611,255025961,257194212,259355374,261509460,263656483,265796457,267929396,270055315,272174230,274286158,276391115,278489120,280580190,282664343,284741599,286811978,288875498,290932181,292982047,295025117,297061412,299090954,301113764,303129865,305139280,307142030,309138139,311127629,313110524,315086847,317056622,319019872,320976621,322926893,324870713,326808103,328739088,330663693,332581942,334493859,336399469,338298796,340191864,342078699,343959324,345833764,347702044,349564188,351420222,353270168,355114052,356951899,358783732,360609577,362429457,364243396,366051420,367853552,369649817,371440237,373224839,375003645,376776680,378543966,380305529,382061391,383811577,385556110,387295012,389028309,390756022,392478175,394194791,395905893,397611504,399311647,401006344,402695619,404379493,406057988,407731128,409398935,411061430,412718635,414370573,416017265,417658733,419294999,420926083,422552008,424172794,425788463,427399036,429004533,430604976,432200385,433790781,435376184,436956615,438532094,440102641,441668277,443229021,444784893,446335913,447882100,449423475,450960056,452491863,454018915,455541231,457058831,458571732,460079955,461583518,463082438,464576736,466066429,467551535,469032073,470508061,471979516],[0,0,0,1093294,2860108,5007759,7367896,9849643,12403973,15004350,17636304,20291908,22966780,25658454,28365467,31086862,33821911,36569967,39330390,42102514,44885634,47679008,50481865,53293408,56112831,58939323,61772076,64610291,67453186,70299994,73149975,76002408,78856601,81711886,84567625,87423203,90278035,93131562,95983250,98832590,101679100,104522321,107361814,110197168,113027987,115853901,118674557,121489621,124298779,127101731,129898197,132687912,135470626,138246102,141014120,143774472,146526963,149271408,152007638,154735492,157454820,160165484,162867352,165560306,168244234,170919033,173584608,176240872,178887746,181525156,184153037,186771329,189379979,191978939,194568167,197147626,199717284,202277114,204827094,207367205,209897432,212417767,214928202,217428734,219919364,222400094,224870932,227331886,229782968,232224193,234655577,237077139,239488902,241890887,244283119,246665627,249038438,251401581,253755090,256098996,258433334,260758140,263073449,265379299,267675729,269962778,272240487,274508897,276768049,279017985,281258749,283490385,285712935,287926446,290130961,292326525,294513186,296690987,298859976,301020198,303171701,305314530,307448733,309574356,311691446,313800050,315900215,317991988,320075416,322150546,324217424,326276097,328326612,330369016,332403354,334429672,336448018,338458436,340460973,342455674,344442584,346421748,348393212,350357019,352313215,354261843,356202948,358136572,360062760,361981555,363892999,365797136,367694007,369583655,371466121,373341446,375209673,377070843,378924994,380772169,382612407,384445748,386272232,388091897,389904783,391710928,393510370,395303148,397089299,398868861,400641871,402408365,404168381,405921955,407669122,409409919,411144380,412872541,414594437,416310103,418019572,419722879,421420058,423111142,424796164,426475157,428148154,429815187,431476289,433131491,434780825,436424323,438062015,439693932,441320105,442940565,444555342,446164464,447767963,449365867,450958206,452545008,454126302,455702117,457272481,458837422,460396967,461951145,463499982,465043506,466581743,468114721,469642465,471165003,472682359,474194560,475701632,477203600,478700489,480192324,481679130,483160932,484637755,486109621,487576557,489038585,490495729,491948012,493395459,494838092,496275934,497709009,499137338,500560944,501979850,503394077,504803648,506208584,507608907,509004639,510395801],[0,132306,423875,868076,1458497,2188942,3053425,4046168,5161595,6394329,7739181,9191153,10745427,12397364,14142495,15976517,17895291,19894832,21971307,24121031,26340458,28626181,30974925,33383542,35849008,38368417,40938979,43558013,46222947,48931310,51680730,54468931,57293729,60153029,63044818,65967170,68918234,71896235,74899473,77926316,80975202,84044631,87133167,90239434,93362112,96499938,99651702,102816245,105992455,109179271,112375674,115580690,118793387,122012870,125238288,128468822,131703691,134942147,138183475,141426991,144672043,147918005,151164281,154410300,157655517,160899413,164141489,167381273,170618311,173852170,177082440,180308727,183530656,186747871,189960030,193166809,196367900,199563009,202751855,205934174,209109711,212278226,215439491,218593288,221739412,224877667,228007868,231129840,234243415,237348437,240444758,243532235,246610738,249680139,252740322,255791175,258832594,261864480,264886741,267899291,270902050,273894941,276877894,279850844,282813730,285766496,288709089,291641462,294563571,297475374,300376836,303267924,306148607,309018858,311878653,314727973,317566797,320395112,323212903,326020161,328816876,331603042,334378656,337143716,339898220,342642171,345375573,348098429,350810748,353512537,356203805,358884564,361554826,364214605,366863914,369502771,372131192,374749195,377356800,379954025,382540892,385117423,387683639,390239565,392785224,395320641,397845840,400360849,402865693,405360400,407844997,410319512,412783974,415238411,417682854,420117332,422541874,424956513,427361278,429756200,432141312,434516645,436882230,439238100,441584288,443920826,446247747,448565085,450872871,453171139,455459924,457739258,460009175,462269710,464520895,466762765,468995354,471218696,473432825,475637775,477833581,480020277,482197898,484366476,486526048,488676646,490818306,492951062,495074948,497189999,499296248,501393730,503482478,505562529,507633914,509696669,511750827,513796423,515833490,517862062,519882172,521893856,523897146,525892075,527878678,529856988,531827038,533788861,535742491,537687961,539625303,541554551,543475737,545388894,547294055,549191252,551080519,552961886,554835386,556701053,558558916,560409010,562251365,564086012,565912985,567732314,569544031,571348166,573144752,574933820,576715400,578489523,580256220,582015522,583767459,585512062,587249361,588979386,590702168,592417736,594126120],[0,125727,565406,1287909,2265235,3472189,4886083,6486480,8254959,10174906,12231330,14410693,16700765,19090490,21569863,24129832,26762192,29459509,32215039,35022660,37876812,40772439,43704945,46670144,49664224,52683710,55725433,58786501,61864270,64956327,68060462,71174656,74297059,77425976,80559853,83697268,86836913,89977590,93118198,96257726,99395248,102529909,105660926,108787580,111909209,115025206,118135013,121238117,124334047,127422373,130502698,133574659,136637924,139692191,142737180,145772640,148798338,151814067,154819635,157814869,160799615,163773733,166737096,169689594,172631126,175561604,178480952,181389102,184285997,187171588,190045835,192908705,195760170,198600213,201428820,204245982,207051699,209845971,212628807,215400218,218160220,220908831,223646073,226371973,229086559,231789862,234481916,237162756,239832421,242490951,245138388,247774775,250400157,253014581,255618094,258210745,260792583,263363660,265924026,268473734,271012838,273541390,276059445,278567056,281064279,283551169,286027782,288494172,290950397,293396510,295832570,298258631,300674749,303080981,305477382,307864009,310240916,312608160,314965795,317313877,319652461,321981601,324301352,326611768,328912903,331204811,333487544,335761156,338025699,340281226,342527789,344765439,346994227,349214205,351425422,353627930,355821777,358007014,360183689,362351850,364511547,366662826,368805736,370940323,373066635,375184716,377294615,379396374,381490041,383575660,385653275,387722930,389784669,391838535,393884570,395922818,397953321,399976119,401991256,403998771,405998705,407991100,409975993,411953426,413923438,415886067,417841353,419789332,421730044,423663526,425589815,427508948,429420962,431325894,433223778,435114651,436998548,438875505,440745556,442608735,444465077,446314616,448157386,449993419,451822749,453645409,455461431,457270848,459073691,460869992,462659784,464443096,466219960,467990407,469754467,471512170,473263547,475008627,476747440,478480015,480206381,481926567,483640601,485348513,487050330,488746079,490435790,492119489,493797204,495468962,497134790,498794714,500448761,502096958,503739331,505375904,507006706,508631760,510251092,511864728,513472692,515075010,516671706,518262804,519848329,521428305,523002757,524571707,526135179,527693198,529245786,530792967,532334763,533871197,535402293,536928073,538448558,539963772,541473737,542978474,544478005],[0,185288,741962,1625591,2796985,4221692,5869475,7713812,9731428,11901878,14207180,16631489,19160820,21782809,24486501,27262175,30101189,32995849,35939293,38925393,41948668,45004210,48087621,51194950,54322651,57467533,60626724,63797635,66977934,70165513,73358472,76555091,79753815,82953238,86152085,89349203,92543545,95734162,98920194,102100860,105275451,108443323,111603891,114756626,117901046,121036713,124163230,127280238,130387412,133484455,136571100,139647107,142712258,145766356,148809227,151840712,154860670,157868976,160865520,163850203,166822940,169783657,172732290,175668785,178593096,181505187,184405029,187292599,190167882,193030869,195881556,198719945,201546043,204359861,207161415,209950724,212727811,215492703,218245430,220986025,223714523,226430962,229135384,231827830,234508345,237176975,239833770,242478779,245112053,247733645,250343608,252941999,255528872,258104285,260668296,263220964,265762347,268292505,270811500,273319392,275816242,278302112,280777064,283241160,285694463,288137036,290568940,292990240,295400997,297801275,300191136,302570643,304939860,307298848,309647669,311986387,314315063,316633759,318942536,321241457,323530581,325809970,328079685,330339785,332590331,334831381,337062995,339285233,341498152,343701810,345896266,348081576,350257798,352424988,354583202,356732496,358872925,361004544,363127408,365241571,367347086,369444006,371532385,373612275,375683728,377746794,379801526,381847974,383886189,385916219,387938115,389951925,391957698,393955483,395945326,397927275,399901378,401867680,403826228,405777067,407720243,409655801,411583784,413504238,415417205,417322730,419220854,421111621,422995073,424871251,426740198,428601953,430456558,432304053,434144479,435977873,437804277,439623729,441436267,443241930,445040755,446832780,448618043,450396580,452168428,453933623,455692201,457444198,459189649,460928589,462661053,464387075,466106690,467819931,469526831,471227425,472921745,474609823,476291692,477967385,479636933,481300368,482957721,484609023,486254305,487893598,489526932,491154337,492775843,494391479,496001275,497605260,499203463,500795912,502382636,503963664,505539022,507108739,508672842,510231359,511784316,513331741,514873660,516410100,517941087,519466646,520986805,522501588,524011021,525515129,527013937,528507471,529995754,531478812,532956668,534429348,535896874,537359271,538816562,540268771,541715921]],"base":[16769840,922016696,57872744,3208415,132306],"cond":[[20093224,924060778,52755826,2919381,170792],[16807018,923786632,56210547,3068510,127293],[15287106,895534910,86361121,2680783,136080],[15259108,881811748,48355425,54573720,0],[21647961,887082198,59523810,0,31746032]]},{"code":[191880,82322],"hit":[[0,0,0,0,0,0,3016,14828,42418,92761,172166,286012,438693,633678,873608,1160417,1495435,1879490,2312996,2796025,3328372,3909606,4539114,5216140,5939811,6709166,7523176,8380761,9280801,10222157,11203670,12224178,13282516,14377528,15508066,16672997,17871205,19101592,20363084,21654626,22975191,24323773,25699393,27101099,28527961,29979078,31453572,32950594,34469316,36008937,37568680,39147792,40745543,42361225,43994153,45643665,47309118,48989891,50685381,52395007,54118205,55854430,57603154,59363867,61136075,62919299,64713079,66516966,68330527,70153345,71985013,73825140,75673347,77529266,79392543,81262834,83139805,85023136,86912515,88807639,90708217,92613967,94524614,96439895,98359551,100283335,102211005,104142330,106077084,108015047,109956008,111899762,113846109,115794858,117745822,119698820,121653676,123610220,125568289,127527722,129488365,131450067,133412683,135376072,137340098,139304627,141269532,143234686,145199970,147165266,149130461,151095442,153060105,155024344,156988059,158951152,160913528,162875095,164835763,166795446,168754060,170711523,172667755,174622680,176576222,178528311,180478874,182427843,184375154,186320740,188264540,190206492,192146539,194084622,196020687,197954679,199886546,201816238,203743705,205668899,207591775,209512286,211430389,213346041,215259202,217169832,219077891,220983342,222886148,224786275,226683687,228578350,230470234,232359305,234245535,236128892,238009349,239886878,241761451,243633043,245501627,247367181,249229678,251089098,252945417,254798613,256648666,258495555,260339260,262179763,264017045,265851088,267681875,269509388,271333613,273154533,274972133,276786399,278597316,280404871,282209051,284009843,285807234,287601214,289391770,291178892,292962568,294742790,296519547,298292829,300062629,301828936,303591743,305351042,307106825,308859084,310607814,312353006,314094655,315832755,317567299,319298283,321025700,322749547,324469818,326186509,327899615,329609133,331315059,333017389,334716121,336411250,338102775,339790692,341475000,343155695,344832777,346506242,348176091,349842320,351504929,353163917,354819283,356471026,358119145,359763641,361404513,363041760,364675383,366305382,367931757,369554510,371173639,372789147,374401034,376009302,377613950,379214981,380812396,382406197,383996384],[0,0,0,0,246261,736876,1443500,2321583,3332422,4444625,5634762,6885788,8185620,9525801,10900471,12305590,13738373,15196890,16679780,18186055,19714966,21265907,22838358,24431839,26045887,27680042,29333831,31006772,32698366,34408099,36135447,37879872,39640828,41417765,43210129,45017365,46838917,48674237,50522776,52383997,54257367,56142363,58038472,59945191,61862027,63788501,65724144,67668500,69621124,71581584,73549462,75524349,77505852,79493587,81487185,83486285,85490541,87499618,89513189,91530942,93552572,95577788,97606306,99637854,101672167,103708992,105748083,107789203,109832125,111876627,113922499,115969536,118017540,120066321,122115696,124165490,126215531,128265656,130315708,132365534,134414988,136463929,138512221,140559733,142606340,144651920,146696357,148739537,150781354,152821702,154860481,156897595,158932952,160966460,162998035,165027593,167055055,169080344,171103387,173124111,175142449,177158335,179171706,181182501,183190662,185196131,187198856,189198784,191195864,193190050,195181294,197169552,199154782,201136942,203115993,205091897,207064617,209034120,211000370,212963337,214922988,216879295,218832228,220781761,222727867,224670522,226609700,228545380,230477538,232406154,234331208,236252680,238170551,240084804,241995422,243902388,245805687,247705305,249601227,251493440,253381931,255266688,257147699,259024953,260898440,262768150,264634073,266496200,268354524,270209036,272059728,273906593,275749626,277588818,279424166,281255663,283083303,284907083,286726998,288543043,290355216,292163512,293967928,295768462,297565111,299357872,301146744,302931725,304712813,306490008,308263307,310032710,311798217,313559827,315317539,317071355,318821274,320567296,322309423,324047654,325781991,327512435,329238987,330961648,332680420,334395305,336106305,337813421,339516656,341216012,342911491,344603096,346290829,347974694,349654692,351330827,353003103,354671521,356336086,357996800,359653668,361306693,362955878,364601227,366242745,367880434,369514299,371144344,372770573,374392990,376011600,377626406,379237414,380844628,382448052,384047691,385643549,387235632,388823944,390408490,391989275,393566304,395139582,396709113,398274904,399836959,401395283,402949882,404500761,406047925,407591380,409131130,410667183,412199542,413728214,415253205,416774519,418292162,419806141,421316461,422823127],[0,0,29064,97178,212978,383888,616230,915335,1285641,1730783,2253675,2856581,3541190,4308673,5159743,6094702,7113491,8215736,9400777,10667712,12015426,13442617,14947827,16529460,18185809,19915068,21715357,23584731,25521199,27522731,29587274,31712758,33897108,36138248,38434112,40782646,43181819,45629618,48124063,50663201,53245117,55867930,58529798,61228918,63963532,66731922,69532413,72363377,75223227,78110423,81023468,83960910,86921341,89903398,92905759,95927147,98966325,102022098,105093312,108178853,111277646,114388652,117510872,120643343,123785134,126935353,130093138,133257662,136428128,139603771,142783853,145967670,149154540,152343813,155534862,158727086,161919912,165112785,168305176,171496579,174686508,177874498,181060102,184242896,187422472,190598439,193770426,196938075,200101048,203259019,206411679,209558731,212699894,215834898,218963488,222085419,225200459,228308387,231408993,234502077,237587448,240664928,243734344,246795534,249848345,252892632,255928256,258955088,261973004,264981889,267981633,270972133,273953292,276925020,279887231,282839845,285782788,288715989,291639384,294552912,297456516,300350146,303233753,306107292,308970725,311824013,314667123,317500026,320322693,323135101,325937228,328729055,331510567,334281750,337042593,339793086,342533224,345263001,347982414,350691463,353390149,356078475,358756444,361424064,364081340,366728283,369364902,371991210,374607218,377212942,379808395,382393595,384968558,387533304,390087850,392632218,395166428,397690501,400204461,402708330,405202133,407685893,410159637,412623390,415077177,417521027,419954967,422379023,424793226,427197602,429592182,431976994,434352069,436717437,439073128,441419173,443755603,446082449,448399743,450707517,453005802,455294631,457574036,459844049,462104703,464356031,466598066,468830841,471054388,473268742,475473936,477670002,479856975,482034887,484203773,486363665,488514599,490656607,492789722,494913980,497029412,499136054,501233938,503323099,505403570,507475385,509538577,511593180,513639227,515676752,517705789,519726371,521738531,523742302,525737719,527724813,529703618,531674168,533636494,535590631,537536611,539474466,541404230,543325935,545239613,547145298,549043021,550932814,552814710,554688741,556554939,558413336,560263963,562106853,563942036,565769545,567589411,569401665,571206338,573003462,574793067],[0,0,29471,95404,203613,358882,565097,825352,1142057,1517023,1951542,2446455,3002215,3618942,4296466,5034374,5832045,6688682,7603342,8574958,9602366,10684318,11819504,13006564,14244101,15530691,16864897,18245271,19670365,21138736,22648951,24199593,25789260,27416576,29080186,30778760,32510999,34275631,36071415,37897138,39751622,41633719,43542313,45476318,47434681,49416382,51420429,53445861,55491748,57557191,59641315,61743279,63862265,65997486,68148177,70313602,72493048,74685828,76891277,79108752,81337633,83577324,85827245,88086839,90355569,92632914,94918374,97211466,99511721,101818691,104131942,106451053,108775621,111105256,113439581,115778235,118120866,120467137,122816722,125169307,127524589,129882275,132242084,134603742,136966988,139331568,141697237,144063761,146430910,148798467,151166219,153533961,155901497,158268637,160635196,163000997,165365870,167729650,170092178,172453299,174812865,177170734,179526767,181880832,184232798,186582543,188929946,191274892,193617269,195956969,198293889,200627927,202958988,205286977,207611805,209933384,212251631,214566463,216877804,219185578,221489711,223790133,226086777,228379577,230668470,232953396,235234295,237511111,239783789,242052277,244316523,246576480,248832100,251083338,253330149,255572492,257810325,260043611,262272312,264496390,266715812,268930544,271140553,273345809,275546281,277741943,279932764,282118721,284299787,286475937,288647149,290813401,292974671,295130938,297282183,299428388,301569535,303705606,305836586,307962458,310083209,312198824,314309290,316414594,318514725,320609671,322699421,324783966,326863295,328937401,331006274,333069907,335128293,337181425,339229296,341271902,343309236,345341293,347368070,349389563,351405767,353416680,355422299,357422622,359417647,361407372,363391796,365370918,367344738,369313255,371276470,373234383,375186995,377134307,379076320,381013036,382944457,384870585,386791422,388706972,390617236,392522219,394421923,396316353,398205512,400089405,401968035,403841407,405709526,407572397,409430025,411282415,413129573,414971504,416808215,418639710,420465997,422287082,424102970,425913670,427719187,429519529,431314702,433104714,434889571,436669283,438443855,440213297,441977615,443736817,445490913,447239909,448983814,450722637,452456385,454185069,455908695,457627274,459340813,461049322,462752810],[0,0,43453,137040,285668,492880,761151,1092117,1486747,1945476,2468310,3054909,3704652,4416689,5189987,6023363,6915515,7865050,8870498,9930339,11043010,12206924,13420479,14682067,15990083,17342933,18739037,20176838,21654801,23171420,24725222,26314763,27938638,29595475,31283941,33002738,34750607,36526329,38328720,40156635,42008965,43884639,45782622,47701912,49641546,51600589,53578144,55573343,57585350,59613359,61656594,63714306,65785774,67870304,69967226,72075898,74195699,76326032,78466322,80616015,82774579,84941501,87116287,89298462,91487568,93683166,95884830,98092154,100304743,102522220,104744221,106970395,109200404,111433924,113670642,115910257,118152477,120397025,122643630,124892035,127141989,129393252,131645592,133898787,136152621,138406889,140661390,142915933,145170332,147424410,149677994,151930920,154183027,156434162,158684177,160932930,163180283,165426103,167670263,169912640,172153114,174391573,176627905,178862005,181093769,183323101,185549903,187774086,189995560,192214241,194430046,196642896,198852716,201059431,203262972,205463270,207660259,209853876,212044061,214230753,216413898,218593440,220769327,222941508,225109935,227274561,229435341,231592232,233745191,235894178,238039156,240180086,242316933,244449662,246578242,248702638,250822822,252938764,255050436,257157811,259260862,261359565,263453896,265543833,267629353,269710435,271787060,273859207,275926860,277989999,280048609,282102673,284152177,286197105,288237444,290273180,292304301,294330796,296352652,298369860,300382408,302390288,304393491,306392008,308385832,310374954,312359367,314339066,316314044,318284296,320249816,322210600,324166643,326117941,328064491,330006290,331943334,333875622,335803150,337725917,339643922,341557163,343465640,345369352,347268298,349162478,351051894,352936544,354816430,356691553,358561915,360427515,362288357,364144442,365995773,367842351,369684179,371521260,373353597,375181193,377004051,378822175,380635568,382444235,384248179,386047404,387841915,389631716,391416812,393197207,394972907,396743917,398510241,400271885,402028854,403781155,405528791,407271771,409010098,410743780,412472822,414197231,415917013,417632174,419342721,421048660,422749999,424446744,426138901,427826478,429509482,431187920,432861799,434531127,436195911,437856157,439511875,441163071,442809752,444451927,446089604]],"base":[919672729,72968336,7157107,201827,0],"cond":[[921885527,70996866,6928641,188966,0],[894824866,98632219,6327254,215661,0],[890315345,64507799,44542329,634527,0],[861067504,77969649,22501308,38461538,0],null]}];
+const stages=[[[5,405,8184,8453,8453],[5,135,7845,8306,8332,8344,8349,8354,8354]],[[25,1555,8351,8453,8453],[25,1349,8207,8368,8372,8374,8374]],[[188,6489,8440,8453,8453],[188,6388,8424,8445,8445]]];
+
+const vs=`#version 300 es
+precision highp float;
+layout(location=0) in vec3 pos;
+layout(location=1) in vec3 nor;
+layout(location=2) in float kind;
+layout(location=3) in float serial;
+uniform vec2 scale,offset;
+out vec3 p,n;
+flat out int type,idx;
+void main(){
+  p=pos;n=nor;type=int(kind+.5);idx=int(serial+.5);
+  float w=1.-pos.z*.052;
+  gl_Position=vec4(pos.xy*scale+offset*w,-pos.z*.1,w);
+}`;
+const fs=`#version 300 es
+precision highp float;
+precision highp int;
+in vec3 p,n;
+flat in int type,idx;
+uniform vec3 beads[9];
+uniform int focus,mark;
+uniform ivec2 collision;
+uniform sampler2D digits;
+uniform float radiance;
+out vec4 outColor;
+float sat(float x){return clamp(x,0.,1.);}
+float panel(vec3 r,vec3 d,vec2 sz,float blur){
+ vec3 z=normalize(d),x=normalize(cross(vec3(0,1,0),z)),y=cross(z,x);
+ vec2 b=abs(vec2(dot(x,r),dot(y,r)))-sz;
+ return smoothstep(.22,.53,dot(r,z))*(1.-smoothstep(-blur,blur,max(b.x,b.y)));
+}
+float grain(vec2 uv){return fract(52.982*fract(dot(uv,vec2(.06711056,.00583715))));}
+void main(){
+ vec3 N=normalize(n),V=normalize(vec3(0.,0.,19.23)-p);
+ vec3 L=normalize(vec3(-.5,.82,.62));
+ float occ=0.,shade=1.;
+ for(int j=0;j<9;j++){
+   if(idx==j)continue;
+   vec3 b=beads[j]-p;float d=length(b),v=sat(dot(N,b)/d);
+   occ+=v*min(.89,.154/(d*d));
+   float a=dot(L,b);
+   shade*=1.-.86*smoothstep(.04,.35,a)*(1.-smoothstep(.17,.48+.085*max(0.,a),length(b-L*a)));
+ }
+ float ao=max(.1,exp(-1.27*occ));
+ float nv=sat(dot(N,V)),nl=sat(dot(N,L));
+ vec3 R=reflect(-V,N);
+ float rim=pow(1.-nv,3.);
+ vec3 albedo=type==0?vec3(.92,.244,.042):type==1?vec3(.065,.304,.425):vec3(.29,.376,.48);
+ vec3 key=vec3(1.15,1.11,1.03)*nl*shade;
+ vec3 bounce=vec3(.24,.33,.54)*sat(dot(N,normalize(vec3(.77,.07,.42))));
+ vec3 sky=vec3(.102,.159,.215)*(.72+.64*N.y);
+ float top=panel(R,vec3(-.45,.83,.53),vec2(.605,.21),.105);
+ float left=panel(R,vec3(-.91,.15,.04),vec2(.15,.72),.09);
+ float right=panel(R,vec3(.89,.38,-.51),vec2(.084,.82),.094);
+ float base=panel(R,vec3(.04,-.87,-.54),vec2(.48,.143),.13);
+ float strip=panel(R,vec3(.62,.32,.63),vec2(.077,.44),.065);
+ vec3 spec=top*vec3(.81,.843,.92)*shade+left*vec3(.51,.62,.8)+right*vec3(.38,.75,1.)+
+           strip*vec3(.6,.75,.835)*.63+base*vec3(.73,.32,.10);
+ float spot=pow(sat(dot(N,normalize(V+L))),114.);
+ vec3 col=albedo*(sky+key+bounce+.08)*ao;
+ col+=spec*(type==2?.84:.41)*ao+vec3(.69,.68,.58)*spot*shade*ao;
+ col+=mix(vec3(.193,.325,.535),albedo,.39)*rim*(1.2+.4*N.y)*ao;
+ if(type<=1){
+   col+=albedo*(.055+.19*pow(sat(-.6*N.y+.4*N.x),3.))*ao;
+   col+=vec3(.009,.017,.024)*pow(1.-nv,1.54);
+   if(idx==focus)col+=vec3(.42,.86,.99)*(.13+.97*rim);
+   if(idx==collision.x||idx==collision.y)col=mix(col,vec3(1.52,.068,.021)*(.51+nl),.79);
+ }
+ if(type==4)col=vec3(.11,.69,.94)*(.43+.7*nv);
+ if(type==5)col=vec3(.18,1.45,.89)*(.6+.72*nv);
+ if(type==3)col=vec3(1.33,.51,.088)*(.54+.7*nv)*radiance;
+ col=col/(.96+.29*col);
+ col=pow(max(col,vec3(0)),vec3(1./2.2));
+ col+=.019*(grain(gl_FragCoord.xy)-.5);
+ if(type<=1){
+   vec3 look=normalize(vec3(0.,0.,19.23)-beads[idx]);
+   vec3 dx=normalize(cross(vec3(0,1,0),look)),dy=cross(look,dx);
+   vec2 uv=vec2(dot(N,dx),-dot(N,dy));
+   float d=length(uv),aa=max(.006,.53*fwidth(d));
+   float glyph=texture(digits,(clamp(uv/.81+.5,0.,1.)+vec2(float(idx),0.))/vec2(9.,1.)).r;
+   if(dot(N,look)>0.){
+     if(idx==focus){
+       float arc=abs(d-.896);
+       col=mix(col,vec3(.58,.95,1.),(1.-smoothstep(.017,.017+aa,arc))*.95);
+     }
+     if(mark==1){
+       vec3 cap=type==0?vec3(1.,.926,.756):vec3(.828,.932,.981);
+       float mask=1.-smoothstep(.329-aa,.329+aa,d);
+       vec3 face=mix(cap*(.895+.1*nv),vec3(.082,.119,.139),glyph);
+       col=mix(col,face,mask);
+     }
+   }
+ }
+ outColor=vec4(col,1.);
+}`;
+const screenVS=`#version 300 es
+out vec2 uv;
+void main(){
+ uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
+ gl_Position=vec4(uv*2.-1.,0.,1.);
+}`;
+const screenFS=`#version 300 es
+precision highp float;
+in vec2 uv;
+uniform vec2 orientation,size;
+out vec4 outColor;
+void main(){
+ vec2 q=uv-.5-.5*orientation; q.x*=size.x/size.y;
+ float g=exp(-dot(q,q)*5.1);
+ float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+ vec3 c=mix(vec3(.044,.058,.082),vec3(.097,.142,.188),g);
+ c+=.018*uv.y+vec3(.02,.026,.032)*exp(-length(q+vec2(.13,-.19))*4.5);
+ outColor=vec4(c+(grain-.5)*.016,1.);
+}`;
+const sub=(a,b)=>a.map((x,k)=>x-b[k]);
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const unit=v=>{const l=hypot(...v)||1;return v.map(w=>w/l)};
+const addScaled=(p,d,h)=>p.map((v,k)=>v+d[k]*h);
+const lerp3=(p,q,f)=>p.map((v,k)=>mix(v,q[k],f));
+function renderer(canvas){
+ const gl=canvas.getContext('webgl2',{antialias:true,alpha:false,preserveDrawingBuffer:false});
+ if(!gl)throw Error('需要支持 WebGL2 的浏览器。');
+ function make(a,b){
+   const program=gl.createProgram(),U={};
+   for(const [src,type] of [[a,gl.VERTEX_SHADER],[b,gl.FRAGMENT_SHADER]]){
+     const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);
+     if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));
+     gl.attachShader(program,sh);gl.deleteShader(sh);
+   }
+   gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+   for(let i=0;i<gl.getProgramParameter(program,gl.ACTIVE_UNIFORMS);i++){
+     const name=gl.getActiveUniform(program,i).name;
+     U[name.split('[')[0]]=gl.getUniformLocation(program,name);
+   }
+   return {program,U};
+ }
+ const main=make(vs,fs),back=make(screenVS,screenFS);
+ const atlas=document.createElement('canvas');atlas.width=9*128;atlas.height=128;
+ const ctx=atlas.getContext('2d');ctx.fillStyle='#000';ctx.fillRect(0,0,atlas.width,128);
+ ctx.fillStyle='#fff';ctx.font='bold 87px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';
+ for(let i=0;i<N;i++)ctx.fillText(i+1,i*128+64,68);
+ const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,atlas);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
+ const vao=gl.createVertexArray(),vb=gl.createBuffer(),ib=gl.createBuffer();
+ gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);
+ for(const [k,n,off] of [[0,3,0],[1,3,12],[2,1,24],[3,1,28]]){
+   gl.enableVertexAttribArray(k);gl.vertexAttribPointer(k,n,gl.FLOAT,false,32,off);
+ }
+ const data=new Float32Array(8*36000),indices=new Uint16Array(200000);
+ let pos,count;
+ function vertex(x,y,z,a,b,c,type,idx){
+   const i=pos*8;data[i]=x;data[i+1]=y;data[i+2]=z;data[i+3]=a;data[i+4]=b;data[i+5]=c;data[i+6]=type;data[i+7]=idx;pos++;
+ }
+ function face(a,b,c){indices[count++]=a;indices[count++]=b;indices[count++]=c}
+ const unitSphere=[];
+ for(let j=0;j<=32;j++)for(let i=0;i<48;i++){
+   const a=j*PI/32,b=i*PI/24;
+   unitSphere.push([sin(a)*cos(b),cos(a),sin(a)*sin(b)]);
+ }
+ function ball(p,r,type,idx){
+   const o=pos;
+   for(const [x,y,z] of unitSphere)vertex(p[0]+r*x,p[1]+r*y,p[2]+r*z,x,y,z,type,idx);
+   for(let j=0;j<32;j++)for(let i=0;i<48;i++){
+     const a=o+j*48+i,b=o+j*48+(i+1)%48;
+     face(a,b,b+48);face(a,b+48,a+48);
+   }
+ }
+ function rod(a,b,r,type,serial=10){
+   const v=unit(sub(b,a)),u=unit(cross(v,abs(v[1])<.8?[0,1,0]:[0,0,1])),w=cross(v,u),o=pos;
+   const n=type>=3?10:20;
+   for(let i=0;i<n;i++){
+     const k=2*PI*i/n,normal=u.map((x,j)=>cos(k)*x+sin(k)*w[j]);
+     for(const p of [a,b]){
+       const q=addScaled(p,normal,r);
+       vertex(q[0],q[1],q[2],...normal,type,serial);
+     }
+     const y=o+i*2,z=o+((i+1)%n)*2;
+     face(y,z,z+1);face(y,z+1,y+1);
+   }
+ }
+ function draw(points,links,conf){
+   const W=canvas.clientWidth,H=canvas.clientHeight;
+   const res=min(2,max(1.15,devicePixelRatio),sqrt(1900000/(W*H)));
+   const w=max(2,Math.round(W*res)),h=max(2,Math.round(H*res));
+   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+   const margin=W<310?7:16,panel=0;
+   const top=embed?10:(W<310?44:63),bottom=embed?10:(W<310?38:62);
+   const offset=[0,(bottom-top)/H];
+   const {yaw,pitch,zoom}=conf,c=cos(yaw),s=sin(yaw),a=cos(pitch),b=sin(pitch);
+   const center=conf.center;
+   const transformed=points.map(p=>{
+     const [x,y,z]=sub(p,center),u=z*c-x*s;
+     return [x*c+z*s,y*a-u*b,y*b+u*a];
+   });
+   const proj=conf.all.map(p=>{
+     const [x,y,z]=sub(p,center),u=z*c-x*s,d=1-.052*(y*b+u*a);
+     return [(x*c+z*s)/d,(y*a-u*b)/d];
+   });
+   const minmax=k=>[min(...proj.map(p=>p[k])),max(...proj.map(p=>p[k]))];
+   const [x,X]=minmax(0),[y,Y]=minmax(1);
+   const wide=W-panel-2*margin,tall=max(.3*H,H-top-bottom);
+   const unitPx=conf.unit||zoom*min(.97*wide/max(2.25,X-x+1.13),.94*tall/max(2.15,Y-y+1.16));
+   if(conf.measure)return unitPx;
+   const scale=[2*unitPx/W,2*unitPx/H];
+   const origin=[offset[0]-.5*(x+X)*scale[0],offset[1]-.5*(y+Y)*scale[1]];
+   pos=0;count=0;
+   for(let i=0;i<N;i++){
+     const h=conf.seq[i]==='H';
+     ball(transformed[i],.401,h?0:1,i);
+     if(i)rod(transformed[i-1],transformed[i],.084,2);
+   }
+   for(const [i,j,fresh] of links){
+     const p=transformed[i],q=transformed[j];
+     for(let z=0;z<3;z++){
+       const start=.392+.075*z;
+       rod(lerp3(p,q,start),lerp3(p,q,start+.055),fresh?.057:.039,fresh?5:3);
+     }
+   }
+   if(conf.axis){
+     const u=conf.axis,o=transformed[conf.focus];
+     const d=[u[0]*c+u[2]*s,u[1]*a-(u[2]*c-u[0]*s)*b,u[1]*b+(u[2]*c-u[0]*s)*a];
+     for(const sign of [-1,1])for(let j=0;j<8;j++){
+       const t=.394+.139*j;
+       rod(addScaled(o,d,t*sign),addScaled(o,d,(t+.1)*sign),.017,4);
+     }
+   }
+   if(pos>36000||count>indices.length)throw Error('绘制缓冲区超限');
+   gl.viewport(0,0,w,h);gl.clear(gl.DEPTH_BUFFER_BIT);
+   gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(null);gl.useProgram(back.program);
+   gl.uniform2fv(back.U.orientation,offset);gl.uniform2f(back.U.size,W,H);
+   gl.drawArrays(gl.TRIANGLES,0,3);
+   gl.enable(gl.DEPTH_TEST);gl.bindVertexArray(vao);gl.useProgram(main.program);
+   gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,pos*8),gl.DYNAMIC_DRAW);
+   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices.subarray(0,count),gl.DYNAMIC_DRAW);
+   const u=main.U;
+   gl.uniform2fv(u.offset,origin);gl.uniform2fv(u.scale,scale);
+   gl.uniform1i(u.digits,0);gl.uniform1i(u.mark,conf.numbers?1:0);gl.uniform2iv(u.collision,conf.hit||[-1,-1]);
+   gl.uniform3fv(u.beads,transformed.flat());gl.uniform1i(u.focus,conf.focus);gl.uniform1f(u.radiance,1.23);
+   gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,0);
+   return q=>{
+     const [x,y,z]=sub(q,center),r=z*c-x*s,depth=y*b+r*a,d=1-.052*depth;
+     return [(1+origin[0]+(x*c+z*s)*scale[0]/d)*W/2,(1-origin[1]-(y*a-r*b)*scale[1]/d)*H/2,unitPx*.393/d];
+   };
+ }
+ return {draw,check:()=>gl.getError()};
+}
+
+
+const $=k=>document.getElementById(k),qs=new URLSearchParams(location.search);
+const embed=qs.get('embed')==='1',reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
+document.body.classList.toggle('embed',embed);
+const param=(key,d,l,h)=>qs.has(key)&&Number.isFinite(+qs.get(key))?bound(+qs.get(key),l,h):d;
+const {round,floor}=Math;
+const tone=['#87d4ec','#f5b76e','#d5d9cf'],mint='#80e5b6',red='#ff9382',muted='#a5b2bc';
+const pct=(x,n=2)=>x>0&&x<.00005?'<0.005%':(100*x).toFixed(n)+'%';
+const num=v=>v>=0?'＋'+v:'−'+(-v);
+const state={k:round(param('piece',1,1,examples.length))-1,m:0,phase:0,extra:false,playing:false,
+ yaw:0,pitch:0,zoom:1,tab:round(param('tab',0,0,3)),step:round(param('step',12,1,240)),
+ grouping:round(param('group',0,0,2)),prior:0,coarse:round(param('coarse',0,0,2)),cold:qs.has('cold')?1:0,numbers:!qs.has('plain')};
+const L=landscape(),S=spectrum(L,seq),dialog=$('info');
+let sides=[],selected=[],panes=[],frames=[],projections=[],points=[],modeButtons=[],revision=0,handle=0,lost=0,clock=0,last=0;
+const queue=()=>{if(!handle&&!lost)handle=requestAnimationFrame(tick)};
+const current=()=>examples[state.k];
+function useView(){
+ const [yaw,pitch]=[[-.787,.61],[4.014,-.873],[3.665,-.873],[1.047,.524]][state.k];
+ Object.assign(state,{yaw,pitch,zoom:1});queue();
+}
+function info(m){
+ if(m.hit)return (m.kind==='重叠'?'终点重叠':'中途相碰')+' · '+pairText(m.hit);
+ if(!m.valid)return '原地不动';
+ const gain=m.added.map(pairText).join('、'),drop=m.lost.map(pairText).join('、');
+ return (gain?'新增 '+gain:'')+(drop?(gain?'，':'')+'断开 '+drop:'')||'接触关系不变';
+}
+function canContinue(){return !state.k&&[20,26,32].includes(state.m)}
+function focusMove(i){return !i&&state.extra?selected[1]:selected[i]}
+function stageFraction(i){return i&&state.extra?1:state.phase}
+function extraTurn(animate=true){
+ if(!canContinue())return;
+ state.extra=true;state.phase=0;
+ if(animate&&!reduced)play(true);else seek(1,true);
+}
+function play(on=!state.playing){
+ if(on&&state.phase>=1){state.phase=0;state.extra=false;}
+ state.playing=!!on;clock=state.phase*4.4;last=0;queue();
+}
+function seek(f,second=false){
+ state.extra=canContinue()&&second;state.phase=bound(f,0,1);state.playing=false;queue();
+}
+function icon(m){
+ return m.hit?['×','blocked']:!m.valid?['·','stay']:m.change>0?['+','up']:m.change<0?['−','down']:['=','stay'];
+}
+function choose(m,run=true){
+ state.m=bound(round(m),0,41);
+ selected=sides.map(side=>side.moves[state.m]);
+ const clouds=selected.map(move=>Array.from({length:21},(_,k)=>pose(move,k/20)).flat());
+ if(!state.k){
+   const together=clouds.flat();
+   clouds[0]=together;clouds[1]=together;
+ }
+ frames=clouds.map(all=>({all,center:[0,1,2].map(i=>.5*(min(...all.map(p=>p[i]))+max(...all.map(p=>p[i]))))}));
+ modeButtons.forEach((node,k)=>node.setAttribute('aria-pressed',k===state.m));
+ state.phase=0;state.extra=false;revision++;
+ if(run&&!reduced)play(true);else seek(run?1:0);
+}
+function example(k,run=true,m=-1){
+ state.k=bound(round(k),0,examples.length-1);$('piece').selectedIndex=state.k;
+ const e=current(),data=evidence[state.k];
+ sides=e.code.map(c=>examine(L,S,c));
+ const contact=sides[0].moves[0].before.map(pairText);
+ $('baseContact').textContent='两边起初'+(contact.length?'都有 '+contact.join('、')+' 的接触。':'都没有接触。')+(k?'非相邻 H 珠之间相距一格才计分。':'5、6、7 号共轴，B 的三个增分动作到达同一目标。');
+ const options=[];
+ for(let j=0;j<=S.top;j++)if(data.cond[j])options.push(new Option(j+' 对接触',String(j)));
+ $('previous').replaceChildren(...options);state.prior=e.score===3?4:e.score+1;
+ if(!data.cond[state.prior])state.prior=e.score;
+ $('previous').value=String(state.prior);
+ for(const i of [0,1]){
+   $('more'+i).textContent=sides[i].up.length+' / 42';
+   $('title'+i).textContent='起点　'+e.score+' 对接触';
+ }
+ $('matrix').replaceChildren();modeButtons=[];
+ for(const t of ['',...PIVOT]){const node=document.createElement('small');node.textContent=t;$('matrix').append(node)}
+ for(let j=0;j<MOVES;j++){
+   const {pivot}=decode(j);
+   if(j%6===0){
+     const node=document.createElement('small');node.textContent=pivot+1;$('matrix').append(node);
+   }
+   const btn=document.createElement('button');
+   const label=[(pivot+1)+' 号转轴 '+PIVOT[j%6]];
+   for(const [i,side] of sides.entries()){
+     const move=side.moves[j],v=document.createElement('span'),[t,cls]=icon(move);
+     v.textContent=t;v.className=cls;btn.append(v);label.push((i?'B ':'A ')+info(move));
+   }
+   btn.title=label.join('　');btn.setAttribute('aria-label',btn.title);
+   btn.onclick=()=>choose(j);modeButtons.push(btn);$('matrix').append(btn);
+ }
+ useView();choose(m<0?e.m:m,run);stats();
+}
+function proposalText(m,f){
+ const stop=f>=m.stop-1e-8,cls=m.hit&&stop?'danger':'';
+ if(m.hit)return [stop?pairText(m.hit)+' 相碰':'将在 '+pairText(m.hit)+' 相碰',(m.stop*90).toFixed(1)+'° 停',cls];
+ if(!m.valid)return ['在转轴上','保持不动',''];
+ if(f<1&&m.change>=0)return [f<.001?'起点':'正在转动',m.score+' 对起步',''];
+ if(m.change<0)return ['接触 '+num(m.change),'接受 '+pct(m.accept,1),'danger'];
+ if(m.added.length)return [info(m),'可转到 '+(m.score+m.change)+' 对',''];
+ return ['接触不变',m.score+' 对',''];
+}
+function describe(){
+ const {m,phase}=state,e=current(),{pivot}=decode(m);
+ const str=state.k===0&&[20,26,32].includes(m);
+ $('moveTitle').textContent='绕 '+(pivot+1)+' 号珠　'+PIVOT[m%6];
+ let story;
+ if(str){
+   story=state.extra?(phase>=1?'现在全部九颗珠子的位置完全相同。相同的三对接触曾让 A 比 B 多走一次。':'B 停在四对接触的位置。让 A 绕同一根轴再转 90°，检查是否能够重合。'):phase<1?'两边的前七颗珠子都在相同位置。转动后段，观察 2 号和 9 号珠之间的距离。':'B 新增 2–9，恰好凑齐四对。A 只转到了 B 的起点，还得再转一次。';
+ }else if(m===e.m)story=e.tip;
+ else if(selected.some(v=>v.hit)){
+   const midway=selected.some(z=>z.kind==='途中相碰');
+   story=midway?'即使终点放得下，转动过程也可能相碰。碰到排斥边界就停下，实际算法会拒绝整步。':'相碰会在排斥边界停住。原算法拒绝相碰的整步，其余提议按各自的接触变化判断。';
+ }else if(selected.some(v=>v.change<0))story='这里只预览几何位置。若接触减少，计算首达概率时会计入接受与原地等待两种可能。';
+ else story=e.tip;
+ $('story').textContent=story;
+ $('catchup').hidden=!canContinue()||phase<1||state.extra;
+ if(state.extra)$('moveTitle').textContent='A 补转　'+PIVOT[m%6];
+ $('run').textContent=state.playing?'暂停':phase>=1?'重播':'慢放';
+ $('end').textContent=phase>=1?'看起点':'看终点';$('progressValue').textContent=round(90*phase)+'°';
+ $('angle').value=round(900*phase);
+ for(const i of [0,1]){
+   const move=focusMove(i),node=$('status'+i);
+   let [a,b,cls]=proposalText(move,stageFraction(i));
+   if(state.extra&&i)a='已到达 · 等待';
+   if(str)b='2–9 间距 <b>'+sqrt(dist2(points[i][1],points[i][8])).toFixed(2)+'</b>';
+   node.innerHTML='<span>'+a+'</span><span>'+b+'</span>';node.classList.toggle('danger',cls==='danger');
+ }
+}
+
+function pad(canvas){
+ const W=canvas.clientWidth,H=canvas.clientHeight,d=min(2,max(devicePixelRatio,1.3)),g=canvas.getContext('2d');
+ if(canvas.width!==round(W*d)||canvas.height!==round(H*d)){canvas.width=round(W*d);canvas.height=round(H*d)}
+ g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);
+ return {W,H,g};
+}
+function overlay(i){
+ const {g,W,H}=pad($('trace'+i)),project=projections[i],move=focusMove(i);
+ const p=points[i].map(project),fail=move.hit&&state.phase>=move.stop-1e-9;
+ const {axis,pivot}=decode(move.m);
+ const [x,y]=p[pivot],small=W<290;
+ const dir=move.p[pivot].slice();dir[axis]+=1.52;
+ const [u,v]=project(dir),d=hypot(u-x,v-y);
+ if(!embed&&d>12&&u>9&&u<W-9&&v>(small?37:58)&&v<H-(small?33:48)&&!p.some(([a,b,r])=>hypot(u-a,v-b)<r+8)){
+   g.fillStyle='#9be4f0';g.textAlign='center';g.textBaseline='middle';g.font=(small?'11':'14')+'px Georgia';
+   g.fillText('XYZ'[axis],u,v);
+ }
+ // 圆弧是九号珠心的真实投影。球体占据的画面区域挖空，以免线路盖住编号。
+ g.save();g.beginPath();g.rect(0,0,W,H);
+ for(const [a,b,r] of p){
+   g.moveTo(a+r*1.035,b);g.arc(a,b,r*1.035,0,Math.PI*2,true);
+ }
+ g.clip('evenodd');
+ if(!move.hit||move.stop>0){
+   g.strokeStyle=fail?'#ff8c78b0':tone[i]+'a8';g.lineWidth=small?1.3:1.8;
+   g.setLineDash([3,5]);g.beginPath();
+   for(let k=0;k<=50;k++){
+     const [a,b]=project(pose(move,move.stop*k/50)[8]);g.lineTo(a,b);
+   }
+   g.stroke();g.setLineDash([]);
+ }
+ g.restore();
+ const halo=(j,color)=>{
+   const [a,b,r]=p[j];g.strokeStyle=color;g.lineWidth=small?1.6:2;g.beginPath();g.arc(a,b,r*1.09,0,2*PI);g.stroke();
+ };
+ if(fail)move.hit.forEach(j=>halo(j,red));
+ else if(stageFraction(i)>=1&&move.valid)for(const pair of move.added)for(const j of pair)halo(j,mint);
+ else if(!state.k&&[20,26,32].includes(move.m)){halo(1,'#fde5a6a0');halo(8,'#fde5a6a0')}
+}
+function draw(){
+ if(lost||!selected.length)return;
+ points=selected.map((m,i)=>pose(focusMove(i),stageFraction(i)));
+ const configs=selected.map((m,i)=>{
+   const {axis,pivot}=decode(m.m);
+   return {...frames[i],...state,axis:DIR[axis*2],focus:pivot,seq,
+     hit:m.hit&&state.phase>=m.stop-1e-9?m.hit:null};
+ });
+ const scale=min(...panes.map((v,i)=>v.draw(points[i],[],{...configs[i],measure:true})));
+ projections=panes.map((v,i)=>{
+   const m=focusMove(i),p=points[i],links=[];
+   // 中间姿态不是离散构象。仅保留仍紧邻的既有接触，新增接触等到转完才显示。
+   for(const [a,b] of m.before)if(abs(dist2(p[a],p[b])-1)<1e-8)links.push([a,b,false]);
+   if(stageFraction(i)>=1&&m.valid)for(const [a,b] of m.added)links.push([a,b,true]);
+   return v.draw(p,links,{...configs[i],unit:scale});
+ });
+ for(const i of [0,1])overlay(i);
+ if(!embed){describe();if(state.tab===1)curve()}
+}
+function curve(){
+ if(embed||state.tab!==1)return;
+ const {g,W,H}=pad($('plot'));
+ if(!W)return;
+ const data=evidence[state.k],step=state.step,plots=[0,1,2+state.grouping].map(j=>data.hit[j]);
+ const boundY=ceil10(max(...plots.map(a=>a.at(-1)/1e7))),X=t=>30+(W-42)*t/240,Y=p=>H-22-(H-37)*p/1e7/boundY;
+ function ceil10(x){return Math.ceil(x/10)*10}
+ g.textAlign='right';g.textBaseline='middle';g.font='11px Georgia';
+ g.fillStyle=muted;g.lineWidth=1;
+ for(let j=0;j<=4;j++){
+   const p=j*boundY/4,y=Y(p*1e7);
+   g.fillText(p+'%',26,y);g.strokeStyle='#a4d2e42c';
+   g.beginPath();g.moveTo(X(0),y);g.lineTo(X(240),y);g.stroke();
+ }
+ g.textAlign='center';
+ for(let j=0;j<=4;j++)g.fillText(j*60,X(j*60),H-7);
+ g.strokeStyle='#e7f5ff70';g.beginPath();g.moveTo(X(step),Y(0));g.lineTo(X(step),12);g.stroke();
+ const labels=['A　完整构象','B　完整构象','组内平均'];
+ $('comparison').replaceChildren();
+ plots.forEach((arr,i)=>{
+   g.lineWidth=i===2?1.6:2.1;g.strokeStyle=tone[i];g.beginPath();
+   if(i===2)g.setLineDash([4,5]);arr.forEach((p,j)=>g.lineTo(X(j),Y(p)));g.stroke();g.setLineDash([]);
+   g.fillStyle=tone[i];g.beginPath();g.arc(X(step),Y(arr[step]),3.65,0,PI*2);g.fill();
+   const row=document.createElement('div');row.className='row';row.style.color=tone[i];
+   row.innerHTML='<span>'+labels[i]+'</span><b>'+pct(arr[step]/1e9)+'</b>';$('comparison').append(row);
+ });
+ $('steps').textContent=step;$('time').value=step;
+ const gap=(plots[1][step]-plots[0][step])/1e7;
+ $('prediction').textContent=(abs(gap)<.0005?'此时两边的首达率在图示精度内相同。':('第 '+step+' 次尝试后，两边相差 '+abs(gap).toFixed(2)+' 个百分点。'))+'分组模型给 A 和 B 同一个答案。';
+}
+function stats(){
+ if(embed)return;
+ [...$('tabs').children].forEach((b,i)=>{b.setAttribute('aria-pressed',state.tab===i);$(['moves','future','memory','refine'][i]).hidden=state.tab!==i});
+ if(state.tab===1)curve();
+ if(state.tab===3){
+   const a=stages[state.coarse][state.cold],k=a.length-1;
+   $('rounds').replaceChildren();
+   for(const [i,u] of a.entries()){
+     const row=document.createElement('div');
+     row.innerHTML='<span>'+(!i?'起点':i===k?'复核':'第 '+i+' 轮')+'</span><i style="width:'+(100*u/8453)+'%"></i><b>'+u.toLocaleString('en-US')+'</b>';
+     $('rounds').append(row);
+   }
+   $('verdict').textContent=state.cold?'零温时不能减少接触，部分区别随之消失。这组初始观察最后分成 '+a[k].toLocaleString('en-US')+' 组。':'第三轮细分后已回到全部 8,453 类。再拆一次，组数保持不变。要保持每个起点的预测，就不能继续省略构象差异。';
+ }
+ if(state.tab!==2)return;
+ const q=evidence[state.k],c=current().score,a=state.prior,now=q.base,cond=q.cond[a];
+ const sum=v=>v.slice(c+1).reduce((a,b)=>a+b,0)/1e9;
+ const p=sum(now),r=sum(cond),scale=max(p,r,.00001);
+ $('memoryText').textContent='在平衡采样中选出当前有 '+c+' 对接触的时刻。只看当前和同时知道上一步时，下一次增加接触的概率各是多少？';
+ $('pastValues').innerHTML='<span>只知道当前有 '+c+' 对<b>'+pct(p)+'</b></span><div><i style="width:'+p/scale*100+'%"></i></div>'+
+ '<span>还知道上一步有 '+a+' 对<b>'+pct(r)+'</b></span><div><i style="width:'+r/scale*100+'%"></i></div>';
+ $('infoRows').innerHTML='<div class="row"><span>前一步是 '+a+' 对的占比</span><b>'+pct(now[a]/1e9)+'</b></div>'+
+ '<div class="row"><span>概率差（百分点）</span><b class="strong">'+(r>p?'+':'')+((r-p)*100).toFixed(3)+'</b></div>';
+ $('explainPast').textContent='两次都按所有符合条件的构象加权。选择前一步会改变这个群体中不同形状的比例。此处对整个平衡样本计数，A、B 只演示几何。';
+}
+function tab(i){state.tab=bound(round(i),0,3);stats();queue()}
+function tick(now){
+ handle=0;if(lost)return;
+ if(state.playing){
+   const dt=last?min(.12,(now-last)*.001):0;last=now;
+   clock+=dt;state.phase=min(1,clock/4.4);
+   if(state.phase>=1)state.playing=false;
+ }
+ draw();
+ if(!handle&&state.playing)handle=requestAnimationFrame(tick);
+}
+
+$('piece').replaceChildren(...examples.map(e=>new Option(e.title+' · '+e.score+' 对')));
+$('piece').onchange=e=>example(e.target.selectedIndex);
+$('reset').onclick=useView;
+$('help').onclick=()=>{play(false);dialog.showModal()};$('close').onclick=()=>dialog.close();
+$('angle').oninput=e=>seek(+e.target.value/900,state.extra);
+$('run').onclick=()=>play();$('end').onclick=()=>seek(state.phase>=1?0:1,state.phase<1&&state.extra);
+$('catchup').onclick=()=>extraTurn();
+$('numbers').checked=state.numbers;$('numbers').onchange=e=>{state.numbers=e.target.checked;queue()};
+$('chooseMain').onclick=()=>choose(current().m);
+[...$('tabs').children].forEach((b,i)=>b.onclick=()=>tab(i));
+$('aggregation').selectedIndex=state.grouping;
+$('aggregation').onchange=e=>{state.grouping=e.target.selectedIndex;stats()};
+for(const [k,id] of [['coarse','startGroup'],['cold','cold']]){
+ $(id).selectedIndex=state[k];
+ $(id).onchange=e=>{state[k]=e.target.selectedIndex;stats()};
+}
+$('previous').onchange=e=>{state.prior=+e.target.value;stats()};
+$('time').oninput=e=>{state.step=+e.target.value;curve()};
+$('plot').onpointerdown=e=>{
+ const x=(e.offsetX-30)/($('plot').clientWidth-42);
+ state.step=bound(round(240*x),1,240);curve();
+};
+function navigate(target,i){
+ const pointers=new Map();
+ function span(){
+  const [a,b]=pointers.values();return a&&b?hypot(a[0]-b[0],a[1]-b[1]):0;
+ }
+ target.onpointerdown=e=>{target.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY])};
+ target.onpointermove=e=>{
+   const prev=pointers.get(e.pointerId);if(!prev)return;
+   const old=span();pointers.set(e.pointerId,[e.clientX,e.clientY]);
+   if(pointers.size===1){state.yaw+=(e.clientX-prev[0])*.012;state.pitch+=(e.clientY-prev[1])*.012}
+   else if(old>3)state.zoom=bound(state.zoom*span()/old,.55,3.5);
+   queue();
+ };
+ target.onpointerup=target.onpointercancel=target.onlostpointercapture=e=>pointers.delete(e.pointerId);
+ target.onwheel=e=>{e.preventDefault();state.zoom=bound(state.zoom*exp(-e.deltaY*.0014),.55,3.5);queue()};
+ target.ondblclick=useView;
+ target.addEventListener('webglcontextlost',e=>{e.preventDefault();lost|=1<<i;cancelAnimationFrame(handle);handle=0});
+ target.addEventListener('webglcontextrestored',()=>{panes[i]=renderer(target);lost&=~(1<<i);queue()});
+}
+addEventListener('keydown',e=>{
+ if(dialog.open||e.altKey||e.metaKey||e.ctrlKey||e.target.matches('input,select'))return;
+ if(e.key===' '&&!e.target.matches('button')){e.preventDefault();play()}
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(state.phase+(e.key==='ArrowRight'?1:-1)/45,state.extra)}
+ if(e.key.toLowerCase()==='r')useView();
+});
+try{
+ for(let i=0;i<2;i++){const canvas=$('model'+i);panes.push(renderer(canvas));navigate(canvas,i)}
+ example(state.k,false,round(param('move',current().m+1,1,42))-1);
+ if(qs.has('prior')&&evidence[state.k].cond[+qs.get('prior')]){
+   state.prior=+qs.get('prior');$('previous').value=String(state.prior);stats();
+ }
+ seek(qs.has('end')?1:param('t',reduced?1:0,0,1));
+ if(qs.has('again')&&canContinue()){extraTurn(false);seek(param('t',1,0,1),true)}
+ draw();if(!reduced&&!['paused','t','still','end','again'].some(k=>qs.has(k)))play(true);
+ const observer=new ResizeObserver(queue);observer.observe($('duet'));observer.observe($('plotFrame'));
+ addEventListener('resize',queue);
+ window.__hiddenTurn={get ready(){return !!projections.length&&!lost},choose,example,play,seek,draw,tab,reset:useView,
+   extraTurn,frame:(f,second=false)=>{seek(f,second);draw()},state:()=>({...state,revision,gl:max(...panes.map(v=>v.check())),
+   sides:selected.map((v,i)=>({code:current().code[i],change:v.change,kind:v.kind,accept:v.accept,hit:v.hit,stop:v.stop,up:sides[i].up.length,one:Array.from(sides[i].one),pos:points[i]}))})};
+}catch(e){$('err').hidden=false;$('err').textContent=e.message;throw e}
+</script></body></html>
