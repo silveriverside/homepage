@@ -27,7 +27,8 @@ class Fibers {
       const sub=style===0?4:(sim.n>650?2:3)
       const cnt=(l.stop-l.start-1)*sub+1
       const tint=rgb(l.color).toArray()
-      const klass=l.tip==='feeder'?-1:l.tip==='fish'?-2:l.tip==='fall'?-3:l.closed?-4:l.tip==='satin'?-5:0
+      const softRoot=style===1&&!l.fan&&l.tip!=='root'&&!['french','dutch','lace','bubble'].includes(sim.model.id)
+      const klass=l.tip==='feeder'?-1:l.tip==='fish'?-2:l.tip==='fall'?-3:l.closed?-4:l.tip==='satin'?-5:softRoot?-6:0
       const base=pos.length/3
       const strand={l,sub,cnt,offset:rows,ref:null,initialArc:[]}
       this.lines.push(strand)
@@ -83,9 +84,24 @@ class Fibers {
           }
         }
       }
+      // 取样边界处的发丝长短错开，根部沿每束的起始切向自然收拢。
+      if(softRoot){
+        const count=l.tip==='fall'?335:sim.model.lines.length<5?348:149
+        for(let j=0;j<count;j++){
+          const seed=(j*.754877666+id*.1863)%1
+          const theta=(j*.3911131+id*.45)%1
+          for(let k=0;k<5;k++)for(let m=k;m<=k+1;m++){
+            fx.push(rows,theta,4+m/5)
+            fc.push(...tint);fp.push(style,l.twist,id,.009+.98*seed)
+          }
+        }
+      }
       rows+=cnt
     }
-    this.data=new Float32Array(Math.ceil(rows/256)*4096)
+    // 发片和束口使用同一块扩展数据。发片存左右边缘的偏移，主束存附近的发圈。
+    const extra=sim.hair?Math.ceil(rows/4):0
+    uniforms.fanStart={value:rows*4}
+    this.data=new Float32Array(Math.ceil((rows+extra)/256)*4096)
     this.texture=new T.DataTexture(this.data,1024,this.data.length/4096,T.RGBAFormat,T.FloatType)
     this.texture.minFilter=this.texture.magFilter=T.NearestFilter
     this.texture.generateMipmaps=false
@@ -102,6 +118,18 @@ class Fibers {
       group.add(this.fluff)
     }
     this.rows=rows
+    this.bands=sim.model.ties.map(tie=>{
+      const slots=[],indices=[]
+      for(const [id,k] of tie.members){
+        const l=this.lines[id]
+        indices.push(l.l.start+k)
+        const gap=Math.ceil(.95*l.sub/(l.total/(l.l.stop-l.l.start-1)))
+        for(let j=max(0,k*l.sub-gap);j<=min(l.cnt-1,k*l.sub+gap);j++){
+          slots.push(rows*16+(l.offset+j)*4)
+        }
+      }
+      return {tie,slots,indices,center:new V(),pieces:[]}
+    })
     this.update()
   }
   update(){
@@ -160,44 +188,77 @@ class Fibers {
       }
     }
     if(this.sim.hair)this.shapeFans()
+    for(const {tie,center,indices,slots} of this.bands){
+      center.set(0,0,0)
+      for(const i of indices){
+        center.x+=p[3*i]
+        center.y+=p[3*i+1]-this.sim.rest[3*i+1]
+        center.z+=p[3*i+2]
+      }
+      center.multiplyScalar(1/indices.length)
+      center.y+=tie.y
+      for(const f of slots){center.toArray(data,f);data[f+3]=tie.r}
+    }
     this.texture.needsUpdate=true
   }
-  // 加发的宽度取相邻两道的实际间距，截面法向跟随后脑曲面和每一束的运动。
+  // 每片侧发按弧长在相邻两片之间取横向导数。先完成整组的平滑，再提取标架，
+  // 避免后一片读到前一片已加工过的位置。平滑只影响片状外皮。
   shapeFans(){
-    const d=this.data,c=new V(),s=new V(),t=new V(),n=new V(),p=new V(),w=new V()
+    const d=this.data,c=new V(),s=new V(),t=new V(),n=new V(),p=new V(),w=new V(),q=new V()
     const point=(a,u,to)=>{
-      const k=u*(a.cnt-1),q=Math.floor(k)
-      return to.fromArray(d,(a.offset+q)*16).lerp(w.fromArray(d,(a.offset+min(q+1,a.cnt-1))*16),k-q)
+      const k=min(1,max(0,u))*(a.cnt-1),i=Math.floor(k)
+      return to.fromArray(d,(a.offset+i)*16).lerp(w.fromArray(d,(a.offset+min(i+1,a.cnt-1))*16),k-i)
+    }
+    const ease=x=>{x=min(1,max(0,x));return x*x*(3-2*x)}
+    for(const a of this.lines){
+      const fan=a.l.fan
+      if(!fan)continue
+      const g=a.samples||(a.samples=new Float32Array(a.cnt*3))
+      const goal=this.lines[fan.target]
+      const b=goal.offset+goal.sub*fan.at
+      p.fromArray(d,b*16)
+      for(let j=0;j<a.cnt;j++){
+        const u=j/(a.cnt-1)
+        point(a,u,c)
+        const h= Math.min(.091,.64/a.total)*(.7+.42*ease((u-.44)/.3))
+        c.multiplyScalar(.28)
+        for(const dir of [-1,1]){
+          c.addScaledVector(point(a,u+dir*h*.5,q),.238)
+          c.addScaledVector(point(a,u+dir*h,q),.097)
+          c.addScaledVector(point(a,u+dir*h*1.52,q),.025)
+        }
+        const k=ease((u-.81)/.19)
+        c.lerp(p,k*.86)
+        c.toArray(g,3*j)
+      }
+    }
+    for(const a of this.lines)if(a.l.fan){
+      for(let j=0;j<a.cnt;j++)c.fromArray(a.samples,j*3).toArray(d,(j+a.offset)*16)
     }
     for(const a of this.lines){
       const fan=a.l.fan
       if(!fan)continue
-      const before=this.lines[fan.before],after=this.lines[fan.after],goal=this.lines[fan.target]
+      const before=this.lines[fan.before],after=this.lines[fan.after]
       for(let j=0;j<a.cnt;j++){
         const f=(a.offset+j)*16,u=j/(a.cnt-1)
         c.fromArray(d,f)
-        t.fromArray(d,f+12)
+        point(a,u+.045,t).sub(point(a,u-.045,p)).normalize()
+        t.toArray(d,f+12)
         if(before)point(before,u,p)
         else p.copy(c)
         if(after)point(after,u,s)
         else s.copy(c)
+        // 上下边缘分别贴近相邻片。外侧没有下一片时，沿原弧面作短外推。
+        if(!before)p.copy(c).lerp(s,-.69)
+        if(!after)s.copy(c).lerp(p,-.68)
+        const width=(1-.75*ease((u-.914)/.086))*(.67+.33*ease(u/.12))
+        const factor=(.29-.044*ease((u-.4)/.25)+.05*ease((u-.73)/.205))*width/max(.036,d[f+3])
+        q.copy(s).add(p).addScaledVector(c,-2).multiplyScalar(factor)
+        q.toArray(d,this.rows*16+(a.offset+j)*4)
         s.sub(p)
-        if(before&&after)s.multiplyScalar(.5)
-        // 抽取切向量的正交分量，使靠近辫心的位置仍能收束。
-        s.addScaledVector(t,-s.dot(t))
-        const edge=before&&after?1:.82+.11*Math.sin(Math.PI*u)
-        const half=min(1.26,max(.34,.645*s.length()))*edge
-        const tail=1-Math.min(1,Math.max(0,(u-.72)/.28))
-        const cap=(.32+.68*tail*tail*(3-2*tail))*(.44+.56*min(1,u*6.8))
         n.crossVectors(t,s).normalize().multiplyScalar(fan.side)
         n.toArray(d,f+4)
-        t.cross(n).normalize().multiplyScalar(half*cap/max(.062,d[f+3])).toArray(d,f+8)
-        if(u>.81){
-          const k=(u-.81)/.19
-          const b=goal.offset+goal.sub*fan.at
-          p.fromArray(d,b*16)
-          c.lerp(p,k*k*(3-2*k)*.64).toArray(d,f)
-        }
+        s.multiplyScalar(-factor*fan.side).toArray(d,f+8)
       }
     }
   }
@@ -282,19 +343,16 @@ class Studio {
       const m=this.helper(new T.CylinderGeometry(r,r,span,72),material==='wood'?5:6,material==='wood'?'#c89764':'#3a6373')
       m.rotation.z=PI*.5;m.position.set(0,y,z)
     }
-    this.bands=[]
-    for(const tie of form.ties) {
-      const {x,y,z,r,width,color}=tie
-      const pieces=[]
-      const m=this.helper(new T.CylinderGeometry(r,r,width,48),7,color)
-      m.position.set(x,y,z);pieces.push([m,m.position.clone()])
+    this.bands=this.fibers.bands
+    for(const {tie,pieces} of this.bands){
+      const {r,width,color}=tie
+      const m=this.helper(new T.CylinderGeometry(r,r,width,48,1,true),7,color)
+      pieces.push([m,0])
       for(const side of [-1,1]){
         const lip=this.helper(new T.TorusGeometry(r*.985,width*.189,10,44),7,color)
-        lip.position.set(x,y+width*.418*side,z);lip.rotation.x=PI*.5
-        pieces.push([lip,lip.position.clone()])
+        lip.rotation.x=PI*.5
+        pieces.push([lip,width*.418*side])
       }
-      const indices=(tie.members||[]).map(([id,k])=>form.lines[id].start+k)
-      if(indices.length)this.bands.push({indices,pieces})
     }
     this.ground=form.cloth?this.helper(FiberGround.linenGeometry(form.cloth,form.lines[0].r),9,'#efdfc6'):null
     this.body.position.set(0,0,0)
@@ -396,14 +454,47 @@ class Studio {
     const p=this.sim.p,r=this.sim.r
     const v=new V()
     let best=null,score=Infinity
-    const u=this.uniforms,trim=u.trimAfter.value?this.fibers.lines[u.strand.value]:null
+    const fibers=this.fibers,frames=fibers.data,screen=m.elements
+    const u=this.uniforms,trim=u.trimAfter.value?fibers.lines[u.strand.value]:null
+    const hair=this.sim.hair,temp=new V()
     for(let i=0;i<this.sim.n;i++){
       if(trim&&i>=trim.l.start&&i<trim.l.stop&&trim.initialArc[i-trim.l.start]>u.trace.value*trim.total)continue
       v.fromArray(p,i*3).applyMatrix4(m)
       const dx=(v.x+1)*this.w*.5-x,dy=(1-v.y)*this.h*.5-y
       const d=hypot(dx,dy)
-      if(d>r[i]*this.pp+margin||this.obstructed(p[i*3],p[i*3+1],p[i*3+2]))continue
-      const cost=max(0,d-r[i]*this.pp)+d*.12+v.z*this.pp*24
+      let gap=d-r[i]*this.pp,near=d,z=v.z
+      if(hair){
+        // 宽发片的线芯只占很小一部分。用与着色器相同的横截面，沿两侧分别取样。
+        const strand=fibers.lines[this.sim.owner[i]],l=strand.l
+        const row=strand.offset+(i-l.start)*strand.sub,a=row*16
+        if(l.fan){
+          const k=fibers.rows*16+4*row,unit=frames[a+3]
+          const t=min(1,max(0,(frames[a+15]-.05)/.48))
+          const size=unit*1.045*(.81+.32*t*t*(3-2*t))
+          let side=Infinity
+          gap=Infinity
+          for(let j=-5;j<=5;j++){
+            const e=j/5
+            temp.set(frames[a]+size*e*(frames[a+8]+e*frames[k]),
+              frames[a+1]+size*e*(frames[a+9]+e*frames[k+1]),
+              frames[a+2]+size*e*(frames[a+10]+e*frames[k+2])).applyMatrix4(m)
+            const dist=hypot((temp.x+1)*this.w*.5-x,(1-temp.y)*this.h*.5-y)
+            const radius=max(.095,size*Math.sqrt(1-e*e))*this.pp
+            const score=max(0,dist-radius)+dist*.12+temp.z*this.pp*24
+            if(score<side){side=score;gap=dist-radius;near=dist;z=temp.z}
+          }
+        }else{
+          const tx=frames[a+12],ty=frames[a+13]
+          const lateral=max(.0001,hypot(tx,ty))
+          const sx=(-ty*screen[0]+tx*screen[4])*this.w*.5/this.pp
+          const sy=(ty*screen[1]-tx*screen[5])*this.h*.5/this.pp
+          const along=(sx*dx+sy*dy)/(lateral*d+.0001)
+          const w=l.tip==='fall'?.91-.48*sin(frames[a+15]*PI):l.tip==='fish'?.435:.145
+          gap=d-r[i]*1.045*this.pp*Math.sqrt(1+w*(2+w)*along*along)
+        }
+      }
+      if(gap>margin||this.obstructed(p[i*3],p[i*3+1],p[i*3+2]))continue
+      const cost=max(0,gap)+near*.12+z*this.pp*24
       if(cost<score){score=cost;best={i,depth:v.z,origin:[p[3*i],p[3*i+1],p[3*i+2]],x:x+dx,y:y+dy}}
     }
     return best
@@ -432,16 +523,8 @@ class Studio {
       const ranges=[.001,.002,.005,.01,.02,.05,.1,.2,.5,1,2,5]
       u.magnitude.value=ranges.find(v=>v>=this.peak)||this.peak
     }
-    if(this.bands.length){
-      const {rest,p}=this.sim,v=new V()
-      for(const {indices,pieces} of this.bands){
-        v.set(0,0,0)
-        for(const i of indices){
-          v.x+=p[i*3]-rest[i*3];v.y+=p[i*3+1]-rest[i*3+1];v.z+=p[i*3+2]-rest[i*3+2]
-        }
-        v.multiplyScalar(1/indices.length)
-        for(const [obj,c] of pieces)obj.position.copy(c).add(v)
-      }
+    for(const {center,pieces} of this.bands){
+      for(const [obj,dy] of pieces){obj.position.copy(center);obj.position.y+=dy}
     }
     gl.info.reset()
     if(this.shadowsDirty){

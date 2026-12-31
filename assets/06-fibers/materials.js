@@ -5,6 +5,7 @@ const vertex = `
 uniform sampler2D frames;
 uniform float sceneUnit, trace, strand, trimAfter;
 uniform vec3 lead;
+uniform int fanStart;
 attribute vec3 tint;
 attribute vec4 spec;
 varying vec3 vColor, vN, vT, vB, vPos, vWorld;
@@ -41,8 +42,11 @@ void main(){
     float widening=.145;
     if(flag==1.){
       widening=0.;
-      float width=max(.001,length(b.xyz));
-      n=normalize(cos(v)*a.xyz+sin(v)*b.xyz/(width*width));
+      vec3 centerOffset=fetchFrame(fanStart+k/4).xyz;
+      radial+=centerOffset*(sin(v)*sin(v));
+      vec3 across=b.xyz+centerOffset*(2.*sin(v));
+      across-=dot(across,T)*T;
+      n=normalize(cos(v)*a.xyz+sin(v)*across/max(.001,dot(across,across)));
     }
     if(flag==2.)widening=.435;
     if(flag==3.)widening=.91-.48*sin(t.w*3.14159265);
@@ -65,8 +69,26 @@ void main(){
     rr*=1.+(.012+.075*pow(max(0.,sin(u*.53+f*71.)),4.))*(.7+f);
     if(style==1.)rr*=1.+.11*(1.-endFade)*f;
   }
+  if(style==1. && (flag==6.||flag==2.||flag==3.)){
+    float e=1.-smoothstep(.0,1.23,u);
+    rr*=1.-e*.29;
+  }
   vec3 pos=c.xyz+radial*rr*(1.-abs(tip));
-  if(position.z>=1.5){
+  if(style==1. && (flag==6.||flag==2.||flag==3.)){
+    float depth=1.-smoothstep(.0,1.23,u);
+    pos-=T*r*depth*(.36+.085*sin(v*9.+id)+.187*cos(v*3.-id)+.056*cos(v*13.));
+  }
+  if(position.z>=4.){
+    float seed=spec.w,uEnd=position.z-4.;
+    float variation=fract(seed*13.237);
+    float reach=.47+1.37*variation+.72*fract(seed*477.01);
+    float phi=v+uEnd*(.28*sin(v*4.+seed+uEnd)+.14*cos(v+id));
+    float g=(.12+.88*sqrt(seed))*(1.+uEnd*(.43*variation-.21));
+    vec3 dir=cos(phi)*a.xyz+sin(phi)*b.xyz;
+    if(spec.y<=3.)dir+=.48*dot(lateral,dir)*lateral;
+    dir+=lateral*pow(uEnd,2.)*(.31*sin(id*39.8)+.165*sin(seed*5.2));
+    pos=c.xyz+g*r*dir-min(.89,r*reach)*(uEnd-.145)*T;
+  }else if(position.z>=1.5){
     float uEnd=position.z-2.,seed=spec.w;
     float variation=fract(seed*192.419);
     float spread=smoothstep(.0,.95,uEnd);
@@ -75,6 +97,17 @@ void main(){
     float theta2=v+spread*(swing-.77);
     pos=c.xyz+(cos(theta2)*a.xyz+sin(theta2)*b.xyz)*radius;
     pos+=T*sceneUnit*pow(uEnd,2.)*(variation*1.43-.17);
+  }
+  // 束口附近的毛发向发圈轴线聚拢，发圈的中心随固定截面一同移动。
+  if(style==1. && flag!=1.){
+    vec4 ring=fetchFrame(fanStart+k/4);
+    if(ring.w>0.){
+      vec3 delta=pos-ring.xyz;
+      float reach=length(delta.xz)/ring.w;
+      float amount=1.-smoothstep(.17,.68,abs(delta.y));
+      float fit=min(1.,(.91+.057*tanh(4.*(reach-.91)))/max(.001,reach));
+      pos.xz+=delta.xz*amount*(fit-1.);
+    }
   }
   if(abs(tip)>.5)n=T*sign(tip);
   // 将选中股未走到的截面收至当前端点。末圈补出锥形封口，深度与投影随之更新。

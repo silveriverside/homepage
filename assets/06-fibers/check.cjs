@@ -223,6 +223,40 @@ async function needle(p){
   await p.evaluate(()=>__fibers.select(23))
   assert.equal(await p.locator('#ground').isVisible(),false)
 }
+// 只取不透明的头发像素，比较毛发表皮和拾取范围。横向发片远宽于线芯。
+async function hair(p){
+  const result=await p.evaluate(()=>{
+    const a=__fibers.studio
+    const c=document.createElement('canvas')
+    c.width=a.w;c.height=a.h
+    const ctx=c.getContext('2d',{willReadFrequently:true})
+    const scores=[]
+    a.post.uniforms.isolated.value=true
+    try{
+      for(const n of [22,23,26,27]){
+        a.use(FiberBook.find(n).id)
+        for(const yaw of [0,.62,-1.02]){
+          a.yaw=yaw;a.setView();a.render()
+          ctx.clearRect(0,0,a.w,a.h);ctx.drawImage(a.canvas,0,0,a.w,a.h)
+          const d=ctx.getImageData(0,0,a.w,a.h).data
+          let miss=0,count=0
+          for(let y=4;y<a.h;y+=13)for(let x=6;x<a.w;x+=13){
+            if(d[(x+y*a.w)*4+3]<=220)continue
+            count++
+            if(!a.pick(x,y,5))miss++
+          }
+          scores.push({n,yaw,miss,count})
+        }
+      }
+    }finally{
+      a.post.uniforms.isolated.value=false
+      __fibers.select(12)
+    }
+    return scores
+  })
+  for(const r of result)assert.ok(r.count>95&&r.miss/r.count<.05,JSON.stringify(r))
+  console.log('四种宽发片，十二视角，抽样未命中率最大 '+(100*Math.max(...result.map(r=>r.miss/r.count))).toFixed(2)+'%')
+}
 async function experiment(p){
   await p.evaluate(()=>__fibers.select(12))
   await p.click('#labToggle')
@@ -324,6 +358,7 @@ async function mobile(browser){
     assert.equal(await p.evaluate(()=>__fibers.id),'chain')
     await snap(p,'embed')
     await verifyAll(p,true)
+    if(full)await hair(p)
     await p.close()
     await mobile(b)
   }finally{
