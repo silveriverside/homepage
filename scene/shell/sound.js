@@ -1,0 +1,164 @@
+// 等观众点一下才建立声场。本地拟音只在动作发生时取用，不采集输入设备。
+// 频率与振幅包络沿用澄的 Web Audio 试片，声音服从步伐，走到白光时让出静默。
+const sourceURL=()=>window.__CHENG_SOUND??new URL('./foley/touch.mp3',import.meta.url).href;
+export async function loadSamples(context) {
+  const response=await fetch(sourceURL());
+  if(!response.ok) throw Error('拟音文件未能载入');
+  return context.decodeAudioData(await response.arrayBuffer());
+}
+
+export function soundscape(context) {
+  const master=context.createGain(),air=context.createGain(),noise=context.createBuffer(1,context.sampleRate*6,context.sampleRate);
+  const wind=context.createBiquadFilter(),current=context.createBufferSource();
+  let seed=3381,clips=null;
+  const pcm=noise.getChannelData(0);
+  for(let i=0;i<pcm.length;i++) {
+    seed=Math.imul(seed,1664525)+1013904223>>>0;
+    pcm[i]=(seed/4294967296-.5)*.89;
+  }
+  current.buffer=noise;current.loop=true;
+  wind.type='lowpass';wind.frequency.value=526;
+  master.gain.value=0;air.gain.value=.093;
+  current.connect(wind).connect(air).connect(master).connect(context.destination);
+  current.start();
+  function gate(on,t=context.currentTime) {
+    master.gain.setTargetAtTime(on?.74:0,t,.044);
+  }
+  function route(node,t,length,volume,attack=.018,pan=0) {
+    const env=context.createGain(),p=context.createStereoPanner();
+    p.pan.value=pan;
+    env.gain.setValueAtTime(.00001,t);
+    env.gain.exponentialRampToValueAtTime(volume,t+attack);
+    env.gain.exponentialRampToValueAtTime(.00001,t+length);
+    node.connect(env).connect(p).connect(master);
+  }
+  function tone(t,hz,duration,power,decay=1,pan=0) {
+    const osc=context.createOscillator();osc.frequency.setValueAtTime(hz,t);
+    osc.frequency.exponentialRampToValueAtTime(hz*decay,t+duration);
+    route(osc,t,duration,power,.007,pan);osc.start(t);osc.stop(t+duration);
+  }
+  function swish(t,hz,duration,power,pan=0) {
+    const filter=context.createBiquadFilter();filter.type='bandpass';filter.frequency.value=hz;filter.Q.value=.65;
+    const src=context.createBufferSource();src.buffer=noise;
+    src.connect(filter);route(filter,t,duration,power,duration*.29,pan);
+    src.start(t);src.stop(t+duration);
+  }
+  function sample(t,offset,length,volume,pan=0,rate=1) {
+    if(!clips) return;
+    const src=context.createBufferSource(),gain=context.createGain(),position=context.createStereoPanner();
+    src.buffer=clips;src.playbackRate.value=rate;
+    position.pan.value=pan;
+    gain.gain.setValueAtTime(.0001,t);
+    gain.gain.linearRampToValueAtTime(volume,t+.026);
+    gain.gain.setValueAtTime(volume,t+length*.66/rate);
+    gain.gain.exponentialRampToValueAtTime(.0001,t+length/rate);
+    src.connect(gain).connect(position).connect(master);
+    src.start(t,offset,length);
+  }
+  let previous=-1,chapter='',zone='',count=0,steps=0,hits=0;
+  function action(what,t=context.currentTime,pitch=0) {
+    if(what==='post') {
+      swish(t,876,.49,.18);tone(t+.24,1477,.4,.04,.89);
+    } else if(what==='bronze'||what==='lamp') {
+      tone(t,1183,.61,.037);tone(t+.003,2412,.33,.016,.98);
+      swish(t,3590,.09,.12);
+    } else if(what==='key') {
+      // 只响访客按下的一颗键。音量随弦上各分音的衰退而变。
+      const hz=164.81*2**(pitch/12);
+      tone(t,hz,2.35,.072);tone(t,hz*2.003,1.65,.027);tone(t,hz*3.009,.83,.009);
+      swish(t,361,.138,.14);
+    } else if(what==='water'){
+      tone(t,394,.17,.043,2.08);swish(t,1500,.32,.106);
+    }
+  }
+  function follow(t,s) {
+    const {place,progress,emergence=0,world,side=0,strokes=0,pace=0}=s;
+    if(chapter!==place){chapter=place;previous=-1;hits=0;steps=0;count=0;}
+    const here=at=>previous<at&&progress>=at&&progress-at<.31;
+    const inside=['book','cabinet','film','coin'].includes(place);
+    const hall=place==='passage',late=hall&&progress>4.41&&world!=='sg';
+    const silence=hall&&progress>8.55&&progress<11.32;
+    const mood=silence?'quiet':hall&&progress>11.32?'sun':late?'door':inside?'study':hall?'stone':'wind';
+    if(mood!==zone) {
+      zone=mood;
+      const [gain,hz]=({quiet:[0,47],sun:[.116,970],door:[.13,173],stone:[.07,247],study:[.037,361],wind:[.1,633]})[mood];
+      air.gain.setTargetAtTime(gain,t,silence?.063:.38);
+      wind.frequency.setTargetAtTime(hz,t,.31);
+    }
+    if(place==='lake'){
+      if(here(.51)||here(5.7)) sample(t,2.66,4.92,.64,-.38,1.03);
+      if(strokes>count+6) {action('water',t);count=strokes;}
+      if(emergence>.15&&emergence<.5&&!hits) {
+        swish(t,421,2.87,.27);swish(t+.61,166,2.82,.36);
+        hits=1;
+      }
+      if(emergence>2.56&&hits===1){
+        swish(t,196,3.47,.52);swish(t+.27,1032,2.44,.22);
+        for(let j=0;j<4;j++)sample(t+j*.28,7.66+j*.99,.94,.43,(j-1.5)*.29,.86+j*.1);
+        hits=2;
+      }
+    } else if(place==='flight') {
+      if(here(2.17)||here(7.15)||here(11.81))swish(t,625,2.43,.19,.11);
+      if(here(14.33))action('lamp',t);
+      if(here(16.94))sample(t,.29,.53,.48,.25,1.63);
+    } else if(place==='book'){
+      if(here(.47))sample(t,0,1.25,1,.22,.79);
+    } else if(place==='cabinet'){
+      if(here(.33))sample(t,1.26,1.4,.93,-.19,.74);
+    } else if(place==='film'){
+      if(here(.32))sample(t,2.66,3.99,.53,-.43,1.19);
+      if(here(1.21))swish(t,525,4.48,.31);
+      if(s.strikes>hits){hits=s.strikes;action('key',t,s.pitch);}
+    } else if(place==='coin'){
+      for(let j=0;j<3;j++) if(here(.721+j*.127)){
+        tone(t,875+j*162,.728,.056,.85,.53*(j-1));
+        swish(t,2280,.204,.18);
+      }
+      for(const d of [.21,.41,.54,.63,.69,.73]) if(here(s.landed+d))tone(t,1128+d*614,.14,.068*(1-d),.82);
+      if(here(8.12))swish(t,side<0?620:190,2.3,.19);
+    } else if(hall){
+      if(pace>steps&&progress<6.89) {
+        if(pace%2===0)sample(t,7.73+(pace/2%5)*.99,.9,.44,(pace%4?.22:-.23),.95+(pace%5)*.042);
+        steps=pace;
+      }
+      if(here(6.58)){swish(t,162,.94,.22);tone(t,109,.9,.043,.63);}
+      if(world!=='sg'&&here(8.11)){tone(t,132,.48,.13,.31);swish(t,1011,.42,.36);}
+      if(here(11.53))swish(t,826,3.41,.142);
+      if(here(17.78)||here(22.81))sample(t,2.66,4.95,.8,.15,.84);
+    }
+    previous=progress;
+  }
+  return {gate,follow,action,load:buffer=>{clips=buffer;}};
+}
+
+export function createSound(button) {
+  let context,bed,on=false,away=false,loaded=false;
+  function paint(){
+    button.setAttribute('aria-pressed',String(on));
+    button.title=on?'静音':'听风声';
+    button.setAttribute('aria-label',button.title);
+  }
+  function cover(value) {
+    away=value;
+    bed?.gate(on&&!value);
+  }
+  button.addEventListener('click',async()=>{
+    if(!context){
+      context=new AudioContext();
+      bed=soundscape(context);
+      loadSamples(context).then(buffer=>{bed.load(buffer);loaded=true;})
+        .catch(()=>console.warn('未能载入拟音，只播放合成声'));
+    }
+    on=!on;
+    if(on&&context.state!=='running')await context.resume();
+    cover(away);paint();
+    document.getElementById('stage').focus({preventScroll:true});
+  });
+  paint();
+  return {
+    get active(){return on&&!away;},
+    cover,action(name,pitch=0){if(on&&!away)bed.action(name,context.currentTime,pitch);},
+    update(active){if(on&&!away)bed.follow(context.currentTime,active);},
+    state:()=>({on,away,loaded,state:context?.state??'idle'})
+  };
+}

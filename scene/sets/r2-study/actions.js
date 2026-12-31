@@ -1,0 +1,117 @@
+// 在原件里，抓取、转动、灼烧、折叠都由它自己接管。每次退出拆掉子页，恢复父镜头和焦点。
+const works={
+  turtle:['龟甲占卜','03-turtle-shell/index.html?embed=1','__shell'],
+  quantum:['量子场','04-quantum-field/index.html?ui=1','__qf'],
+  crane:['一张纸','12-paper-crane/index.html',null],
+};
+
+export function roomActions(ctx,advance,post) {
+  const { canvas, story }=ctx;
+  const abort=new AbortController(),signal=abort.signal;
+  const q=id=>document.querySelector(id);
+  const actions=q('#actions'),reader=q('#reader'),back=reader.querySelector('button');
+  const station=q('#station'),input=q('#sentence'),next=q('#advance'),write=q('#write');
+  const entries=[...actions.querySelectorAll('[data-piece]')];
+  let showing='',trigger,session;
+
+  function hold(value) {
+    if(value) trigger=document.activeElement;
+    actions.hidden=canvas.inert=value;
+    ctx.hold(value);
+    if(!value){
+      const el=trigger && !trigger.hidden && trigger!==document.body ? trigger : canvas;
+      el.focus({preventScroll:true});
+      trigger=null;
+    }
+  }
+  function close() {
+    if(!showing) return;
+    session.abort();
+    input.value='';
+    reader.querySelector('iframe')?.remove();
+    reader.classList.remove('ready');
+    reader.hidden=station.hidden=true;
+    showing='';
+    hold(false);
+  }
+  function escape(e) {
+    if(!showing||e.key!=='Escape'||e.isComposing||e.repeat) return;
+    e.preventDefault();e.stopImmediatePropagation();close();
+  }
+  function open(kind) {
+    if(showing || !Object.hasOwn(works,kind)) return;
+    hold(true);
+    showing=kind;
+    const local=window.__CHENG_ASSETS?.[kind];
+    const [title,path,key]=works[kind];
+    story.visited.add(kind);
+    session=new AbortController();
+    const {signal}=session;
+    const child=document.createElement('iframe');
+    child.title=title;
+    child.addEventListener('load',()=>{
+      if(signal.aborted) return;
+      const doc=child.contentDocument;
+      if(doc?.URL==='about:blank') return;
+      const view=doc?.defaultView;
+      view?.addEventListener('keydown',escape,{capture:true,signal});
+      const start=performance.now();
+      function firstFrame(){
+        if(signal.aborted) return;
+        if(key&&view?.[key]&&!view[key].ready && performance.now()-start<4500) requestAnimationFrame(firstFrame);
+        else reader.classList.add('ready');
+      }
+      requestAnimationFrame(firstFrame);
+    },{signal});
+    if(local) child.srcdoc=local;
+    else child.src='../assets/'+path;
+    reader.hidden=false;
+    reader.append(child);
+    back.focus({preventScroll:true});
+  }
+  function letter() {
+    if(showing) return;
+    hold(true);
+    session=new AbortController();showing='letter';
+    station.hidden=false;input.focus({preventScroll:true});
+  }
+  function submit(e) {
+    e.preventDefault();
+    const words=input.value.trim();
+    if(words) post(/^别那么阴沉。?$/.test(words)?'sg':'beta');
+    close();
+    ctx.redraw();
+  }
+  const listen=(el,type,fn)=>el.addEventListener(type,fn,{signal});
+  window.addEventListener('keydown',escape,{capture:true,signal});
+  listen(back,'click',close);
+  listen(write,'click',letter);
+  listen(q('#letter'),'submit',submit);
+  listen(q('#unsent'),'click',close);
+  listen(next,'click',()=>{canvas.focus({preventScroll:true});advance();});
+  for(const b of entries) listen(b,'click',()=>open(b.dataset.piece));
+  return {
+    open,letter,
+    show(place,ready,token){
+      const auto=story.tour||story.seeking;
+      next.hidden=!ready||auto||place==='coin';
+      write.hidden=place!=='film'||auto||!ready;
+      for(const btn of entries) {
+        const k=btn.dataset.piece;
+        if(k==='crane' && place==='book' && ready && !auto){
+          const [x,y,z]=token;
+          const w=Math.max(46,Math.abs(x-z)*innerWidth);
+          btn.style.width=w+'px';btn.style.height=w*.8+'px';
+          btn.style.transform='translate('+((1+x)*innerWidth*.5)+'px,'+((1-y)*innerHeight*.5)+'px) translate(-50%,-50%)';
+          btn.hidden=false;
+        } else if(k==='crane'||place!=='cabinet'||auto) btn.hidden=true;
+      }
+    },
+    dispose(){
+      close();
+      abort.abort();
+      for(const b of entries) b.hidden=true;
+      write.hidden=next.hidden=true;
+    }
+  };
+}

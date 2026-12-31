@@ -68,7 +68,7 @@ async function gesture(page, n, duration) {
 }
 
 async function main() {
-  const file = pathToFileURL(bundle(join(__dirname,'../../shots/tide/水边到窗台.html'))).href;
+  const file = pathToFileURL(bundle(join(__dirname,'../../shots/next/纸上来风.html'))).href;
   const server = await serve();
   const http = 'http://127.0.0.1:' + server.address().port + '/scene/index.html';
   let browser;

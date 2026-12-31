@@ -1,5 +1,4 @@
-// 已合入主线的段落，按顺序排列。
-// 段落制：每合入一段，这里加一行、sets/ 里加一个文件夹；没合入的段落不写在这里，也不进 sets/。
+// 澄的连续审片分支，段落按实际交接顺序排列。主线由芒按裁决取用。
 //
 // 段落模块的约定：
 //   export const meta = { id, title }
@@ -22,7 +21,11 @@
 // A6 复用 A1 的湖、城和种子，交接要在同一步内完成（包括 ?at= 定帧）。
 import * as flight from '../sets/a6-flight/index.js';
 
+import * as reading from '../sets/r2-study/index.js';
+import * as passage from '../sets/b1-passage/index.js';
 export const SETS = [
   { id: 'a1-flower', load: () => import('../sets/a1-flower/index.js') },
   { id: 'a6-flight', module: flight, follows: 'a1-flower' },
+  { id: 'r2-study', module: reading, follows: 'a1-flower' },
+  { id: 'b1-passage', module: passage, follows: 'a1-flower' },
 ];

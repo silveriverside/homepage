@@ -585,6 +585,25 @@ export function createFlower(ctx, center) {
       leadGlow.scale.setScalar(1.06 * scale);
       leadGlow.material.opacity = (.65 + .13 * ctx.motion * Math.sin(time * 3.1)) * light;
     },
+    // 白光里的绒丝、喙和果实仍是从书页离开的那一粒。静置的茎与花托留在原处。
+    sunlight(target) {
+      target.add(group,leadGlow);
+      core.visible=stem.visible=lower.visible=keptGlow.visible=leadGlow.visible=false;
+      lines.material.fog=tips.material.fog=stalk.material.fog=false;
+      return dawn=>{
+        lines.material.color.setRGB(.17,.098,.076).lerp(sky,dawn*.87);
+        lines.material.opacity=.97;
+        tips.material.opacity=.29*dawn;
+        stalk.material.color.setRGB(.13,.067,.043).lerp(honey,dawn*.47);
+        leadGlow.visible=false;
+      };
+    },
+    onSlope() {
+      lower.visible=false;
+      stem.material.clippingPlanes=null;
+      tips.material.size=.043;
+      keptGlow.material.opacity=.38;
+    },
     // 交给下一段：带微光的那一粒此刻在哪、往哪去
     leadState(t) {
       if (t0[lead] === Infinity) return null;

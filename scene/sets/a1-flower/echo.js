@@ -80,21 +80,35 @@ export function echo() {
     }
     return {map,paint};
   }
+  // 横向折返和停下的间隔沿用湖上那一笔。地面坐标只求一次，相机跨过去就留在身后。
   function inHall(root) {
-    const draw=path(root,0xffd893,.011);
-    const pointsOnFloor=[];
+    const ink=path(root,0xffdf92,.014),glow=path(root,0xe59852,.046);
+    const trail=points.slice(0,Math.max(0,points.length-Math.max(1,Math.ceil(.09*points.length))));
+    if(trail.length<2) return ()=>0;
+    const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
+    const xc=(Math.min(...xs)+Math.max(...xs))*.5, yc=(Math.min(...ys)+Math.max(...ys))*.5;
+    const scale=Math.min(3.51/Math.max(.26,Math.max(...xs)-Math.min(...xs)),2.88/Math.max(.17,Math.max(...ys)-Math.min(...ys)));
+    const route=trail.map(({x,y})=>V((x-xc)*scale,.035,-7.26+(y-yc)*scale));
+    const duration=Math.min(2.1,Math.max(.89,points.at(-1).t));
+    const start=trail[0].t;
+    const span=trail.at(-1).t-start;
+    const tip=V(),coords=[];
+    let done=false;
     return (time,z)=>{
-      const duration=points.at(-1)?.t || 0;
-      const age=(time-.29)*Math.max(1,duration/3.58);
-      const n=Math.max(0,points.length-Math.max(1,Math.ceil(points.length*.09)));
-      pointsOnFloor.length=0;
-      for(let i=0;i<n;i++) {
-        const {x,y,t}=points[i];
-        if(t>age) break;
-        pointsOnFloor.push(V((x-.5)*4.34,.055,z-5.82+2.68*y));
+      if(done) return 0;
+      if(z < -10.9) {
+        done=true;ink([],0);glow([],0);
+        return 0;
       }
-      draw(pointsOnFloor,smooth(.28,.8,time)*(1-smooth(4.08,5.23,time)));
-      return pointsOnFloor.length;
+      const f=smooth(.31,.31+duration,time);
+      let i=0;
+      coords.length=0;
+      const stamp=k=>span>1e-5 ? (trail[k].t-start)/span : k/(trail.length-1);
+      while(i<route.length && stamp(i)<=f) coords.push(route[i++]);
+      if(i&&i<route.length) coords.push(tip.lerpVectors(route[i-1],route[i],(f-stamp(i-1))/(stamp(i)-stamp(i-1))));
+      const alpha=smooth(.28,.71,time)*(1-smooth(2.65,3.54,time));
+      ink(coords,alpha);glow(coords,alpha*.17);
+      return coords.length;
     };
   }
   // 收笔的位置和方向只改变两枚小币的初始朝向。

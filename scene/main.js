@@ -6,10 +6,12 @@
 //   ?at=<秒>     定帧：不带指针输入把段落时钟推进到这一刻，画一帧后停住
 //   ?set=<id>    从指定段落开始
 //   ?q=high|medium|low  指定画质档（指定后不再自动降档）
+//   ?tour=1      连续审片。普通模式在可操作的物件前留步
 //   ?hud=1       显示时间、段落、画质与帧率
 import * as T from 'three';
 import { haloTexture } from './lib/geometry.js';
 import { createQuality } from './shell/quality.js';
+import { createSound } from './shell/sound.js';
 import { SETS } from './shell/sets.js';
 
 const query = new URLSearchParams(location.search);
@@ -46,6 +48,11 @@ async function start() {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const ctx = { T, scene, camera, renderer, canvas, map: haloTexture(), quality, sun, sky, motion: calm.matches ? .23 : 1 };
 
+  ctx.audio=createSound(document.querySelector('#audio'));
+  const story = ctx.story = {
+    tour: query.get('tour') === '1', seeking: false, world: 'alpha', side: 0, visited: new Set(),
+    pick: query.get('pick'), note: query.get('note'), embed, frozen,
+  };
   const mounted = [];
   let active = null, nextIndex = 0, loading = null, prepared = null;
   let running = false, inView = true, last = null, raf = 0;
@@ -66,6 +73,7 @@ async function start() {
         scale: quality.scale,
         ratio: renderer.getPixelRatio(),
         motion: ctx.motion,
+        audio: ctx.audio.state(),
         calls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,
         state: active?.debug?.() ?? null,
@@ -84,9 +92,14 @@ async function start() {
     },
   });
 
-  async function enter(index) {
+  // 已备好的场景同步交接。一次 advance() 可以跨多站，不必在每段末尾等一次微任务。
+  function enter(index) {
     const entry = SETS[index];
-    const mod = entry.module ?? await entry.load();
+    if (entry.module) return build(index,entry.module);
+    return entry.load().then(mod => build(index,mod));
+  }
+  function build(index,mod) {
+    const entry = SETS[index];
     const set = mod.create(ctx, prepared);
     const following = SETS[index + 1]?.module;
     prepared = following?.prepare?.(ctx, set.exit);
@@ -95,15 +108,15 @@ async function start() {
     const materials = !frozen && set.prepare?.();
     if (set.ready || materials) {
       let timer;
-      try {
-        await Promise.race([
-          Promise.all([set.ready, materials]),
-          new Promise(resolve => { timer = setTimeout(resolve, 8000); }),
-        ]);
-      } finally {
-        clearTimeout(timer);
-      }
+      return Promise.race([
+        Promise.all([set.ready, materials]),
+        new Promise(resolve => { timer = setTimeout(resolve, 8000); }),
+      ]).finally(() => clearTimeout(timer)).then(() => activate(index,set));
     }
+    activate(index,set);
+  }
+  function activate(index,set) {
+    cancelPress();
     set.enter?.(active?.exit);
     mounted.push(set);
     active = set;
@@ -114,13 +127,15 @@ async function start() {
   }
 
   function tick(dt, draw = true) {
+    if (paused && dt > 0) return;
     stage.time += dt;
     ctx.motion = T.MathUtils.lerp(ctx.motion, calm.matches ? .23 : 1, 1 - Math.exp(-dt * 6));
     for (const set of mounted) set.update(dt, { time: stage.time, active: set === active, draw });
     if (active?.done && !loading && nextIndex < SETS.length) {
-      loading = enter(nextIndex)
-        .catch((error) => fail('下一段没能载入。', error))
+      const wait = enter(nextIndex);
+      if (wait) loading = wait.catch(error => fail('下一段没能载入。', error))
         .finally(() => { loading = null; });
+      else active.update(0, { time: stage.time, active: true, draw });
     }
     for (let i = mounted.length - 1; i >= 0; i--) {
       const set = mounted[i];
@@ -131,7 +146,9 @@ async function start() {
     }
     canvas.dataset.done = active?.done ? '1' : '0';
     if (!draw) return;
-    renderer.render(scene, camera);
+    renderer.render(active.view?.() ?? scene, camera);
+    active.overlay?.();
+    if(ctx.audio.active&&active.sound) ctx.audio.update(active.sound());
     stage.frames++;
     canvas.dataset.time = stage.time.toFixed(3);
     if (showHud) {
@@ -149,18 +166,31 @@ async function start() {
   }
   function run() {
     if (running || frozen || !stage.ready || !visible()) return;
+    ctx.audio.cover(false);
     running = true;
     last = null;
     raf = requestAnimationFrame(loop);
   }
   function halt() {
     cancelPress();
+    active?.pause?.();
+    ctx.audio.cover(true);
     if (!running) return;
     running = false;
     cancelAnimationFrame(raf);
     last = null;
   }
-  const visible = () => !document.hidden && inView;
+  let paused = false;
+  const visible = () => !document.hidden && inView && !paused;
+  ctx.hold = yes => {
+    paused = yes;
+    ctx.audio.cover(yes || document.hidden || !inView);
+    if (!visible()) halt();
+    else run();
+  };
+  ctx.redraw = () => {
+    if (stage.ready && !running && !paused) tick(0);
+  };
   document.addEventListener('visibilitychange', () => (visible() ? run() : halt()));
   if ('IntersectionObserver' in window) {
     new IntersectionObserver((entries) => {
@@ -201,7 +231,8 @@ async function start() {
     if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
   }
   canvas.addEventListener('pointerdown', (e) => {
-    if (!e.isPrimary || e.button !== 0 || held) return;
+    if (paused || !e.isPrimary || e.button !== 0 || held) return;
+    canvas.focus({preventScroll:true});
     held = { id: e.pointerId, point: info(e) };
     canvas.setPointerCapture(held.id);
     active?.pointer?.('down', held.point);
@@ -220,7 +251,7 @@ async function start() {
   for (const type of ['pointercancel','lostpointercapture']) {
     canvas.addEventListener(type, e => { if (e.pointerId === held?.id) cancelPress(); });
   }
-  window.addEventListener('blur', cancelPress);
+  window.addEventListener('blur', () => {cancelPress();active?.pause?.();});
   canvas.addEventListener('pointerleave', (e) => {
     if (e.isPrimary && !held) active?.pointer?.('leave', info(e));
   });
@@ -228,7 +259,11 @@ async function start() {
   canvas.addEventListener('wheel', (e) => {
     if (active?.wheel?.(e.deltaY, info(e)) && !embed) e.preventDefault();
   }, { passive: false });
-  window.addEventListener('keydown', (e) => { if (active?.key?.(e)) e.preventDefault(); });
+  for (const event of ['keydown','keyup']) window.addEventListener(event, e => {
+    if (paused || e.isComposing || e.altKey || e.ctrlKey || e.metaKey ||
+        e.target !== canvas && e.target !== document.body) return;
+    if (active?.key?.(e)) e.preventDefault();
+  });
 
   resize();
   const requested = SETS.find((s) => s.id === query.get('set')) ?? SETS[0];
@@ -236,7 +271,9 @@ async function start() {
   await enter(startIndex);
   if (requested.follows) {
     // 直接看片也从同一阵风取得位置与笔迹，避免另造一份初值。
-    for (let k = 0; k < 45 * 30 && active.meta.id !== requested.id; k++) tick(1 / 30, false);
+    story.seeking=true;
+    for (let k = 0; k < 180 * 30 && active.meta.id !== requested.id; k++) tick(1 / 30, false);
+    story.seeking=false;
     if (active.meta.id !== requested.id) throw Error('前一段尚未交接');
   }
   if (frozen) stage.advance(at);

@@ -449,7 +449,7 @@ function atlas(room) {
     const gust = smooth(13.39,15.14,time) * (1-smooth(15.4,17.24,time));
     curl.value = gust * (.013 + .005 * Math.sin(time*7.2));
   }
-  return {book,write,shadow,rest:sheet(.16667,.09375)};
+  return {book,write,shadow,sheet,curl,rest:sheet(.16667,.09375)};
 }
 
 export function createStudy(ctx, window) {
@@ -459,7 +459,7 @@ export function createStudy(ctx, window) {
   room.visible=false;
   scene.add(room);
   furnish(room,map,quality.detail>0);
-  const { book,write,shadow,rest }=atlas(room);
+  const { book,write,shadow,rest,sheet,curl }=atlas(room);
   rest.add(window);
   const rng=random(2156), specks=new Float32Array(99*3);
   for(let i=0;i<specks.length;i+=3) {
@@ -473,7 +473,10 @@ export function createStudy(ctx, window) {
   dust.geometry.setAttribute('position',new T.BufferAttribute(specks,3));
   room.add(dust);
   return {
-    book, rest, ink:0,
+    book, rest, sheet, room, ink:0,
+    breeze(t, motion) {
+      curl.value = .014 * motion * smooth(0,.49,t) * (.5+.5*Math.cos(t*2.71))**2;
+    },
     hide() { room.visible=false; },
     write(trace) {
       this.ink=trace.length;

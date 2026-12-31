@@ -436,6 +436,8 @@ export function create(ctx) {
       exit.eye = eye.clone();
       exit.focus = focus.clone();
       exit.path = stroke;
+      exit.house = castle.group;
+      exit.flower = flower;
       exit.carry = carry;
       exit.visible = () => castle.group.visible;
     }
@@ -456,12 +458,10 @@ export function create(ctx) {
     windStrokes.update(t, dt);
     backdrop.update(t, 1, 0);
     castle.update(emergence, 0, t, Infinity, pose.air, pose.inside, ctx.motion);
-    if (draw) {
-      // 定帧可以越过全部倒影渲染。房子是否出现在主镜头里不能取决于上一帧画过水没有。
-      castle.group.visible = true;
-      water.surface.visible = pose.water;
-      if (pose.water) water.render(t, emergence, 0, breach);
-    }
+    // 直接寻址书房会跳过整段飞行的出画帧。窗台是书的承托，即使跳过出画也要交出来。
+    castle.group.visible = true;
+    water.surface.visible = pose.water;
+    if (draw && pose.water) water.render(t, emergence, 0, breach);
   }
 
   return {
@@ -471,6 +471,7 @@ export function create(ctx) {
     ready: backdrop.ready,
     prepare: () => water.prepare(),
     get done() { return done; },
+    sound: () => ({place:'lake',progress:t,emergence,strokes:stroke.count()}),
     debug: () => ({
       t, hover, flower: CENTER.clone().project(camera).toArray(), deflection: flower.deflection, gusts, pressing: !!press, blowing: !!press?.blowing, pan,
       released: exit.released, total: SEEDS, lead: leadAt, leadAge: leadAt === null ? null : t - leadAt, done,

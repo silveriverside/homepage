@@ -40,6 +40,7 @@ export function create(ctx, prepared) {
   const aim = V(), eye = V(), anchor = V(), steer = V(), control = V(), heading = new T.Euler();
   const projected = V(), normal = new T.Quaternion(), last = V(), foot = V(), axis = V();
   const exit = { stroke: null, seed: pose.seed, book: null };
+  let landed = 0, open = false;
   let elapsed = 0, t = 0, speed = 1, lastInput = -10, active = false;
   let lake, study, seedPath, eyePath, sightPath, start, altitude = 0, aperture = null, touch = false;
 
@@ -49,7 +50,7 @@ export function create(ctx, prepared) {
     exit.stroke = lake.path;
     study = prepared ?? prepare(ctx, lake);
     study.write(lake.path.trace());
-    exit.book = study.book;
+    Object.assign(exit,{ study, lake, pose, foot, eye, aim, book: study.book });
     start = lake.lead;
     // 先低掠过水，再遇到沿桥上升的风。弧廊下回旋，过楼梯，最后沿码头上方进入亮窗。
     const finalTouch = study.rest.clone().add(V(0,start.reach * REST_SIZE,0));
@@ -91,6 +92,12 @@ export function create(ctx, prepared) {
   }
 
   function pointer(type, info) {
+    if (type === 'down' && t >= DOWN) {
+      const rays = new T.Raycaster();
+      rays.setFromCamera({x:info.nx,y:info.ny},camera);
+      open = rays.intersectObject(study.book).length > 0;
+      return;
+    }
     if (type === 'down') touch = true;
     if (type === 'leave' || type === 'cancel' || type === 'up') {
       touch = false;
@@ -122,6 +129,11 @@ export function create(ctx, prepared) {
 
   function update(dt, env) {
     if (!active || !env.active) return;
+    if (t >= DOWN) {
+      landed += dt;
+      ctx.canvas.classList.add('reading');
+      ctx.canvas.setAttribute('aria-label','种子落在星图上。点书页或按空格翻页');
+    }
     elapsed += dt;
     const sail = smooth(0, .84, t) * (1 - smooth(11.4,14.6,t));
     if (!touch && elapsed - lastInput > 1.23) control.multiplyScalar(Math.exp(-dt * 1.91));
@@ -186,6 +198,7 @@ export function create(ctx, prepared) {
     if (env.draw && pose.water) study.hide();
     lake.carry(dt, env.draw, pose);
     study.update(t, foot, pose.seed, elapsed);
+    if (landed>0) study.breeze(landed,ctx.motion);
     if (dt > 0) {
       altitude = (pose.seed.y - last.y) / dt;
       last.copy(pose.seed);
@@ -194,8 +207,15 @@ export function create(ctx, prepared) {
 
   return {
     enter, update, pointer, exit,
-    get done() { return t >= DOWN; },
+    key(e) {
+      if (e.type==='keydown' && !e.repeat && t>=DOWN && ['Space','Enter','ArrowRight'].includes(e.code)) {
+        open=true;
+        return true;
+      }
+    },
+    get done() { return open || ((ctx.story.tour || ctx.story.seeking) && landed>=1.35); },
     dispose() { study?.dispose(); },
+    sound: () => ({place:'flight',progress:t}),
     debug() {
       const point = pose.seed;
       return { castle: lake.castle, emergence: lake.emergence, peak: lake.peak, flight: +t.toFixed(3), elapsed, speed, air: pose.air, scale: pose.scale, steer: steer.toArray(),

@@ -1,0 +1,251 @@
+import * as T from 'three';
+import { V, TAU, Batch, smooth, random, haloTexture, lamp } from '../../lib/geometry.js';
+import { openBook } from './leaf.js';
+import { roomActions } from './actions.js';
+import { cinema } from './cinema.js';
+import { iris } from '../../shell/iris.js';
+import { cabinet } from './cabinet.js';
+import { coins } from './coins.js';
+import { outlook } from './outlook.js';
+
+const brass=0xe4a84e, dark=0x20151d, oak=0x824426, edge=0xc08049, paper=0xfee5af;
+const material=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide});
+material.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec3 grain;\n'+shader.vertexShader.replace(
+    '#include <begin_vertex>','#include <begin_vertex>\n grain=position;');
+  shader.fragmentShader='varying vec3 grain;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    #include <color_fragment>
+    vec2 uvWood=grain.xy+vec2(grain.z*.42,grain.z*.83);
+    float vein=uvWood.y+sin(3.*uvWood.x+uvWood.y)*.009+sin(15.*uvWood.x)*.001;
+    float dust=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00583))));
+    diffuseColor.rgb*=.9+.054*sin(284.*vein)+.041*sin(121.*vein)+.11*dust;
+  `);
+};
+const lit=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
+const circle=(r,w)=>new T.TorusGeometry(r,w,8,64);
+
+
+export const meta={id:'r2-study',title:'纸页的背面'};
+const length=[6.36,5.4,8.5,13.81];
+const names=['book','cabinet','film','coin'];
+const shades=[0x2e1a1a,0x1b1020,0x1b1a27,0x150f22];
+
+export function create(ctx) {
+  const {camera,canvas,renderer,story,map}=ctx;
+  const exit={};
+  const scene=new T.Scene();
+  const groups=names.map(()=>new T.Group());
+  scene.background=new T.Color(0x0b0b18);
+  const ambient=new T.HemisphereLight(0xffe9cf,0x86778a,1.17);
+  const sun=new T.DirectionalLight(0xffcd8a,1.46);
+  sun.position.set(-2,5,4);
+  scene.add(...groups,sun,ambient);
+  const fade=iris(renderer,camera);
+  const table=new Batch();
+  for(let j=0;j<13;j++) table.box(j%2 ? 0x6c3824 : 0x773820,0,.944,1.47-.236*j,8,.165,.234);
+  for(const s of [-1,1]) table.box(edge,2.64*s,.46,-.41,.18,.93,.18);
+  table.box(edge,0,.89,1.64,8,.22,.09);
+  table.box(brass,0,.93,1.695,8,.026,.016);
+  table.mesh(scene,material,false);
+  const object=coins(groups[3]);
+  const beyond=outlook(groups[3],map,material,lit);
+  const glow=new T.PointLight(0xffbd64,4.21,6);
+  glow.position.set(1.68,2.43,1.11);
+  groups[3].add(glow);
+  const motifs=new Batch();
+  for(const r of [1.12,1.14,1.32]) motifs.add(circle(r,.009),brass,V(0,1.033,.331),V(1,1,1),
+    new T.Quaternion().setFromAxisAngle(V(1,0,0),Math.PI/2));
+  motifs.mesh(groups[3],material,false);
+  const cabinetScene=cabinet(groups[1],map,material,lit,ctx.redraw);
+  const film=cinema(groups[2],map,material,lit,story);
+  const prompt=document.querySelector('#prompt');
+  const projected=V(),ray=new T.Raycaster(),mouse=new T.Vector2(),sight=new T.Vector2();
+  let book,source,ui;
+  let index=0,t=0,age=0,exitAt=null,ended=false,press=null;
+  let opacity=0,shade=0,inspect=0,rotation=0,look=false,side=0,place='book',notice='';
+  let ready=false,token=[],approach=0;
+
+  function post(world) {
+    story.world=world;
+    story.visited.add('letter');
+    ctx.audio?.action('post');
+  }
+  function enter(previous) {
+    source=previous;
+    book=openBook(ctx,previous);
+    Object.assign(exit,{lake:source.lake,stroke:source.stroke});
+    ui=roomActions(ctx,advance,post);
+    canvas.classList.remove('reading');
+    label();
+  }
+  function label() {
+    canvas.setAttribute('aria-label',[
+      '左页打开折纸台，右页前往奇物柜',
+      '两面镜子里有龟甲和量子场，按空格去放映室',
+      '碰幕布起风，轻弹琴键，看海面。点数字给湖边的自己寄一句话',
+      '碰正在旋转的硬币让它落定，拿住并横拖看边铭，也可以等它悬在原处'
+    ][index]);
+    canvas.dataset.view=place;
+  }
+  function advance() {
+    if(!ready || exitAt!==null) return;
+    if(index===3) {
+      if(t>=1.68 && t<6.38 && !side) object.land(t);
+      return;
+    }
+    exitAt=age;
+    press=null;
+    ready=false;
+    ctx.redraw();
+  }
+  function key(e) {
+    if(e.type!=='keydown') return;
+    if(e.repeat) return false;
+    if(index===2 && /^Digit[1-9]$/.test(e.code)) {
+      film.key(2*(Number(e.code.slice(-1))-1));return true;
+    }
+    if(['Space','Enter','ArrowRight'].includes(e.code)){
+      advance();return true;
+    }
+  }
+  const cast=info=>{
+    mouse.set(info.nx,info.ny);
+    ray.setFromCamera(mouse,camera);
+    return ray.ray;
+  };
+  function pointer(kind,info) {
+    if(!info) return;
+    if(kind==='leave'||kind==='cancel'){
+      mouse.set(0,0);press=null;look=false;return;
+    }
+    const beam=cast(info);
+    if(exitAt!==null) return;
+    if(kind==='down'){
+      press={x:info.x,y:info.y,stamp:age,spin:rotation,coin:false};
+      if(index===3 && t>1.68 && t<6.38 && !side){
+        press.coin=beam.intersectsSphere(new T.Sphere(V(0,1.426,.5),.462));
+        if(press.coin) ctx.audio?.action('bronze');
+      }
+      if(index===2 && t>.4){
+        const hit=film.touch(ray,false);
+        if(hit==='letter') ui.letter();
+        if(hit) story.visited.add(hit);
+      }
+    }
+    if(kind==='move'&&press) {
+      if(index===2 && film.touch(ray,true)==='key') story.visited.add('key');
+      if(index===3 && press.coin) {
+        const dx=(info.x-press.x)/info.w;
+        if(Math.abs(dx)>.028) look=true;
+        rotation=press.spin+TAU*1.65*dx;
+      }
+    }
+    if(kind==='up' && press) {
+      if(index===3 && press.coin && !look && !side) object.land(t);
+      if(index===0 && ready) {
+        if(info.nx<-.06) ui.open('crane');
+        else advance();
+      } else if(index===1){
+        const item=cabinetScene.hit(beam);
+        if(item) ui.open(item.slice(6));
+      }
+      press=null;look=false;
+    }
+  }
+
+  function update(dt,env) {
+    if(!env.active) return;
+    const auto=story.tour||story.seeking;
+    if(press?.coin && age-press.stamp>.32) look=true;
+    age+=dt;
+    if(!press?.coin) t+=dt;
+    if(index===3 && !side && t>=6.4) press=null;
+    if(exitAt===null && index<3 && auto && t>length[index]-(index===0?1.16:.56)) exitAt=age;
+    if(index===3 && age<.05) rotation=Math.PI;
+    if(index===3 && t>=length[3]) ended=true;
+    approach=exitAt===null?0:Math.min(1,(age-exitAt)/(index===0?1.16:.56));
+    if(index<3 && approach>=1-1e-6) {
+      if(index===0) renderer.shadowMap.enabled=false;
+      index++;
+      place=names[index];
+      age=t=0;
+      approach=0;exitAt=null;press=null;
+      label();
+    }
+    ready=exitAt===null && t>=[2.95,2.18,1.61,1.68][index];
+    opacity=index>0 ? 1-smooth(0,.54,t) : 0;
+    shade=shades[Math.max(0,index-1)];
+    if(approach>0) {opacity=smooth(.38,1,approach);shade=shades[index];}
+    if(index===3 && t>length[3]-.7){opacity=smooth(length[3]-.7,length[3],t);shade=shades[3];}
+    for(let i=1;i<=3;i++) groups[i].visible=i===index;
+    ambient.intensity=index===1?.25:.94;
+    sun.intensity=index===1?.55:1.42;
+    sight.lerp(mouse,1-Math.exp(-dt*3.9));
+    if(index===0) {
+      book.update(t,age,approach,env.draw);
+      token=book.project(-.53,.01);
+      token[2]=book.project(-.2,.01)[0];
+    } else if(index===1){
+      cabinetScene.update(Math.min(t,4.56),camera);
+    } else if(index===2) {
+      if(auto) {
+        if(story.note && t>=4.16 && !story.visited.has('letter')) post(story.note==='sg'?'sg':'beta');
+        if(t>=2.18 && !film.count()) film.key(6);
+        if(t>=2.77 && film.count()===1) film.key(15);
+      }
+      film.update(t,camera,age,ctx.motion);
+    } else {
+      const bearing=source.stroke.bearings();
+      inspect=T.MathUtils.damp(inspect,look?1:0,5.6,dt);
+      if(!side && auto && story.pick && t>=4.21) {
+        const spin=object.angle();
+        if(story.pick==='world'?Math.cos(spin)>.92:story.pick==='self'&&Math.cos(spin)<-.92) object.land(t);
+      }
+      side=object.update(t,bearing,null,inspect,rotation);
+      story.side=side;
+      const k=smooth(1.33,4.17,t);
+      camera.position.set(0,2.23,3.64).lerp(V(.08,2.41,2.51),k);
+      camera.fov=42;
+      const intensity=beyond(t,camera,side,bearing,sight);
+      const narrow=1-smooth(.36,1.3,camera.aspect);
+      camera.fov+=narrow*(35-19*smooth(6.43,9.72,t));
+      if(inspect>.001){
+        const q=camera.quaternion.clone();
+        camera.position.lerp(V(0,1.477,1.185),inspect);
+        camera.lookAt(0,1.435,.5);
+        camera.quaternion.slerp(q,1-inspect);
+        camera.fov=T.MathUtils.lerp(camera.fov,17+11*narrow,inspect);
+      }
+      glow.intensity=4.21*intensity;
+      ambient.intensity*=intensity;
+      sun.intensity*=intensity;
+      canvas.dataset.fate=side<0?'world':side>0?'self':'edge';
+    }
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    canvas.dataset.world=story.world;
+    if(env.draw) {
+      ui.show(place,ready,token);
+      const caption=auto||!ready?'':place==='coin'&&!side&&t<5.91&&!look?'按住 · 轻转':place==='film'&&age>6&&film.count()===0?'':'';
+      if(notice!==caption || !caption){
+        notice=caption;prompt.hidden=!caption;prompt.textContent=caption;
+      }
+    }
+    if(ended) {
+      prompt.hidden=true;ui.dispose();
+    }
+  }
+  return {
+    enter,update,pointer,key,exit,view:()=>index===0?ctx.scene:scene,
+    overlay(){fade(opacity,shade);},
+    get done(){return ended;},
+    sound:()=>({place,progress:t,side,landed:object.landed(),strikes:film.count(),pitch:film.pitch()}),
+    debug:()=>({
+      place,t,age,ready,approach,opacity,inspect,rotation,side,landed:object.landed(),
+      stroke:source.stroke.count(),world:story.world,seen:[...story.visited],strikes:film.count(),
+      key:projected.set(.84,1.21,.42).project(camera).toArray(),
+      coin:projected.set(0,1.426,.5).project(camera).toArray(),token,
+      base:source.study.rest.toArray()
+    }),
+  };
+}

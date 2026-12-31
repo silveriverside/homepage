@@ -17,13 +17,78 @@
     background: #0c1718; color: #fff2d6; font: 16px/2 system-ui, sans-serif; text-align: center; }
   #hud { position: fixed; left: 12px; top: 10px; margin: 0; pointer-events: none; white-space: pre;
     font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; color: #dfe7ee; opacity: .8; }
+  #stage:focus { outline:none; }
+  #stage:focus-visible { outline:1px solid #fbe4b888;outline-offset:-4px; }
+  #stage.reading {cursor:pointer}
+  :root { --ink:#fce4b7; --line:#f5d7a782; --night:#17131ab8; }
+  button,input {color:inherit;font:inherit;}
+  button {cursor:pointer;}
+  [data-piece] {position:fixed;left:0;top:0;background:none;border:none;outline-offset:4px;border-radius:50%;padding:0;}
+  [data-piece]:hover,[data-piece]:focus-visible {outline:1px solid #ffeead99;box-shadow:0 0 26px #ffe29738, inset 0 0 28px #fffac92b}
+  #reader {position:fixed;inset:0;z-index:7;background:#080810;}
+  #reader iframe {display:block;border:none;width:100%;height:100%;opacity:0;transition:opacity .42s;}
+  #reader.ready iframe {opacity:1;}
+  #reader button,#advance,#audio,#write {border:1px solid transparent;background:transparent;border-radius:100px;
+    color:#fff1cc;font:15px/1.6 KaiTi,STKaiti,'Songti SC',serif;letter-spacing:.094em;
+    text-shadow:0 1px 6px #070513,0 0 12px #150906;min-width:46px;min-height:44px;padding:8px 15px;}
+  #reader button {position:absolute;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));z-index:3;background:var(--night);border-color:var(--line);}
+  #advance,#audio,#write {position:fixed;bottom:max(16px,env(safe-area-inset-bottom));z-index:3;}
+  #advance {right:max(19px,env(safe-area-inset-right));background:#100e1e66;}
+  #write {left:50%;transform:translateX(-50%);background:#100e1e90;}
+  #audio {left:max(12px,env(safe-area-inset-left));padding:0 7px;display:grid;place-items:center;opacity:.74}
+  #audio svg {width:29px;height:22px;filter:drop-shadow(0 0 3px #291716)}
+  #audio[aria-pressed=true] .bar {display:none}
+  #reader button:hover,#advance:hover,#audio:hover,#write:hover,
+  #advance:focus-visible,#audio:focus-visible,#write:focus-visible {background:var(--night);border-color:var(--line);opacity:1;}
+  #prompt {position:fixed;bottom:max(28px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+    color:#ffebc6;letter-spacing:.12em;white-space:nowrap;pointer-events:none;margin:0;opacity:.88;
+    font:15px/1.6 KaiTi,STKaiti,'Songti SC',serif;text-shadow:0 1px 6px #160a0a,0 0 14px #150a13;
+    background:radial-gradient(ellipse,#10081585,transparent 70%);padding:14px 24px;}
+  #station {position:fixed;inset:0;display:grid;place-items:center;background:#0907108c;z-index:6;}
+  #letter {width:min(74vw,382px);padding:33px clamp(22px,6vw,50px) 25px;background:#221c1ef7;color:var(--ink);border:1px solid #ad764d;
+    box-shadow:0 19px 56px #06061290,inset 0 0 0 4px #281412, inset 0 0 0 5px #9c703c;letter-spacing:.1em;font:18px/1.8 KaiTi,STKaiti,serif;}
+  #letter p {font-size:14px;opacity:.7;margin:0 0 18px;}
+  #letter input {box-sizing:border-box;width:100%;border:none;outline:none;background:none;padding:10px 0;border-bottom:1px solid #b48457;caret-color:var(--ink);}
+  #letter button {border:none;background:none;padding:10px 0 0}
+  #letter #unsent {font-size:16px;opacity:.72}
+  #letter #send {float:right}
+  #letter input:focus {border-color:var(--ink)}
+  #letter button:hover {color:white;}
+  .embed #audio {display:none;}
+  @media (prefers-reduced-motion:reduce){#reader iframe {transition:none}}
 </style>
 <script type="importmap">
 { "imports": { "three": "../vendor/three/build/three.module.js" } }
 </script>
 </head>
 <body>
-<canvas id="stage" aria-label="一片逆光的蒲公英绒球。碰一碰，种子会离开。"></canvas>
+<canvas id="stage" tabindex="0" aria-label="一片逆光的蒲公英绒球。碰一碰，种子会离开。"></canvas>
+<div id="actions">
+  <button data-piece="crane" aria-label="翻开折纸台" hidden></button>
+  <button data-piece="turtle" aria-label="在烛火前翻看龟甲" hidden></button>
+  <button data-piece="quantum" aria-label="走入量子场" hidden></button>
+  <button id="write" hidden>寄回去</button>
+  <button id="advance" hidden aria-label="下一间">往前　›</button>
+  <button id="audio" aria-label="环境声" aria-pressed="false" title="环境声">
+    <svg viewBox="0 0 34 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+      <path d="M2 12h4m3-4v8m4-13v18m4-15v12m4-10v8m4-12v16m4-10v4m3-2h1"/>
+      <path class="bar" d="M4 21L29 2" stroke-width="2"/>
+    </svg>
+  </button>
+  <p id="prompt" hidden></p>
+</div>
+<div id="station" role="dialog" aria-modal="true" aria-labelledby="address" hidden>
+  <form id="letter" autocomplete="off">
+    <p id="address">收信人　湖边，还没吹散蒲公英的我</p>
+    <label for="sentence">那天收到「别那么阴沉。」</label>
+    <input id="sentence" maxlength="96" placeholder="写给当时的自己" autocomplete="off" spellcheck="false">
+    <button id="unsent" type="button">收起来</button>
+    <button id="send" type="submit">寄出　↗</button>
+  </form>
+</div>
+<section id="reader" role="dialog" aria-modal="true" aria-label="桌上的世界" hidden>
+  <button type="button">‹　回来</button>
+</section>
 <pre id="hud" hidden></pre>
 <p id="message" role="status" hidden></p>
 <script>
