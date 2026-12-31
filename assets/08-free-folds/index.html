@@ -1,0 +1,1039 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>自由折面 · 08</title>
+<style>
+:root{color-scheme:light;--ink:#2a2a27;--rust:#9b4124;--pale:#ebe8df;--gap:clamp(22px,3.6vw,66px);--hair:#34342e42}
+*{box-sizing:border-box}
+body{margin:0;background:var(--pale);font:14px/1.55 "Helvetica Neue",Arial,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);overflow:hidden}
+body,canvas,.hud{position:fixed;inset:0;width:100%;height:100%}
+canvas{touch-action:none;display:block;cursor:grab;outline:none}
+canvas.drag{cursor:grabbing}
+button,input,select{color:inherit;font:inherit;cursor:pointer;letter-spacing:.055em}
+button{padding:0;background:none;border:none;display:flex;align-items:center;justify-content:center;gap:7px;min-height:34px}
+button:hover,a{color:var(--rust)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--rust);outline-offset:3px}
+.hud{pointer-events:none;user-select:none}
+.hud :is(button,input,select){pointer-events:auto}
+.embed .hud{display:none}
+header,footer,nav,.top,.tools,.swatches,.slider,.phone,.tray{display:flex;align-items:center}
+header,footer{position:absolute;left:var(--gap);right:var(--gap);justify-content:space-between}
+header{top:clamp(18px,3.5vh,40px);height:40px}
+h1{margin:0;font:600 21px/1.15 Georgia,"Songti SC","SimSun",serif;letter-spacing:.145em}
+.top{gap:15px}
+.stamp{width:30px;height:31px;color:var(--rust)}
+.tools{gap:25px;font-size:13px}
+.tools button svg,.slider button svg,.phone svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round}
+nav{position:absolute;left:var(--gap);top:49%;transform:translateY(-50%);align-items:flex-start;flex-direction:column;gap:clamp(1px,.8vh,12px)}
+nav button{position:relative;gap:19px;letter-spacing:.14em;min-height:clamp(34px,5.2vh,62px);font-size:14px;color:#64635e}
+nav button:before{content:'';width:0;height:1px;background:var(--rust);position:absolute;left:-6px;transform:translateX(-100%)}
+nav i{font:italic 16px Georgia;letter-spacing:0;width:22px;opacity:.87}
+nav button[aria-pressed=true]{color:var(--rust);font-weight:600}
+nav button[aria-pressed=true]:before{width:23px}
+footer{bottom:max(22px,3.5vh);align-items:center}
+.guide{font-size:12px;letter-spacing:.06em;color:#64625c;white-space:nowrap}
+.tray{gap:clamp(20px,2.6vw,48px)}
+.swatches{gap:clamp(9px,1.15vw,18px)}
+.swatches button{width:clamp(21px,2vw,32px);min-height:40px}
+.swatches i{display:block;position:relative;width:100%;aspect-ratio:1;background:var(--finish);border-radius:50%;box-shadow:inset 0 0 0 1px #0f0f0f17,0 1.5px 2px #17161226}
+.swatches i:before{content:'';position:absolute;inset:-4px;border-radius:50%;border:1px solid transparent}
+.swatches button[aria-pressed=true] i:before{border-color:var(--ink)}
+.swatches button:hover i{transform:translateY(-2px)}
+#finish{font-size:13px;width:5em;letter-spacing:.07em}
+#finish.change:after{content:'↺';font-size:15px}
+#finish{white-space:nowrap;gap:4px}
+.slider{gap:16px;border-left:1px solid var(--hair);padding-left:clamp(14px,2.4vw,44px);font-size:13px}
+input{margin:0;width:clamp(96px,13vw,225px);height:32px;appearance:none;accent-color:var(--ink);background:transparent}
+input::-webkit-slider-runnable-track{height:2px;background:linear-gradient(to right,var(--ink) var(--percent),#302e2b40 var(--percent))}
+input::-webkit-slider-thumb{appearance:none;width:12px;height:12px;border-radius:50%;background:var(--ink);margin-top:-5px}
+input::-moz-range-track{height:2px;background:#999}
+output{width:4ch;font:13px ui-monospace,Consolas,monospace;text-align:right}
+.phone{display:none}
+dialog{color:inherit;border:1px solid #0001;background:#f6f4ed;width:min(430px,92vw);padding:32px;max-height:88vh;box-shadow:0 18px 96px #251b0a35}
+dialog::backdrop{background:#1816124d;backdrop-filter:blur(5px)}
+dialog h2{font:600 25px Georgia,"Songti SC",SimSun,serif;letter-spacing:.12em;margin:11px 0}
+dialog p{font-size:14px;line-height:1.9}
+dialog small{padding-right:17px;color:#6a685e;font-size:12px;display:block}
+dialog a{display:inline-block;text-underline-offset:4px;font-size:13px;margin:10px 0 16px}
+#close{position:absolute;right:16px;top:15px;width:36px;font-size:21px}
+.close :is(header,nav,footer){background:#f7f6eff2;box-shadow:0 0 0 10px #f7f6eff2,0 4px 48px #0002;border-radius:2px}
+.close nav{padding:8px}.close nav button:before{display:none}
+#err{position:fixed;top:42%;left:15%;width:70%;text-align:center}
+@media(max-width:1100px){.guide{display:none}footer{justify-content:center}}
+@media(max-width:910px),(max-height:540px){
+  :root{--gap:22px}
+  nav{display:none}
+  .phone{display:flex;gap:12px;position:absolute;left:50%;top:75px;transform:translateX(-50%)}
+  .phone button{width:34px}
+  select{appearance:none;font-size:16px;font-weight:500;border:none;background:none;text-align:center;padding:5px 1px}
+  .tray{flex-direction:column;gap:13px}
+  .slider{border:none;padding:0}
+  input{width:clamp(130px,45vw,340px)}
+  .swatches{gap:clamp(7px,2.6vw,18px)}
+  .swatches button{width:clamp(19px,5.6vw,30px)}
+  footer{bottom:max(18px,env(safe-area-inset-bottom))}
+  header{top:14px}
+  .top{gap:9px}h1{font-size:18px}.stamp{width:24px}
+  .tools{font-size:12px;gap:14px}
+  #finish{position:absolute;top:-28px;text-align:center}
+  .close footer{background:none;box-shadow:none}
+  .close .tray,.close .phone{background:#f7f6eff2;box-shadow:0 0 0 8px #f7f6eff2}
+  .close #finish{position:static}
+}
+@media(max-height:540px) and (min-width:641px){
+  header{top:7px}.phone{top:9px}.tray{flex-direction:row;gap:18px}
+  .swatches button{width:20px}.swatches{gap:9px}#finish{position:static}
+  input{width:16vw}footer{bottom:6px}
+}
+@media(max-width:380px){:root{--gap:13px}.tools svg{display:none}}
+@media(max-height:540px) and (max-width:640px){
+  .phone{top:41px}.tray{gap:1px}.swatches button{width:18px}footer{bottom:5px}
+  #finish{position:static;font-size:11px;min-height:15px}header{top:4px}
+}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-label="可交互的折面模型。拖动翻看，滚轮或双指缩放，轻点展开。"></canvas>
+<div class="hud">
+<header>
+ <div class="top">
+   <svg class="stamp" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M2 22 6 4C12 12 25 3 28 10L25 28C20 20 7 29 2 22ZM2 22C7 13 27 22 28 10M6 4C8 18 21 15 25 28M6 4 2 22M25 28 28 10"/></svg>
+   <h1>自由折面</h1>
+ </div>
+ <div class="tools">
+   <button id="info"><svg viewBox="0 0 20 20"><path d="M3 3h14v14H3zM7 3v14M10 7h4m-4 3h3"/></svg>复刻笔记</button>
+   <button id="reset" title="复位视角 (R)"><svg viewBox="0 0 22 22"><path d="M3 10a8 8 0 1 1 1.5 6M3 4v6h6"/></svg>复位</button>
+ </div>
+</header>
+<nav aria-label="选择折法"></nav>
+<div class="phone">
+  <button id="prev" aria-label="上一件"><svg viewBox="0 0 16 16"><path d="M10 2 4 8l6 6"/></svg></button>
+  <select aria-label="选择折法"></select>
+  <button id="next" aria-label="下一件"><svg viewBox="0 0 16 16"><path d="M6 2l6 6-6 6"/></svg></button>
+</div>
+<footer>
+  <span class="guide">拖动翻看　·　滚轮缩放</span>
+  <div class="tray">
+   <button id="finish" aria-live="polite" title="恢复每件的默认材质 (M)"></button>
+   <div class="swatches" role="group" aria-label="更换材质"></div>
+   <div class="slider">
+    <button id="toggle"><svg viewBox="0 0 22 22"><path d="m2 6 6-3 6 3 6-3v13l-6 3-6-3-6 3zM8 3v13m6-10v13"/></svg><span>展开</span></button>
+    <input type="range" aria-label="折叠程度" value="100" min="0" max="100"><output>100%</output>
+   </div>
+  </div>
+</footer>
+</div>
+<dialog>
+ <button id="close" aria-label="关闭">×</button>
+ <small id="credit"></small>
+ <h2></h2>
+ <p id="description"></p>
+ <p id="deviation"></p>
+ <a rel="noopener noreferrer" target="_blank">查看出处 ↗</a>　<a id="reference" rel="noopener noreferrer" target="_blank">实物照片 ↗</a>
+ <small>折痕和形变量根据照片估计。展开图仅供观察结构。</small>
+</dialog>
+<div id="err" role="alert" hidden></div>
+<script>
+'use strict';
+
+// 图纸坐标 u、v 约定向右、向下。每个样点保留自己的折起轨迹，以及到最近三道折线的距离。
+const {sin,cos,PI,hypot,sqrt,abs,min,max,pow}=Math, tau=PI*2;
+const mix=(a,b,f)=>a+(b-a)*f, bound=(x,a,b)=>max(a,min(b,x));
+const near=t=>min(t,1-t), sq=x=>x*x;
+const ease=x=>{x=bound(x,0,1);return x*x*(3-2*x)};
+const cubic=(a,b,c,d,t)=>a*(1-t)**3+3*b*sq(1-t)*t+3*c*(1-t)*t*t+d*t**3;
+function point(u,v,fn,a=9,b=9,c=9){return [u,v,fn,0,0,a,b,c]}
+// 弧长参数，零角度时取直线极限。
+function arc(s,turn){return abs(turn)<1e-7?[s,0]:[sin(turn)*s/turn,(1-cos(turn))*s/turn]}
+function makeSheet(id) {
+  const pts=[],tris=[];
+  function tri(i,j,k){
+    const a=pts[i],b=pts[j],c=pts[k];
+    const det=(b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]);
+    if(abs(det)>1e-12) tris.push(i,det<0?j:k,det<0?k:j);
+  }
+  // 独立折面共用边界轨迹，沿折线分开存放法线。
+  function patch(w,h,fn){
+    for(let j=0;j<=h;j++)for(let i=0;i<=w;i++){
+      const k=pts.length;
+      pts.push(fn(i/w,j/h));
+      if(i&&j){tri(k-w-2,k-1,k);tri(k-w-2,k,k-w-1);}
+    }
+  }
+  function facet(a,b,c,flags=[1,1,1]){
+    const i=pts.length;
+    const area=abs((b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]));
+    const v=[a,b,c];
+    for(let j=0;j<3;j++){
+      const u=v[(j+1)%3],w=v[(j+2)%3];
+      const d=flags.map((flag,h)=>!flag?10:(h===j?area/hypot(u[0]-w[0],u[1]-w[1]):0));
+      pts.push([...v[j],...d]);
+    }
+    tri(i,i+1,i+2);
+  }
+  // 01 · 同一条脊线上的两个外翻面。短端先抬起，另一端随后扫过长弧。
+  if(id===0){
+    function spine(u){
+      if(u<.4){
+        const s=u/.4;
+        return [cubic(-1.22,-.88,-1.15,-.69,s),cubic(-1.26,-.95,.06,.08,s)];
+      }
+      const s=(u-.4)/.6;
+      return [cubic(-.69,-.03,1.17,1.63,s),cubic(.08,.11,.22,1.28,s)];
+    }
+    for(const sign of [-1,1])patch(174,32,(u,v)=>{
+      const [x,y]=spine(u),a=spine(u-.0001),b=spine(u+.0001);
+      const heading=Math.atan2(b[1]-a[1],b[0]-a[0]);
+      const W=(sign===1?.87:.84)*(1-.99*pow(u,1.72))*(.96+.06*sin(7*u));
+      const U=(u-.5)*4.6,V=v*W*sign;
+      const twist=-.49+1.35*ease((u-.14)/.37)+.53*ease((u-.51)/.49);
+      const angle=twist-sign*(.87-.19*v+.16*sin(u*8));
+      const z0=.23*cos(6.7*u)-.12*sin(10*u);
+      return point(U,V,f=>{
+        const theta=f*angle,dir=f*heading,span=V*cos(theta);
+        return [mix(U,x,f)-span*sin(dir),f*y+span*cos(dir),
+          z0*f+V*sin(theta)+.019*f*(1-Math.exp(-v*28))*sin(6*u)];
+      },abs(V));
+    });
+  }
+  // 02 · 逐格变宽的扇区沿偏心螺线卷入。脊的内侧略微回落，外缘保留直折。
+  if(id===1){
+    const N=20;
+    for(let i=0;i<N;i++)for(const half of [0,1])patch(4,24,(h,v)=>{
+      const t=half?.12+.88*h:.12*h, u=(i+t)/N;
+      const r=.325+.715*pow(u,1.31),rad=mix(.006,1,v);
+      const last=ease((u-.946)/.054);
+      const theta=(u-.5)*2.7, flatR=rad*(.68+.48*u);
+      const U=flatR*sin(theta),V=flatR*cos(theta);
+      const offset=(half?1-h:h)*.051*(.24+.76*v);
+      const growth=mix(.58,1,u), z=.51*(1-v**1.9)*growth+.036*sin(PI*v)+offset;
+      return point(U,V,f=>{
+        const phi=mix(theta,-((1-u)*7.81+1.07),f);
+        const R=mix(flatR,r*rad*(1-.012*(half?1-h:h)),f);
+        return [R*sin(phi)-last*f*.265*v,R*cos(phi)+last*f*.16*v,
+          f*(z+.26*u-.155*last*v)];
+      },min(t,1-t)*(.68+.48*u)*rad*.22,abs(t-.12)*rad*.21);
+    });
+  }
+  // 03 · 从菱形的四角分别引出双翼、长尾和回折的喙。颈与尾内侧各有一道窄脊。
+  if(id===2){
+    const node=(u,v,x,y,z,arch=0)=>[u,v,f=>[mix(u,x,f),mix(v,y,f),z*f+arch*sin(PI*f)],0,0];
+    const back=node(0,0,.01,.015,.505,.25),chest=node(-.5,0,-.34,0,.28,.13);
+    const rear=node(.5,0,.34,0,.27,.12),tail=node(2,0,1.18,.04,1.57,.29);
+    const neck=node(-1.49,0,-1.04,-.02,1.04,.57),beak=node(-2,0,-1.41,-.06,.585,.92);
+    for(const s of [-1,1]){
+      const shoulder=node(0,.53*s,0,.385*s,.19,.085);
+      const p=node(-.47,.46*s,-.39,.224*s,.065),q=node(.47,.46*s,.42,.23*s,.065);
+      const a=node(-.94,.706*s,-.44,.36*s,.133),b=node(.94,.706*s,.42,.38*s,.133);
+      const c=node(-.52,1.48*s,-.39,1.02*s,.14),d=node(.52,1.48*s,.51,1.03*s,.134);
+      const tip=node(0,2*s,.27,2.14*s,.205,-.23);
+      const j=node(-1.54,.46*s,-1.07,.037*s,.94,.49);
+      const l=node(-1.26,.74*s,-.285,.065*s,-.10,-.13);
+      const r=node(1.26,.74*s,.253,.065*s,-.10,-.13);
+      const foot=node(-.98,1.02*s,-.22,.045*s,-.075,-.20);
+      const heel=node(.98,1.02*s,.24,.054*s,-.067,-.20);
+      facet(back,chest,shoulder);facet(back,shoulder,rear);
+      facet(shoulder,chest,p);facet(shoulder,q,rear);
+      facet(p,chest,neck);facet(p,neck,j);facet(neck,j,beak);
+      facet(q,rear,tail);
+      facet(p,j,l);facet(q,r,tail);
+      facet(l,p,a);facet(r,b,q);
+      facet(a,p,shoulder);facet(shoulder,q,b);
+      facet(l,foot,a);facet(r,b,heel);
+      facet(foot,c,a);facet(heel,b,d);
+      facet(shoulder,a,c,[1,0,1]);facet(shoulder,d,b,[1,1,0]);
+      facet(c,tip,shoulder,[1,1,0]);facet(shoulder,tip,d,[1,0,1]);
+    }
+  }
+  // 04 · 沿中线弯成环，再沿切线分配半圈扭转，两个端面的正反顺序互换。
+  if(id===3){
+    patch(250,26,(u,v)=>{
+      const a=tau*(u-.5),w=(v-.5)*.455;
+      const buckle=ease((abs(a)-2.68)/.032)*(1-ease((abs(a)-3.01)/.032));
+      const bent=buckle*(.032+.012*cos(v*tau));
+      return point(a,w,f=>{
+        const k=a*f,[x,y]=arc(a,k),l=sin(k)*.14;
+        const turn=f*(a*.5+.46+.42*sin(a)-.14*cos(2*a));
+        const tr=w*cos(turn)-bent*f*sin(turn);
+        return [x-tr*sin(k),y+tr*cos(k),w*sin(turn)+f*(l+.19*cos(2*a))+bent*f*cos(turn)];
+      },abs(abs(a)-2.70),abs(abs(a)-3.));
+    });
+  }
+  // 05 · 两侧切开，踏面与底纸同角抬起。拱线下面的纸留在原来的墙面和地面。
+  if(id===4){
+    const D=.57, B=2.22, dx=.184, rise=.119, steps=12;
+    const x0=-1.66, x1=1.71, L=-.625, H=steps*rise, top=H-.216;
+    const arch=x=>top*sqrt(max(0,1-sq(1-bound((x-L)/1.96,0,1))));
+    // 在曲线穿过地平线处插点，保证地板与墙面独立转动。
+    const cols=[-2.06,x0,x1,2.06,L,L+1.96,L+1.96*(1-sqrt(1-sq(D/top)))];
+    for(let i=1;i<=steps;i++)cols.push(x0+i*dx);
+    for(let i=1;i<60;i++)cols.push(L+1.96*(1-cos(i/60*PI/2)));
+    cols.sort((a,b)=>a-b);
+    const strips=cols.slice(1).map((xR,i)=>{
+      const xL=cols[i],x=(xL+xR)/2;
+      const inside=x>x0&&x<x1;
+      const h=inside?rise*min(steps,1+Math.floor((x-x0)/dx)):0;
+      const ys=X=>!inside?[-B,0,D,1.48]:
+        [-B,-h,D-h,D-arch(X),...((arch(x)>D)?[0]:[]),D,1.48];
+      return {xL,xR,h,l:ys(xL),r:ys(xR)};
+    });
+    for(const [i,{xL,xR,h,l,r}] of strips.entries()){
+      const cutsL=strips[i-1]?.r??[],cutsR=strips[i+1]?.l??[];
+      for(let j=0;j<l.length-1;j++){
+        const topL=l[j],baseL=l[j+1],topR=r[j],baseR=r[j+1];
+        if(baseL-topL+baseR-topR<1e-8)continue;
+        const tread=h&&j===1,front=h&&j===2;
+        const edge=(x,y0,y1,extra)=>[y0,...extra.filter(v=>v>y0+1e-7&&v<y1-1e-7),y1]
+          .filter((y,k,a)=>!k||abs(y-a[k-1])>1e-7).map(y=>[x,y]);
+        const poly=[...edge(xL,topL,baseL,cutsL),...edge(xR,topR,baseR,cutsR).reverse()];
+        const add=(x,y)=>{
+          const k=pts.length;
+          const d=front||tread?min(abs(y+h),abs(y+h-D),abs(y-D)):min(abs(y),h?abs(y+h):9);
+          // 拱线和槽的切口另在图纸空间描画，避免插值把落脚平台画出多余线条。
+          pts.push(point(x,y,f=>{
+            const c=cos(PI*f/2),s=sin(PI*f/2);
+            if(tread)return [x,-h+(y+h)*c,(y+h)*s];
+            if(front)return [x,y-D+D*c,D*s];
+            return [x,y<0?y:y*c,max(y,0)*s];
+          },d));
+          return k;
+        };
+        const m=add((xL+xR)/2,(topL+baseL+topR+baseR)/4);
+        const ids=poly.map(p=>add(...p));
+        for(let k=0;k<ids.length;k++)tri(m,ids[k],ids[(k+1)%ids.length]);
+      }
+    }
+  }
+  // 06 · 先在图纸上标出收腰的斜向小折，再围合。偏轴开口的各方位有不同的高度。
+  if(id===5){
+    const N=22;
+    for(let i=0;i<N;i++)for(let j=0;j<21;j++)for(let half=0;half<2;half++){
+      patch(3,1,(h,v)=>{
+        const t=(i+h)/N, s=(j+(half+v)/2)/21;
+        const a=(t-.5)*tau, phase=((i+j)%2?1:-1);
+        const q=phase*(1-half-v), zig=q*(h-.5)*.018;
+        const U=a*.84,V=(s-.5)*3.54+zig;
+        const waist=.42+.66*pow(abs((s-.56)/.56),1.9)+.14*s**8;
+        const fold=(half?1-v:v)*(.036+.031*(1-s));
+        const r=(waist+fold-.022*(1-abs(2*h-1)))*(1+.067*sin(3*a+4*s)+.064*sin(2*a));
+        const turn=.337*sin(3.93*s-.63)+.47*s+.013*q*(1-abs(2*h-1));
+        return point(U,V,f=>{
+          const theta=a*f,[x,z]=arc(U,theta),k=turn*f,sc=mix(1,r/.84,f);
+          const X=x*sc,Z=-z*sc+r*f;
+          const shift=-.22*sq(1-s)+.09*sin(PI*s);
+          return [X*cos(k)+Z*sin(k)+shift*f,
+            mix(V,(s-.5)*2.89+zig+.10*sin(PI*h)*.12+.046*h*(1-h)
+             +.029*q*(h-.5)+(.137*sin(a+.8)+.088*cos(a*3+.2))*(1-s)**4+.055*sin(3*a+2)*s**8,f),
+            -X*sin(k)+Z*cos(k)+.076*f*sin(5*s)];
+        },min(h,1-h)*.24,v*.083,(1-v)*.083);
+      });
+    }
+  }
+  // 07 · 三条窄长背脊通向尾根。翼尖的外边从前后两侧凹入，尾部延伸为一条铜丝。
+  if(id===6){
+    const ridge=[0,.038,.063,.11,.134,.159,1];
+    const val=[.28,.225,.17,.223,.116,.093,0];
+    for(const sign of [-1,1])for(let part=0;part<2;part++)for(let j=0;j<ridge.length-1;j++){
+      patch(j===5?22:3,44,(h,k)=>{
+        const u=part===0?k*.47:.47+k*.53,s=mix(ridge[j],ridge[j+1],h);
+        const t=part===0?k:1-k, width=.026+.972*pow(t,1.34)+.213*sqrt(t)*(1-t);
+        const edge=1.60*pow(t,1.74)+.22*sqrt(t)*(1-t);
+        const r=width*(min(s,.159)+max(0,s-.159)*.65)+max(0,s-.159)*edge*.50;
+        const U=sign*r,V=(u-.5)*2.05;
+        const fin=pow(t,.58);
+        const z=fin*(mix(val[j],val[j+1],h)+.154*cos(4*s)-.073*sin(PI*t)+.16*s**4)+.032*(1-u);
+        const Y=V+fin*s*(part?.11:.11)+.22*s**2*fin*(1-t)*(part?-1:1);
+        return point(U,V,f=>[U*(1-.073*f*fin),mix(V,Y,f),z*f],
+          (j===5?h*.7:near(h)*(ridge[j+1]-ridge[j]))*width);
+      });
+    }
+    // 尾端与折脊共用根部宽度，保留很轻的横向弧度。
+    for(const sign of [-1,1])for(let j=0;j<ridge.length-1;j++){
+      patch(j===5?22:3,38,(h,t)=>{
+        const s=mix(ridge[j],ridge[j+1],h),offset=(min(.159,s)+.65*max(s-.159))*.026*sign;
+        const U=offset*(1-.79*t),V=1.025+t*1.24;
+        return point(U,V,f=>[U+f*.49*t*t,V-f*.14*t*t,
+          f*(.09*sin(t*5)-.21*t*t)]);
+      });
+    }
+  }
+  // 08 · 相切的两组反向扇面通过直褶连接。每一端绕自己的心收紧，避免两个卷心相撞。
+  if(id===7){
+    const N=90, radius=.859,heading=.66, stem=radius/Math.tan(heading);
+    const length=stem+4.28*radius;
+    const knots=[-.825,-.53,-.424,-.39,-.35,-.27,-.18,0,.18,.27,.35,.39,.424,.53,.825];
+    const amps=[.094,.063,.045,.079,.044,.025,.049,.125,.049,.025,.044,.079,.045,.063,.094];
+    const heights=[0,.056,.012,-.047,-.026,.038,.105,.135,.105,.038,-.026,-.047,.012,.056,0];
+    for(const sign of [-1,1])for(let j=0;j<N;j++)for(let m=0;m<knots.length-1;m++){
+      patch(1,2,(u,v)=>{
+        const d=length*(j+u)/N,flat=d*1.48*sign,V=mix(knots[m],knots[m+1],v);
+        const amp=mix(amps[m],amps[m+1],v),high=mix(heights[m],heights[m+1],v);
+        const side=sign<0?-1:1, kink=(j%2?-1:1)*(1-2*u);
+        const curl=max(0,d-stem),span=min(stem,d);
+        return point(flat,V,f=>{
+          const a=heading*f,turn=-curl/radius*f,b=a+turn;
+          const [x,y]=arc(curl,turn),r=mix(1.48,1,f);
+          const shift=V+.026*high*kink*f;
+          return [r*side*((x+span)*cos(a)-y*sin(a))-shift*sin(b),
+            r*side*((x+span)*sin(a)+y*cos(a))+shift*cos(b),
+            f*(high+amp*kink*(1-.70*max(0,-V*side)*ease(curl*4)))];
+        },u*.098,(1-u)*.098,near(v)*(knots[m+1]-knots[m]));
+      });
+    }
+  }
+  return sheetGeometry(id,pts,new Uint32Array(tris));
+}
+
+// 将展开坐标相同的点分组。检查模型接缝和建立外沿时按拓扑点计算。
+function sheetGeometry(id,pts,index){
+  const count=pts.length, stride=11;
+  const data=new Float32Array(count*stride),vertices=new Map();
+  const parent=new Uint32Array(count),links=new Map(),rim=[];
+  const norm=new Float32Array(3*count);
+  for(let i=0;i<count;i++){
+    const [u,v,,, ,a,b,c]=pts[i],p=i*stride;
+    data.set([u,v,a,b,c],p+6);
+    // 切纸的两个切口在平铺时重合，折起后各有自己的外沿。
+    const key0=Math.round(u*1e6+.001)*1e7+Math.round(v*1e6+.001);
+    const key=id===4?key0+'/'+pts[i][2](1).map(n=>Math.round(n*1e6)).join('/'):key0;
+    if(!vertices.has(key))vertices.set(key,i);
+    parent[i]=vertices.get(key);
+  }
+  for(let k=0;k<index.length;k+=3)for(let j=0;j<3;j++){
+    const i=index[k+j],l=index[k+(j+1)%3],a=parent[i],b=parent[l];
+    const key=min(a,b)*count+max(a,b);
+    if(links.has(key))links.delete(key);
+    else links.set(key,[i,l]);
+  }
+  for(const [a,b] of links.values())rim.push(a,b);
+  const sides=new Float32Array(rim.length*3*stride);
+  let previous=-1,scale=1,center=[0,0,0];
+  function deform(f){
+    if(previous===f)return;
+    previous=f;
+
+    let left=1e5,right=-1e5,low=1e5,high=-1e5,far=1e5,front=-1e5;
+    for(let k=0;k<count;k++){
+      const [X,y,Z]=pts[k][2](f),Y=-y;
+      const p=k*stride;
+      data[p]=X; data[p+1]=Y; data[p+2]=Z;
+      left=min(left,X);right=max(right,X);low=min(low,Y);high=max(high,Y);
+      front=max(front,Z);far=min(far,Z);
+    }
+    center=[(left+right)/2,(low+high)/2,(far+front)/2];
+    scale=3.72/max(right-left,high-low,front-far);
+    norm.fill(0);
+    // 角度突变处保留独立的法线，连续曲面内部使用面权平均。
+    for(let k=0;k<count;k++){
+      const p=k*stride;
+      data[p+3]=data[p+4]=data[p+5]=0;
+    }
+    for(let k=0;k<index.length;k+=3){
+      const a=index[k]*stride,b=index[k+1]*stride,c=index[k+2]*stride;
+      const x=data[b]-data[a],y=data[b+1]-data[a+1],z=data[b+2]-data[a+2];
+      const X=data[c]-data[a],Y=data[c+1]-data[a+1],Z=data[c+2]-data[a+2];
+      const nx=y*Z-z*Y,ny=z*X-x*Z,nz=x*Y-y*X;
+      for(let j=k;j<k+3;j++){
+        const p=index[j]*stride+3;
+        const m=parent[index[j]]*3;
+        norm[m]+=nx;norm[m+1]+=ny;norm[m+2]+=nz;
+        data[p]+=nx;data[p+1]+=ny;data[p+2]+=nz;
+      }
+    }
+    for(let k=0;k<count;k++){
+      const p=k*stride,m=3*parent[k];
+      for(let j=0;j<3;j++)data[p+j]=(data[p+j]-center[j])*scale;
+      let l=hypot(data[p+3],data[p+4],data[p+5]);
+      if(l<1e-12){
+        data[p+3]=norm[m];data[p+4]=norm[m+1];data[p+5]=norm[m+2];
+        l=hypot(norm[m],norm[m+1],norm[m+2])||1;
+      }
+      for(let j=3;j<6;j++)data[p+j]/=l;
+    }
+    let o=0;
+    for(let k=0;k<rim.length;k+=2){
+      const a=rim[k]*stride,b=rim[k+1]*stride;
+      const x=data[b]-data[a],y=data[b+1]-data[a+1],z=data[b+2]-data[a+2];
+      const nx=y*data[a+5]-z*data[a+4],ny=z*data[a+3]-x*data[a+5],nz=x*data[a+4]-y*data[a+3];
+      const length=hypot(nx,ny,nz)||1;
+      for(let j=0;j<6;j++){
+        const p=[a,b,a,a,b,b][j],th=[1,1,-1,-1,1,-1][j]*.003;
+        for(let q=0;q<3;q++)sides[o+q]=data[p+q]+th*data[p+3+q];
+        sides[o+3]=nx/length;sides[o+4]=ny/length;sides[o+5]=nz/length;
+        sides[o+6]=data[p+6];sides[o+7]=data[p+7];
+        o+=stride;
+      }
+    }
+  }
+  function audit(){
+    let gap=0,bad=0;
+    for(let i=0;i<count;i++){
+      const p=i*stride,q=parent[i]*stride;
+      gap=max(gap,hypot(data[p]-data[q],data[p+1]-data[q+1],data[p+2]-data[q+2]));
+      if(!Number.isFinite(data[p]+data[p+1]+data[p+2]+data[p+3]+data[p+4]+data[p+5]))bad++;
+    }
+    return {points:vertices.size,triangles:index.length/3,border:rim.length/2,euler:vertices.size-(index.length+rim.length/2)/2+index.length/3,gap,bad};
+  }
+  return {data,index,sides,deform,audit};
+}
+
+const sheetVS=`#version 300 es
+precision highp float;
+precision highp int;
+layout(location=0)in vec3 pos;
+layout(location=1)in vec3 normal;
+layout(location=2)in vec2 uv;
+layout(location=3)in vec3 marks;
+uniform mat3 rot,lightView;
+uniform vec2 scale,offset;
+uniform int pass;
+out vec3 n,p,m;
+out vec2 st;
+void main(){
+  p=rot*pos; n=rot*normal;
+  st=uv;m=marks;
+  if(pass==1){
+    vec3 q=lightView*p;
+    gl_Position=vec4(q.xy/3.6,-q.z*.2,1.);
+  }else{
+    float w=1.-p.z*.052;
+    gl_Position=vec4(p.xy*scale+offset*w,-p.z*.2,w);
+  }
+}`;
+const depthFS=`#version 300 es
+precision highp float;
+in vec3 p;
+out vec4 outColor;
+void main(){
+  outColor=vec4(1.,p.z*.125+.5,0,1.);
+}`;
+const sheetFS=`#version 300 es
+precision highp float;
+precision highp int;
+in vec3 n,p,m;
+in vec2 st;
+out vec4 outColor;
+uniform mat3 lightView;
+uniform int material,model;
+uniform sampler2D keyMap,viewMap;
+uniform vec2 size,scale;
+uniform float fold;
+float hash(vec2 v){
+ vec3 p3=fract(v.xyx*vec3(.1031,.1030,.0973));
+ p3+=dot(p3,p3.yzx+33.33);
+ return fract((p3.x+p3.y)*p3.z);
+}
+float noise(vec2 v){
+ vec2 i=floor(v),f=fract(v);f=f*f*(3.-2.*f);
+ return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+}
+float cloud(vec2 v){
+ return noise(v)*.5+.32*noise(v*2.23)+.18*noise(v*6.07);
+}
+// 片面上方的长灯和侧面的窄反光板
+float card(vec3 r,vec3 d,vec2 limits,float fuzzy){
+ vec3 z=normalize(d),x=normalize(cross(vec3(0,1,0),z)),y=cross(z,x);
+ vec2 dist=abs(vec2(dot(x,r),dot(y,r)))-limits;
+ return smoothstep(.3,.58,dot(r,z))*(1.-smoothstep(-fuzzy,fuzzy,max(dist.x,dist.y)));
+}
+vec3 room(vec3 r,float rough){
+ float blur=rough*rough*1.4+.024;
+ vec3 l=mix(vec3(.32,.30,.295),vec3(.67,.75,.95),smoothstep(-.43,.85,r.y));
+ l*=.16+.85*smoothstep(.05,1.,abs(r.y));
+ l+=vec3(.45,.41,.36)*smoothstep(.2,.92,r.z);
+ l+=vec3(4.8,4.6,4.3)*card(r,vec3(-.56,.63,.71),vec2(.46,.22),blur);
+ l+=vec3(2.45,2.64,2.85)*card(r,vec3(.96,.12,.37),vec2(.12,.75),blur);
+ l+=vec3(2.1,1.77,1.33)*card(r,vec3(-.18,-.75,.45),vec2(.68,.12),blur);
+ l+=vec3(4.8,4.36,3.94)*card(r,vec3(.51,.55,-.89),vec2(.45,.092),blur);
+ l+=vec3(2.45,2.82,3.25)*card(r,vec3(-.81,.14,-.78),vec2(.06,.73),blur);
+ l+=vec3(3.9,3.61,3.3)*pow(max(dot(normalize(vec3(-1.7,2.62,1.7)-p),r),0.),85.);
+ l+=vec3(3.1,3.2,3.2)*card(r,vec3(.38,.43,.74),vec2(.27,.14),blur);
+ l+=vec3(1.45,1.6,1.81)*card(r,vec3(-.6,-.45,-.74),vec2(.48,.25),blur);
+ return l;
+}
+float shade(vec3 N){
+  vec3 lp=lightView*(p+.009*N);
+  float sum=0.;
+  for(int i=0;i<16;i++){
+    float a=float(i)*2.4;
+    vec2 uv=lp.xy/7.2+.5+vec2(cos(a),sin(a))*(.00089*sqrt(float(i)));
+    float occ=(.5-texture(keyMap,uv).r)*10.;
+    sum+=smoothstep(.005,.043,occ-lp.z);
+  }
+  return 1.-sum/16.;
+}
+float occlusion(vec3 N){
+  vec2 uv=gl_FragCoord.xy/size;
+  float sum=0., z=1.-.052*p.z;
+  for(int i=0;i<20;i++){
+    float a=float(i)*2.4;
+    float d=.022+.25*pow(float(i)*.052,1.7);
+    vec2 xy=vec2(cos(a),sin(a))*d;
+    vec2 coord=uv+xy*scale*.5/z;
+    float h=texture(viewMap,coord).r;
+    float depth=(.5-h)*10./(1.+.052*(.5-h)*10.);
+    vec3 v=vec3(xy,depth-p.z);
+    sum+=max(0.,dot(N,v)/length(v)-.075)*(1.-smoothstep(.12,.68,length(v)));
+  }
+  return clamp(1.-sum*.103,.16,1.);
+}
+vec3 heat(float a){
+ vec3 c=mix(vec3(.74,.44,.12),vec3(.48,.084,.036),smoothstep(.15,.37,a));
+ c=mix(c,vec3(.25,.036,.22),smoothstep(.34,.53,a));
+ c=mix(c,vec3(.04,.112,.53),smoothstep(.48,.68,a));
+ return mix(c,vec3(.032,.304,.31),smoothstep(.62,.82,a));
+}
+void main(){
+ vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.),V=normalize(vec3(0,0,19.23)-p);
+ vec3 L=vec3(0,0,1)*lightView;
+ float shadeKey=shade(N),ao=occlusion(N);
+ float grain=hash(floor(st*695.));
+ float flecks=cloud(st*85.);
+ float mottling=cloud(st*4.6);
+ float brush=noise(st*vec2(9.7,580.));
+ vec3 fw=clamp(fwidth(m),vec3(.0001),vec3(.038));
+ vec3 e=(1.-smoothstep(.003-.55*fw,.003+.55*fw,m))*min(vec3(1.),.006/fw);
+ float crease=max(max(e.x,e.y),e.z),valley=min(min(m.x,m.y),m.z);
+ vec3 albedo=vec3(.78,.73,.59),spec=vec3(.045);
+ float rough=.57, bump=.027,metal=0.;
+ float hammer=noise(st*vec2(202.,9.)+vec2(3.6*st.y*st.y,0.));
+ float fiber=cloud(st*vec2(36.,129.));
+ float oxide=0.;
+ if(material==0||material==6){
+   // 锻纹顺着主脊向外放射，谷内偏红，翻起的边缘接到亮灯。
+   float d=material==0?abs(st.y):abs(st.x);
+   float raw=.39*mottling+.47*flecks+.14*grain;
+   spec=mix(vec3(.315,.095,.041),vec3(.862,.393,.184),.72*hammer+.28*raw);
+   spec=mix(spec,vec3(.49,.068,.024),.72*exp(-14.*d));
+   metal=1.;rough=.292+.098*(1.-hammer);bump=.128;
+   if(material==6){
+     oxide=smoothstep(.59,.78,raw+.38*exp(-7.*d)+.06*cos(st.x*83.)+.055*noise(st*55.));
+     spec*=.35+.70*raw;
+     albedo=mix(vec3(.009,.056,.048),vec3(.041,.343,.24),smoothstep(.43,.80,raw));
+     rough+=.26*oxide;metal-=.85*oxide;
+     spec=mix(spec,vec3(.052,.129,.097),oxide);
+   }
+ }else if(material==1){
+   float tint=.4+.39*st.y-.24*st.x+.32*mottling;
+   albedo=mix(vec3(.67,.127,.057),vec3(.99,.455,.236),clamp(tint,0.,1.));
+   spec=vec3(.115,.056,.042);rough=.44;bump=.057;
+ }else if(material==2){
+   albedo=vec3(.686,.021,.052)*(.95+.16*fiber);rough=.64;bump=.038;
+ }else if(material==3){
+   spec=vec3(.935,.547,.084)*(.79+.26*brush+.17*grain);
+   rough=.31;metal=1.;bump=.065;
+ }else if(material==4){
+   albedo=vec3(.835,.847,.838);rough=.64;
+ }else if(material==5){
+   albedo=vec3(.865,.643,.41)*(.764+.36*fiber+.10*grain);
+   rough=.67;bump=.061;
+ }else if(material==7){
+   albedo=vec3(.49,.54,.59);spec=vec3(.59,.64,.71);rough=.276;metal=.74;bump=.027;
+ }else if(material==8){
+   spec=heat(.53+.19*sin(st.x*3.+st.y*1.9)+.28*cos(1.77*st.y-1.33*st.x)+.38*(mottling-.5));
+   rough=.29;metal=1.;bump=.039;
+ }else{
+   spec=vec3(.125,.121,.137)*(.86+.31*mottling);rough=.32;metal=1.;bump=.06;
+ }
+ vec2 delta=vec2(flecks+.42*grain,cloud(st*71.+2.)+.42*brush)-.71;
+ if(material==0)delta+=vec2(1.42,.43)*(hammer-.5);
+ N=normalize(N+vec3(delta*bump,0));
+ float nv=clamp(dot(N,V),0.,1.);
+ vec3 R=reflect(-V,N);
+
+ float key=max(0.,dot(N,L));
+ float bounce=max(0.,dot(N,normalize(vec3(.85,.15,.48))));
+ vec3 light=vec3(.244,.255,.277)+vec3(1.025,.94,.83)*key*(.075+.925*shadeKey)+.26*bounce;
+ vec3 f=mix(spec,vec3(.96),pow(1.-nv,4.5));
+ vec3 c=albedo*light*(1.-metal)*ao;
+ if(metal>.0) {
+   c+=f*(room(R,rough)*(.31+.69*ao)*(.48+.52*shadeKey)+.124*light)*ao;
+   c+=mix(spec,vec3(.94,.795,.57),.35)*crease*(.081+.52*key+.21*grain)*fold*ao;
+ }else{
+   float hs=max(.0,dot(N,normalize(L+V)));
+   c+=f*(.06+pow(hs,27./rough)*shadeKey)*ao;
+ }
+ if(material==0||material==3||material==6){
+   float plate=card(R,vec3(.16,.81,.56),vec2(.81,.18),.135);
+   float side=card(R,vec3(-.89,.2,.64),vec2(.24,.68),.16);
+   c+=spec*(2.3*plate+1.9*side+.2*key)*ao;
+   if(material==0)c+=vec3(.69,.52,.34)*pow(hammer,3.)*(.18+pow(key,6.)+.7*(plate+side))*ao;
+ }
+ if(material==7)c+=vec3(.128,.142,.157)*smoothstep(.08,.79,R.y);
+ c*=.91+.082*grain+.098*flecks+.07*(mottling-.5);
+
+ if(model==6)c*=1.-.16*exp(-38.*valley)*fold;
+ vec3 toned=c*(1.+.094*c)/(1.+c);
+ c=mix(min(c*.885,vec3(.97)),toned,metal);
+ vec3 pixel=pow(max(c,vec3(.0)),vec3(1./2.2));
+ // 展开后按像素保留可辨的细压线，深色氧化面用浅色。
+ vec3 hair=1.-smoothstep(.03*fw,max(vec3(.0055),1.17*fw),m);
+ float score=max(max(hair.x,hair.y),hair.z);
+ bool dark=material==0||material==2||material==6||material==9||material==8;
+ vec3 ink=dark?vec3(.94,.80,.64):vec3(.10,.078,.055);
+ // 只在展开时标色。卡纸上的朱线为切口，灰线为压折。
+ float guide=1.-smoothstep(.015,.57,fold);
+ if(model==4&&fold<.57){
+   vec2 unit=max(fwidth(st),vec2(.001));
+   float x=st.x,y=st.y,stepX=(x+1.66)/.184;
+   float i=clamp(floor(stepX),0.,11.),k=round(stepX);
+   float h=.119*(1.+i),D=.57;
+   float t=1.-clamp((x+.625)/1.96,0.,1.);
+   float arch=1.212*sqrt(max(0.,1.-t*t));
+   bool on=x>=-1.66&&x<=1.71;
+   float line=abs(y);
+   if(on){
+     line=min(abs(y+h),abs(y+h-D));
+     if(x<=-.625)line=min(line,abs(y-D));
+     if(arch>D)line=min(line,abs(y));
+   }
+   score=1.-smoothstep(.001,.003+unit.y,line);
+   float cut=9.;
+   if(k>=1.&&k<=11.&&y>=-(1.+k)*.119&&y<=D-k*.119)cut=abs(stepX-k)*.184;
+   if(y>=-.119&&y<=D)cut=min(cut,abs(x+1.66));
+   if(y>=-1.428&&y<=D-1.212)cut=min(cut,abs(x-1.71));
+   if(x>-.625&&x<=1.71)cut=min(cut,abs(y+arch-D)*max(.12,1.-t*t));
+   float blade=1.-smoothstep(.002,.004+unit.x,cut);
+   ink=mix(vec3(.18,.19,.21),vec3(.84,.16,.034),blade);
+   score=max(score,blade);
+ }
+ pixel=mix(pixel,ink,score*guide*.68);
+ outColor=vec4(pixel,1);
+}`;
+const wallVS=`#version 300 es
+out vec2 uv;
+void main(){
+ uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
+ gl_Position=vec4(uv*2.-1.,0.,1.);
+}`;
+const wallFS=`#version 300 es
+precision highp float;
+uniform sampler2D mask;
+uniform vec2 size;
+in vec2 uv;
+out vec4 outColor;
+void main(){
+ vec3 bg=vec3(.961,.95,.922)-.097*length((uv-vec2(.32,.77))*vec2(.9,1.));
+ float occ=0.;
+ for(int i=0;i<12;i++){
+   float a=float(i)*2.4;
+   vec2 d=vec2(cos(a),sin(a))*sqrt(float(i)+.5);
+   vec2 st=uv-vec2(.006,-.017);
+   occ+=textureLod(mask,st+12.*d/size,4.7).x*.014;
+   occ+=textureLod(mask,st+.003+3.3*d/size,3.1).x*.01;
+ }
+ float speck=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+ outColor=vec4(bg*(1.-occ)+.013*(speck-.5),1);
+}`;
+
+function createRenderer(canvas){
+  const g=canvas.getContext('webgl2',{antialias:true,alpha:false});
+  if(!g)throw Error('请使用支持 WebGL2 的浏览器查看。');
+  const T=g.TEXTURE_2D,F=g.FRAMEBUFFER;
+  function program(vs,fs){
+    const pr=g.createProgram(),u={};
+    for(const [type,src] of [[g.VERTEX_SHADER,vs],[g.FRAGMENT_SHADER,fs]]){
+      const sh=g.createShader(type);g.shaderSource(sh,src);g.compileShader(sh);
+      if(!g.getShaderParameter(sh,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(sh));
+      g.attachShader(pr,sh);g.deleteShader(sh);
+    }
+    g.linkProgram(pr);
+    if(!g.getProgramParameter(pr,g.LINK_STATUS))throw Error(g.getProgramInfoLog(pr));
+    for(let i=0;i<g.getProgramParameter(pr,g.ACTIVE_UNIFORMS);i++){
+      const name=g.getActiveUniform(pr,i).name;
+      u[name]=g.getUniformLocation(pr,name);
+    }
+    return {pr,u};
+  }
+  function texture(){
+    const tex=g.createTexture();g.bindTexture(T,tex);
+    for(const p of [g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T])g.texParameteri(T,p,g.CLAMP_TO_EDGE);
+    return tex;
+  }
+  function target(w,h){
+    const fb=g.createFramebuffer();g.bindFramebuffer(F,fb);
+    const color=texture();
+    g.texParameteri(T,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);
+    g.texImage2D(T,0,g.RGBA,w,h,0,g.RGBA,g.UNSIGNED_BYTE,null);
+    g.framebufferTexture2D(F,g.COLOR_ATTACHMENT0,T,color,0);
+    const depth=texture();
+    g.texImage2D(T,0,g.DEPTH_COMPONENT24,w,h,0,g.DEPTH_COMPONENT,g.UNSIGNED_INT,null);
+    for(const p of [g.TEXTURE_MIN_FILTER,g.TEXTURE_MAG_FILTER])g.texParameteri(T,p,g.NEAREST);
+    g.framebufferTexture2D(F,g.DEPTH_ATTACHMENT,T,depth,0);
+    if(g.checkFramebufferStatus(F)!==g.FRAMEBUFFER_COMPLETE)throw Error('深度纹理不可用');
+    return {w,h,color,depth,fb};
+  }
+  const lit=program(sheetVS,sheetFS),depth=program(sheetVS,depthFS),wall=program(wallVS,wallFS);
+  const shadow=target(1536,1536);
+  let camera,current=-1,shape,fold=-1;
+  const vao=g.createVertexArray(),vb=g.createBuffer(),ib=g.createBuffer();
+  g.bindVertexArray(vao);g.bindBuffer(g.ARRAY_BUFFER,vb);g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,ib);
+  [3,3,2,3].forEach((n,i)=>{
+    g.enableVertexAttribArray(i);
+    g.vertexAttribPointer(i,n,g.FLOAT,false,44,[0,12,24,32][i]);
+  });
+  function draw(state){
+    const {id,t,yaw,pitch,roll,mat,zoom}=state;
+    const rect=canvas.getBoundingClientRect(),W=rect.width,H=rect.height;
+    const resolution=min(max(1.32,devicePixelRatio),2,sqrt(2900000/(W*H)));
+    const w=max(1,Math.round(W*resolution)),h=max(1,Math.round(H*resolution));
+    if(!camera||w!==camera.w||h!==camera.h){
+      if(camera){g.deleteFramebuffer(camera.fb);g.deleteTexture(camera.color);g.deleteTexture(camera.depth);}
+      canvas.width=w;canvas.height=h;camera=target(w,h);
+    }
+    g.bindVertexArray(vao);
+    if(current!==id){
+      current=id;shape=makeSheet(id);fold=-1;
+      g.bindBuffer(g.ARRAY_BUFFER,vb);
+      g.bufferData(g.ARRAY_BUFFER,shape.data.byteLength+shape.sides.byteLength,g.DYNAMIC_DRAW);
+      g.bufferData(g.ELEMENT_ARRAY_BUFFER,shape.index,g.STATIC_DRAW);
+    }
+    if(fold!==t){
+      fold=t;shape.deform(t);
+      g.bindBuffer(g.ARRAY_BUFFER,vb);
+      g.bufferSubData(g.ARRAY_BUFFER,0,shape.data);
+      g.bufferSubData(g.ARRAY_BUFFER,shape.data.byteLength,shape.sides);
+    }
+    const dock=!embed&&W>910&&H>540;
+    const gutter=dock?max(162,min(218,W*.16)):0;
+    const reserved=embed?0:dock?161:H<=540?(W<=640?170:101):247;
+    const room=min((W-gutter)*.91,max(.46*H,H-reserved));
+    const ratio=room/4.19*zoom;
+    const scale=[ratio*2/W,ratio*2/H],offset=[gutter*.69/W,embed?0:(H<=540?7:dock?12:27)/H];
+    const a=cos(yaw),b=sin(yaw),c=cos(pitch),e=sin(pitch),u=cos(roll),v=sin(roll);
+    const rot=[u*a-v*e*b,v*a+u*e*b,-c*b,-v*c,u*c,e,u*b+v*e*a,v*b-u*e*a,c*a];
+    // 非对称物体的投影中心与三维包围盒中心通常不同。以当前投影居中并预留手动缩放。
+    const d=shape.data;
+    let l=100,r=-100,lo=100,hi=-100;
+    for(let i=0;i<d.length;i+=11){
+      const x=d[i],y=d[i+1],z=d[i+2],w=1-.052*(rot[2]*x+rot[5]*y+rot[8]*z);
+      const px=(rot[0]*x+rot[3]*y+rot[6]*z)/w,py=(rot[1]*x+rot[4]*y+rot[7]*z)/w;
+      l=min(l,px);r=max(r,px);lo=min(lo,py);hi=max(hi,py);
+    }
+    const fit=min(1.48,3.59/max(r-l,hi-lo));
+    scale[0]*=fit;scale[1]*=fit;
+    offset[0]-=.5*(l+r)*scale[0];offset[1]-=.5*(lo+hi)*scale[1];
+    const light=[.824,.344,-.451,0,.795,.607,.567,-.501,.656];
+    function surfaces(program,pass){
+      const {pr,u}=program;
+      g.useProgram(pr);g.bindVertexArray(vao);g.enable(g.DEPTH_TEST);
+      g.uniformMatrix3fv(u.rot,false,rot);g.uniformMatrix3fv(u.lightView,false,light);
+      g.uniform2fv(u.scale,scale);g.uniform2fv(u.offset,offset);g.uniform1i(u.pass,pass);
+      if(pass===0){
+        g.uniform1i(u.keyMap,0);g.uniform1i(u.viewMap,1);g.uniform2f(u.size,w,h);
+        g.uniform1i(u.material,mat);g.uniform1i(u.model,id);g.uniform1f(u.fold,t);
+      }
+      g.drawElements(g.TRIANGLES,shape.index.length,g.UNSIGNED_INT,0);
+      g.drawArrays(g.TRIANGLES,shape.data.length/11,shape.sides.length/11);
+    }
+    g.clearColor(0,0,0,0);
+    for(const pass of [1,2]){
+      const map=pass===1?shadow:camera;
+      g.bindFramebuffer(F,map.fb);g.viewport(0,0,map.w,map.h);
+      g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);surfaces(depth,pass);
+    }
+    g.bindFramebuffer(F,null);g.viewport(0,0,w,h);g.clear(g.DEPTH_BUFFER_BIT);
+    g.disable(g.DEPTH_TEST);g.useProgram(wall.pr);g.bindVertexArray(null);
+    g.activeTexture(g.TEXTURE0);g.bindTexture(T,camera.color);g.generateMipmap(T);
+    g.uniform2f(wall.u.size,W,H);
+    g.drawArrays(g.TRIANGLES,0,3);
+    g.bindTexture(T,shadow.depth);g.activeTexture(g.TEXTURE1);g.bindTexture(T,camera.depth);
+    surfaces(lit,0);
+  }
+  return {draw,audit:()=>shape.audit()};
+}
+
+const cases=[
+  ["回锋铜翼",0,0.485,0.56,-0.045,1.015],
+  ["鹦鹉螺",1,0.105,0.05,-0.075,1.04],
+  ["展翅纸鹤",2,0.455,-0.699,0.748,0.99],
+  ["莫比乌斯带",3,0.22,-1.045,0.12,1.045],
+  ["纸上拱梯",4,0.085,0.54,-0.01,1.02],
+  ["偏口花器",5,0,0.37,-0.025,1.013],
+  ["铜鳐",6,-0.1,-0.16,0.58,1.055],
+  ["双旋风琴褶",7,0.08,0.18,0.045,1.05]
+];
+const notes=[
+  ["Antje Roitzsch · Spring Series #3","锤纹从红铜主脊向两翼散开。转一下，宽端会从竖起的帆变成一片向后翻的叶，另一端沿长弧收尖。","根据两个视角推定中脊的走向和扭转角。照片中的手工锻痕、局部叠边与回弹只做了近似。","https://www.foldforming.org/2021.html","https://www.foldforming.org/uploads/5/3/3/4/5334415/ro-2021-hm-antje-roitzsch-spring-series-3_orig.jpg"],
+  ["Tomoko Fuse · Nautilus Shell","试着从最小的一格沿外缘走一圈。每一格比前面更宽，最后一格延长，形成尖角和壳口。","参考 M. Mukerji 折制和拍摄的作品。将内层压缩成二十组扇褶，展开时采用扇形代替原作的完整纸样。","https://www.origamee.net/gallery/2015/index.html","https://www.origamee.net/gallery/2015/nautilus.jpg"],
+  ["传统折鹤 · えねむし 实拍","方纸的四角各有去处。左右两角拉出脖颈和尾羽，另外两角张成翅膀。把视角放低，可以看见翼根的折返和喙尖的回折。","保留背部和翅根的立体关系，简化腹内藏层。展开动画把几道先后完成的翻折合并到一次动作中。","https://note.com/tasty_weasel6366/n/n396ad4f7f1c5","https://assets.st-note.com/img/1754173482-ToDk5YBNWAbi2J4G1KmteQ93.jpg?width=1200"],
+  ["Michał Kosmulski · Möbius Strip IV (CLU)","沿着带子的一条边走，经过搭口时，原本在外侧的边已经翻到了内侧。展开到一半能同时看见弯曲和扭转。","原作以交叉搭扣连接纸带。这里用两道凸起提示搭扣位置，接触的端面不焊接，便于把长带摊开。","https://origami.kosmulski.org/models/moebius-strip-iv-clu","https://origami.kosmulski.org/img/models/m/moebius-strip-iv-clu.jpg"],
+  ["JR PAPER ART · 3D Staircase","这一件需要剪切。展开图里朱线是切口，灰线是折痕。卡纸合起时，踏面跟着底纸抬起，弧形切口下的纸留在后方。","参照照片重建十二级踏面和四分之一椭圆拱。踏步数量、平台宽度和拱高用模型取值。","https://jrchiang2006.pixnet.net/blog/posts/17324995415","https://pimg.1px.tw/jrchiang2006/1592223344-1072617566.jpg"],
+  ["Goran Konjevod · 50-50-2023 / 05","上口偏向一侧，腰部的褶痕比底部密。转到上方，能看见错开的折线如何绕过瓶口，沿内壁逐层收紧。","用一张开缝折带围合，模仿原作的偏口和层叠。保留底部开口，未还原原作内部的纸层与封底。","https://organicorigami.com/gallery/50-50-2023/","https://organicorigami.com/gallery/50-50-2023/images/photos/05.JPG"],
+  ["Will Clements · Cross Fold Stingray Shoal","从一群铜鳐中取一只。背上几道相邻的窄折夹住青绿色，向两翼过渡成浅弧，翼尖和细尾各自翘起。","原作有五只。这里保留单只的比例与折脊，把尾丝简化成和身体连续的一条窄铜带。","https://www.foldforming.org/2024.html","https://www.foldforming.org/uploads/5/3/3/4/5334415/cl-2024-jc-will-clements-cross-fold-stingray-shoal-1-s2_2.png"],
+  ["Tomoko Fuse · 风琴褶螺旋","两边各有一个卷心，中间由一段斜直的风琴褶衔接。逐渐折起时，注意两端如何一左一右转向。","参考 Elise ZiYuan Wang 文中的组合折纸照片。把多个模块连成一条长带，另用珠光银显出褶面深浅。","https://medium.com/educreation/on-origami-and-why-stem-and-arts-belong-together-7111532b1c82","https://miro.medium.com/v2/resize%3Afit%3A1400/1%2AhJ1I9TJ8hWJC7sg9isJLog.jpeg"]
+];
+const swatches=[
+  ["锻纹红铜","linear-gradient(135deg,#3e170f,#d68d57 40%,#f3cfab 53%,#984927 77%,#511c16)"],
+  ["陶橘纸","linear-gradient(135deg,#ffc196,#ed8d5f,#ba4929)"],
+  ["朱红纸","linear-gradient(140deg,#ff7c79,#d22e42 57%,#88163a)"],
+  ["拉丝金","linear-gradient(135deg,#966429,#ebbd51 33%,#ffec96 51%,#ca8d1d 74%,#987037)"],
+  ["雾白卡","linear-gradient(135deg,#fff,#f6f6f4 46%,#adb2ac)"],
+  ["本色楮纸","linear-gradient(145deg,#fff1db,#eed2ae 60%,#d5af78)"],
+  ["铜绿","linear-gradient(125deg,#452621,#aa6036 35%,#368981 57%,#226657 69%,#613024 85%)"],
+  ["珠光银","linear-gradient(135deg,#faf8f3,#cad1d8 31%,#f8f8f6 49%,#93a2b2)"],
+  ["烧灼异色","linear-gradient(130deg,#306672,#2f4c94 36%,#6d3a67 54%,#bb6941 69%,#eab960)"],
+  ["黑铁","linear-gradient(135deg,#28272c,#656573,#15151d)"]
+];
+const $=s=>document.querySelector(s), all=s=>Array.from(document.querySelectorAll(s));
+const qs=new URLSearchParams(location.search),embed=qs.get('embed')==='1';
+document.body.classList.toggle('embed',embed);
+const canvas=$('canvas'),slider=$('input'),select=$('select'),dialog=$('dialog');
+let render,animation=null,raf=0,custom=false,gesture=null;
+const points=new Map(),still=matchMedia('(prefers-reduced-motion: reduce)');
+const state={id:0,t:1,yaw:0,pitch:0,roll:0,mat:0,zoom:1};
+const number=i=>String(i+1).padStart(2,'0');
+for(const [i,[name]] of cases.entries()){
+  const b=document.createElement('button');
+  b.innerHTML='<i>'+number(i)+'</i>'+name;
+  b.onclick=()=>pick(i);
+  $('nav').append(b);select.add(new Option(number(i)+'　'+name,i));
+}
+for(const [i,[label,style]] of swatches.entries()){
+  const b=document.createElement('button');
+  b.title=label;b.setAttribute('aria-label',label);
+  const color=document.createElement('i');
+  b.append(color);b.style.setProperty('--finish',style);
+  b.onclick=()=>setMaterial(i);
+  $('.swatches').append(b);
+}
+function invalidate(){
+  if(!raf)raf=requestAnimationFrame(step);
+}
+function paint(){
+  const amount=Math.round(state.t*100);
+  $('output').value=amount+'%';
+  slider.value=amount;slider.style.setProperty('--percent',amount+'%');
+  $('#toggle span').textContent=(animation?animation.end:state.t)>.5?'展开':'折起';
+  document.body.classList.toggle('close',state.zoom>1.10);
+  const [,,a,b,c,z]=cases[state.id];
+  const q=1-state.t*state.t*(3-2*state.t);
+  render.draw({...state,yaw:state.yaw-q*a,pitch:state.pitch-q*b,roll:state.roll-q*c,zoom:state.zoom*mix(1,1/z,q)});
+}
+function step(time){
+  raf=0;
+  if(animation){
+    const s=bound((time-animation.time)/animation.duration,0,1);
+    state.t=mix(animation.start,animation.end,s*s*(3-2*s));
+    if(s>=1){state.t=animation.end;animation=null;}
+    else invalidate();
+  }
+  paint();
+}
+function home(){
+  const [,,yaw,pitch,roll,zoom]=cases[state.id];
+  Object.assign(state,{yaw,pitch,roll,zoom});
+  invalidate();
+}
+function setMaterial(i,manual=true){
+  if(!swatches[i])return;
+  state.mat=i;custom=manual;
+  $('#finish').classList.toggle('change',manual);
+  $('#finish').textContent=swatches[i][0];
+  all('.swatches button').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
+  invalidate();
+}
+function pick(id){
+  id=(id+cases.length)%cases.length;
+  state.id=id;select.value=id;
+  all('nav button').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===id)));
+  const [title,material]=cases[id];
+  const [credit,desc,diff,link,ref]=notes[id];
+  $('#credit').textContent=credit;$('h2').textContent=number(id)+'　'+title;
+  $('#description').textContent=desc;$('#deviation').textContent=diff;
+  $('dialog a').href=link;$('#reference').href=ref;
+  canvas.setAttribute('aria-label',title+'。拖动翻面，轻点展开。');
+  document.title=title+' · 自由折面';
+  if(!custom)setMaterial(material,false);
+  home();
+}
+function setFold(t){
+  animation=null;state.t=bound(t,0,1);invalidate();
+}
+function toggle(){
+  const end=(animation?animation.end:state.t)>.5?0:1;
+  if(still.matches||qs.has('paused'))return setFold(end);
+  animation={start:state.t,end,time:performance.now(),duration:400+1250*abs(end-state.t)};
+  invalidate();
+}
+function pose(tap=false){
+  const [a,b]=points.values();
+  canvas.classList.toggle('drag',!!a);
+  gesture=a?{...state,x:a.x,y:a.y,tap:tap&&!b,span:b?max(1,hypot(a.x-b.x,a.y-b.y)):0}:null;
+}
+canvas.onpointerdown=e=>{
+  if(e.button!==0)return;
+  canvas.setPointerCapture(e.pointerId);
+  points.set(e.pointerId,{x:e.clientX,y:e.clientY});pose(true);
+};
+canvas.onpointermove=e=>{
+  if(!points.has(e.pointerId))return;
+  points.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  const [a,b]=points.values();
+  if(b)state.zoom=bound(gesture.zoom*hypot(a.x-b.x,a.y-b.y)/gesture.span,.35,3.9);
+  else{
+    const dx=a.x-gesture.x,dy=a.y-gesture.y;
+    if(gesture.tap&&hypot(dx,dy)<4)return;
+    gesture.tap=false;
+    const step=PI/max(262,min(innerWidth,innerHeight)*.73);
+    state.yaw=gesture.yaw+(dx*cos(state.roll)-dy*sin(state.roll))*step;
+    state.pitch=bound(gesture.pitch+(dy*cos(state.roll)+dx*sin(state.roll))*step,-1.56,1.56);
+  }
+  invalidate();
+};
+for(const type of ['pointerup','pointercancel','lostpointercapture']){
+  canvas.addEventListener(type,e=>{
+    if(!points.delete(e.pointerId))return;
+    if(type==='pointerup'&&gesture.tap)toggle();
+    pose();
+  });
+}
+canvas.addEventListener('wheel',e=>{
+  e.preventDefault();
+  state.zoom=bound(state.zoom*Math.exp(-e.deltaY*(e.deltaMode===1 ? .02 : .0012)),.35,3.9);
+  invalidate();
+},{passive:false});
+select.onchange=()=>pick(+select.value);
+$('#prev').onclick=()=>pick(state.id-1);
+$('#next').onclick=()=>pick(state.id+1);
+$('#reset').onclick=home;
+$('#finish').onclick=()=>setMaterial(cases[state.id][1],false);
+$('#toggle').onclick=toggle;
+slider.oninput=()=>setFold(+slider.value/100);
+$('#info').onclick=()=>dialog.showModal();
+$('#close').onclick=()=>dialog.close();
+dialog.onclick=e=>{
+  const {left,right,top,bottom}=dialog.getBoundingClientRect();
+  if(e.clientX<left||e.clientX>right||e.clientY<top||e.clientY>bottom)dialog.close();
+};
+addEventListener('keydown',e=>{
+  if(dialog.open||e.ctrlKey||e.metaKey||e.altKey||e.target.matches('input,select'))return;
+  if(/^[1-8]$/.test(e.key))pick(+e.key-1);
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft')pick(state.id+(e.key==='ArrowRight'?1:-1));
+  if(e.key.toLowerCase()==='r')home();
+  if(e.key.toLowerCase()==='m')setMaterial(cases[state.id][1],false);
+  if(e.key===' '&&!e.repeat&&!e.target.matches('button')){e.preventDefault();toggle();}
+});
+function start(){
+  render=createRenderer(canvas);
+  paint();
+  window.__freeFolds={ready:true,state:()=>({...state,custom}),pick,setMaterial,setFold,reset:home,
+    renderOnce:paint,audit:()=>render.audit()};
+}
+try{
+  pick(bound(parseInt(qs.get('piece'),10)||1,1,cases.length)-1);
+  start();
+  addEventListener('resize',invalidate);
+  canvas.addEventListener('webglcontextlost',e=>{
+    e.preventDefault();cancelAnimationFrame(raf);raf=0;
+    window.__freeFolds.ready=false;
+  });
+  canvas.addEventListener('webglcontextrestored',start);
+}catch(error){
+  $('#err').hidden=false;$('#err').textContent=error.message;throw error;
+}
+</script>
+</body>
+</html>

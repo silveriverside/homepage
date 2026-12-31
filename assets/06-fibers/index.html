@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f6f3ec">
+  <title>线的走法 · 绳结与织绣图录</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="lab.css">
+  <script>if(new URLSearchParams(location.search).get("embed")==="1") document.documentElement.className="embed"</script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true">
+<defs>
+  <symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+  <symbol id="span" viewBox="0 0 24 24"><path d="M2 12h7m-3-4-4 4 4 4m9-4h7m-4-4 4 4-4 4"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2c.5-3.5 5.6-3.3 5.6 0 0 2.6-3.1 2.1-3.1 4.5M12 17h.01" /></symbol>
+  <symbol id="forward" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></symbol>
+  <symbol id="prev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="ic-reset" viewBox="0 0 24 24"><path d="M4.6 10a7.7 7.7 0 1 1 1.25 6.5M4 5v5.5h5.5"/></symbol>
+  <symbol id="flip" viewBox="0 0 24 24"><path d="M12 3v3m0 5v2m0 5v3M9 5 3 8v9l6 2zm6 0 6 3v9l-6 2z"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M3 5q4-2 9 1 5-3 9-1v14q-4-2-9 1-5-3-9-1zM12 6v14"/></symbol>
+  <symbol id="tug" viewBox="0 0 24 24"><path d="M2 12h4q2-12 4 0t4 0 4 0h4"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M7 4.9Q7 3 8.7 4L20 11.1q1.5.9 0 1.8L8.7 20Q7 21 7 19z"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="3.5" d="M8 5.5v13m8-13v13"/></symbol>
+  <symbol id="route" viewBox="0 0 24 24"><circle cx="4" cy="17" r="2"/><circle cx="20" cy="7" r="2"/><path d="M6 17c3.5 0 5.6-1.9 6.4-5.5C14 3.7 6 5.2 8.2 10.1 10.7 15.4 15.5 7 18 7"/></symbol>
+  <symbol id="arrow-down" viewBox="0 0 24 24"><path d="M12 3v14m-5-5 5 5 5-5M5 21h14"/></symbol>
+  <symbol id="camera" viewBox="0 0 24 24"><path d="M5 7H3v13h18V7h-5l-1-3H9L7 7z"/><circle cx="12" cy="13.5" r="3.6"/></symbol>
+  <symbol id="rotate" viewBox="0 0 24 24"><path d="M8 8c-4 .7-6 2-6 4 0 2.6 4.4 4.6 10 4.6s10-2 10-4.6c0-2-2-3.3-6-4M9 14l3 2.6-3 3.2"/><path d="M12 3v8"/></symbol>
+  <symbol id="drag" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20m-13-7 3-3 3 3m-6 14 3 3 3-3M5 9l-3 3 3 3m14-6 3 3-3 3"/></symbol>
+  <symbol id="tune" viewBox="0 0 24 24"><path d="M3 6h4m5 0h9M3 18h9m5 0h4M3 12h10m5 0h3"/><circle cx="9.5" cy="6" r="2.5"/><circle cx="15.5" cy="12" r="2.5"/><circle cx="14.5" cy="18" r="2.5"/></symbol>
+  <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3"/></symbol>
+</defs>
+</svg>
+<header class="hud mast">
+  <a class="brand" href="#carrick" title="回到卡里克结">
+    <svg viewBox="0 0 54 50" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+      <g id="emblem"><path d="M7 34C-8 18 15 5 27 18L39 30C50 41 35 54 24 43L10 29"/>
+      <path d="M47 16C62 32 39 45 27 32L15 20C4 9 19-4 30 7L44 21"/>
+      <path d="M17 13l-6 6c-6 6 1 14 7 8l15-15c9-9 19 2 9 12L26 40" stroke="var(--paper)" stroke-width="7.5"/>
+      <path d="M17 13l-6 6c-6 6 1 14 7 8l15-15c9-9 19 2 9 12L26 40" stroke="var(--accent)"/></g>
+    </svg>
+    <strong>线的走法</strong>
+  </a>
+  <nav id="categories" aria-label="样本类别"></nav>
+  <div class="headtools">
+    <a class="plain" id="tieLink" href="tie.html" title="从整根松绳开始演示打结" hidden><svg><use href="#play"/></svg>打结过程</a>
+    <a class="plain" id="drawLink" href="draw.html" title="两端牵引，对照收紧与抽脱" aria-label="牵引对照"><svg><use href="#span"/></svg><span>牵引对照</span></a>
+    <button class="plain" id="all" aria-label="全图录" title="全图录"><svg><use href="#grid"/></svg>全图录</button>
+    <button class="ico" id="help" aria-label="操作帮助" title="操作帮助　?"><svg><use href="#info"/></svg></button>
+  </div>
+</header>
+<main id="main">
+  <section class="hud intro" aria-labelledby="itemName">
+    <div class="overline"><span id="serial"></span><i></i><span id="type"></span></div>
+    <h1 id="itemName"></h1>
+    <p id="en" lang="en"></p>
+    <p id="feature"></p>
+    <div class="introBtns">
+      <button id="follow" class="primary" aria-pressed="false"><svg><use href="#route"/></svg>沿线看</button>
+      <button id="sources" class="plain"><svg><use href="#book"/></svg>图解与出处</button>
+    </div>
+  </section>
+  <div id="stage">
+    <canvas id="fiber" tabindex="0" aria-label="三维线材。拖动线股牵拉，拖动空白处旋转。"></canvas>
+    <svg id="supports" aria-hidden="true" class="hud" hidden><path></path></svg>
+    <span id="probe" hidden></span>
+    <span id="grip" hidden></span>
+    <div class="hud styleRow">
+      <div id="looks" role="group" aria-label="线材视图">
+        <button data-look="normal" aria-pressed="true">原色</button>
+        <button data-look="strand" aria-pressed="false">分股</button>
+        <button data-look="heat" aria-pressed="false">应变</button>
+      </div>
+      <div id="scale" hidden title="相对当前静长的伸缩，幅值取平滑后的最大绝对值，量程随画面调整">
+        <span id="low">−0.1%</span><i></i><span id="high">+0.1%</span><span id="peak"></span>
+      </div>
+    </div>
+    <div class="hud views">
+      <button class="ico" id="zoomIn" title="放大　+" aria-label="放大"><svg><use href="#plus"/></svg></button>
+      <button class="ico" id="zoomOut" title="缩小　−" aria-label="缩小"><svg><use href="#minus"/></svg></button>
+      <i></i>
+      <button class="ico" id="reverse" title="翻面　F" aria-label="翻面"><svg><use href="#flip"/></svg></button>
+      <button class="ico" id="ground" hidden aria-pressed="false" aria-label="隐藏底布" title="隐藏底布　B"><svg><use href="#eye"/></svg></button>
+      <button class="ico" id="reset" title="全部复位　R" aria-label="全部复位"><svg><use href="#ic-reset"/></svg></button>
+      <button class="ico" id="photo" title="保存模型图片" aria-label="保存模型图片"><svg><use href="#camera"/></svg></button>
+    </div>
+    <div class="hud hint"><svg><use href="#drag"/></svg>拖动线股牵拉<span></span><svg><use href="#rotate"/></svg>拖动空白处旋转</div>
+    <div id="traceBar" class="hud" hidden>
+      <div id="cues" role="group" aria-label="按初始正面识别的走线位置">
+        <button class="ico" id="cuePrev" title="上一处　←" aria-label="上一处"><svg><use href="#prev"/></svg></button>
+        <span id="cueNo"></span><span id="cueLabel"></span>
+        <button class="ico" id="cueNext" title="下一处　→" aria-label="下一处"><svg><use href="#next"/></svg></button>
+      </div>
+      <button class="ico" id="run" aria-label="播放走线"><svg><use href="#play"/></svg></button>
+      <select id="strand" aria-label="选择要追踪的股"></select>
+      <button id="trim" aria-pressed="false" title="隐藏所选线股尚未走过的部分　V">藏后段</button>
+      <input type="range" id="progress" aria-label="走线进度" min="0" max="1000" value="0">
+      <output for="progress" id="percent">0%</output>
+      <button id="traceEnd" class="ico" aria-label="关闭走线"><svg><use href="#close"/></svg></button>
+    </div>
+  </div>
+  <div class="hud bench">
+    <button id="pluck" class="plain"><svg><use href="#tug"/></svg>轻拨</button>
+    <i></i>
+    <label class="slider"><span id="loadName">牵拉</span><input type="range" min="0" max="100" step="1" value="0" id="load"><output id="power" for="load">0%</output></label>
+    <i></i>
+    <button id="gravity" class="plain" role="switch" aria-checked="false">重力<span class="switch"></span></button>
+    <i></i>
+    <button id="freeze" class="ico" aria-label="暂停仿真" title="暂停仿真　空格"><svg><use href="#pause"/></svg></button>
+    <button id="labToggle" class="ico" aria-pressed="false" aria-label="仿真实验" title="仿真实验　L" aria-controls="lab"><svg><use href="#tune"/></svg></button>
+  </div>
+</main>
+<footer class="hud shelf">
+  <button id="previous" class="ico" title="上一个　←" aria-label="上一个样本"><svg><use href="#prev"/></svg></button>
+  <div id="strip" aria-label="同类样本"></div>
+  <button id="following" class="ico" title="下一个　→" aria-label="下一个样本"><svg><use href="#next"/></svg></button>
+</footer>
+<section id="lab" class="hud" aria-label="仿真实验" hidden>
+  <div class="labTitle">
+    <h2>拉放实验<button id="labHelp" aria-label="仿真参数说明" title="仿真参数说明"><svg><use href="#info"/></svg></button></h2>
+    <small id="infoN"></small>
+    <button id="cycle" title="从初形开始，三秒内逐渐加载至 70%，保持，再卸载。重力关闭。">拉放一次</button>
+    <button id="original" title="恢复初形和本样本的默认参数">恢复默认</button>
+  </div>
+  <div class="dials">
+    <label title="改变保持原有弯度的强弱"><span>抗弯</span><input id="bend" type="range" min="25" max="200" step="5"><output for="bend"></output></label>
+    <label title="限制接触点的相对滑动"><span>摩擦</span><input id="friction" type="range" min="0" max="100" step="1"><output for="friction"></output></label>
+    <label title="让线芯返回原始造型的辅助力，调到零可关闭"><span>回形</span><input id="memory" type="range" min="0" max="100" step="1"><output for="memory"></output></label>
+  </div>
+  <div id="plot" title="绿色曲线显示自由节点相对初形的最大位移。d 为线芯的代表直径。浅橙区域为输入档位。">
+    <div><span>最大位移 <b id="delta">0.00 d</b></span><small id="phase">0.00 s</small></div>
+    <svg viewBox="0 0 300 64" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 2H300M0 32H300M0 62H300M100 2V62M200 2V62" class="ruler"/>
+      <path id="signal"/><path id="response"/>
+    </svg>
+    <div class="desc"><span>输入</span><span>位移</span><small id="peakD">0 – 3 s</small></div>
+  </div>
+  <div class="labTools">
+    <button id="pins" aria-pressed="false">约束点</button>
+    <select id="speed" aria-label="仿真播放速度"><option value="1">1 ×</option><option value="0.5">0.5 ×</option><option value="0.25">0.25 ×</option></select>
+    <button id="tick" title="暂停仿真并前进 1/120 秒">单步</button>
+    <button id="csv" aria-label="保存最近三秒的仿真数据" title="保存最近三秒的仿真数据">CSV<svg><use href="#arrow-down"/></svg></button>
+  </div>
+  <button class="ico" id="labClose" aria-label="退出实验"><svg><use href="#close"/></svg></button>
+</section>
+<dialog id="drawer" aria-labelledby="refTitle">
+  <div class="dialogHead"><h2 id="refTitle">图解与出处</h2><button class="ico" data-close aria-label="关闭"><svg><use href="#close"/></svg></button></div>
+  <div class="dialogBody" id="refBody"></div>
+</dialog>
+<dialog id="gallery" aria-labelledby="galleryTitle">
+  <div class="dialogHead"><h2 id="galleryTitle">全图录</h2><a id="openAtlas" href="atlas.html" class="plain" aria-label="正反面对照图册" title="正反面对照图册"><svg><use href="#book"/></svg>正反面对照</a><label class="find"><svg><use href="#search"/></svg><input id="query" type="search" placeholder="搜索名称或编号" aria-label="搜索名称或编号"></label><button class="ico" data-close aria-label="关闭"><svg><use href="#close"/></svg></button></div>
+  <div class="dialogBody" id="tiles"></div>
+</dialog>
+<dialog id="instructions" aria-labelledby="manualTitle">
+  <div class="dialogHead"><h2 id="manualTitle">怎样把玩</h2><button class="ico" data-close aria-label="关闭"><svg><use href="#close"/></svg></button></div>
+  <div class="dialogBody manual">
+    <h3>从哪一股开始</h3><p>按「沿线看」后，可在下拉框中切换「多股合看」和单股。合看会按成品结构安排先后次序，例如先排列经线，再沿布边来回走纬线。多股同时前进时，金色边缘标记各股线头。提示里的 → 指向接下来的一步，按左右箭头停在具体位置。</p><p>选择一股，播放或拖动进度条。金点沿线芯移动，被遮挡时变为空心。打开「藏后段」可以从头逐段画出所选线股。其余部分仍在仿真中，这个视图只改变可见长度。按两侧箭头逐处查看交叉、加发或穿布位置。标注以初始正面为准，翻面或牵拉后仍按原顺序显示。绣线可按眼睛图标隐藏底布，针孔约束仍然保留。</p>
+    <h3>翻面与放大</h3><p>拖空白处旋转，用滚轮或双指缩放。放大后按住 Shift 拖动，或双指平移。双击空白处回到初始视角。</p>
+    <h3>试一试受力</h3><p>拖线股再松手，或按「轻拨」。拉动滑杆改变绳端间距，绣线则缩短静长，出入针点保持固定。应变图用蓝色显示局部缩短、红色显示局部伸长，数值相对当前静长计算。色标按平滑后的局部峰值自动调整，小幅变化会被放大。</p>
+    <h3>看打结过程</h3><p>前二十件绳结可以<a id="tieHelp" href="tie.html">从松绳开始看</a>。沿线看用于追踪成品的绳路。打结过程则保留整根绳，移动夹持位置，计算绕行、穿孔和收口。可以从中途松手，换成自己试拉。</p>
+    <h3>看绳结收紧或抽脱</h3><p><a href="draw.html?play=1">打开两端牵引对照</a>，比较四种止结和活结。两边可以换不同的结，或保持同一结型只改摩擦。只在绳端施加弹性牵引，关闭重力和回形辅助。曲线显示两端的直线距离占初始绳长的比例。</p>
+    <h3 id="labHelpTitle">拉放实验　L</h3><p>按暂停键右边的调节图标打开。点「拉放一次」从初形开始，关闭重力，在 3 秒仿真时间内逐渐加载至 70%，保持后松开，结束时暂停。浅橙区域表示输入档位，绿色曲线表示自由节点相对初形的最大位移，纵轴自动缩放。d 为各股标称直径排序后的中间值，偶数股时取中间两者中较大的一个。输入百分比表示滑杆档位。</p>
+    <p>抗弯调节线芯保持原有弯度的强弱。摩擦影响接触点的相对滑动。回形调节辅助恢复初形的力度，设为零后只保留局部弯曲、长度、接触和固定约束。试着打开重力，或降低回形再拉放。点「约束点」看受控位置，点「单步」暂停并前进 1/120 秒。CSV 保存最近三秒的参数和响应，平时每两步记录一次。以上参数用于对比，未换算为实测单位。</p>
+    <p>操作台上的五十个样本从已成形的结构开始。线芯有弹性、弯曲约束、近似摩擦和回形力。发丝按束计算。材料参数未经实测，不能用来判断绳结安全性。</p>
+    <div class="keys"><span>样本 / 走线顺序</span><b>←　→</b><span>暂停 / 继续</span><b>空格</b><span>翻面 / 复位</span><b>F　R</b><span>切换类别</span><b>1　2　3　4</b></div>
+  </div>
+</dialog>
+<dialog id="lightbox" aria-label="大图"><button class="ico" data-close aria-label="关闭大图"><svg><use href="#close"/></svg></button><img id="bigRef" alt=""><p id="byline"></p></dialog>
+<aside id="notice" role="status" hidden></aside>
+<div id="fallback" hidden>浏览器未能启动 WebGL2。请开启硬件加速后重试。<a id="fallbackLink" href="atlas.html">打开正反面对照图册</a></div>
+<noscript>请允许 JavaScript 来渲染三维线材，或直接打开<a href="图录.md">文字与图片资料</a>。</noscript>
+<script src="three.min.js"></script>
+<script src="catalog.js"></script>
+<script src="references.js"></script>
+<script src="comparison.js"></script>
+<script src="patterns.js"></script>
+<script src="mechanics.js"></script>
+<script src="materials.js"></script>
+<script src="ground.js"></script>
+<script src="studio.js"></script>
+<script src="routes.js"></script>
+<script src="assembly.js"></script>
+<script src="experiment.js"></script>
+<script src="lab.js"></script>
+<script src="viewer.js"></script>
+</body>
+</html>

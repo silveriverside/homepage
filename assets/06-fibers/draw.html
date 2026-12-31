@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>两端牵引 · 线的走法</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="draw.css">
+<script>if(new URLSearchParams(location.search).get('embed')==='1')document.documentElement.classList.add('embed')</script>
+</head>
+<body>
+<svg class="icons" aria-hidden="true">
+  <defs>
+    <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="M9 9a3 3 0 1 1 5 2.3l-2 1.6v.7m0 2.7v.2"/></symbol>
+    <symbol id="go" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v14m-5-5 5 5 5-5M5 21h14"/></symbol>
+    <symbol id="spin" viewBox="0 0 24 24"><path d="M8 8c-4 .7-6 2-6 4 0 2.6 4.4 4.6 10 4.6s10-2 10-4.6c0-2-2-3.3-6-4M9 14l3 2.6-3 3.2M12 3v8"/></symbol>
+    <symbol id="undo" viewBox="0 0 24 24"><path d="M4 11a8.2 8.2 0 1 1 2.8 7.4M4 5v6h6"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 3.5 21 12 6 20.5z"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="3.5" d="M8 5.5v13m8-13v13"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  </defs>
+</svg>
+<header class="hud">
+  <a class="brand" href="index.html">
+    <svg viewBox="0 0 54 50" aria-hidden="true">
+      <path d="M7 34C-8 18 15 5 27 18L39 30C50 41 35 54 24 43L10 29"/>
+      <path d="M47 16C62 32 39 45 27 32L15 20C4 9 19-4 30 7L44 21"/>
+      <path d="M17 13l-6 6c-6 6 1 14 7 8l15-15c9-9 19 2 9 12L26 40" stroke="var(--paper)" stroke-width="7.5"/>
+      <path d="M17 13l-6 6c-6 6 1 14 7 8l15-15c9-9 19 2 9 12L26 40" stroke="var(--rust)"/>
+    </svg>
+    <strong>线的走法</strong>
+  </a>
+  <div class="crumb">两端牵引</div>
+  <div class="headTools">
+    <a href="index.html#overhand" id="back">三维操作台<svg><use href="#go"/></svg></a>
+    <button id="about" aria-label="实验说明"><svg><use href="#help"/></svg><span>实验说明</span></button>
+  </div>
+</header>
+<main>
+  <div class="heading hud">
+    <div><h1>把绳的两端拉开</h1><p>只牵引绳端，观察绳圈如何变化。拖动任一模型，同步转动两边。</p></div>
+    <div class="tools">
+      <div class="choice">
+        <button id="kinds" aria-pressed="true">对照结型</button>
+        <button id="forces" aria-pressed="false">对照摩擦</button>
+      </div>
+      <button id="home" title="复位视角　R" aria-label="复位视角"><svg><use href="#spin"/></svg><span>复位视角</span></button>
+    </div>
+  </div>
+  <div id="pair"></div>
+  <template id="pane">
+    <section>
+      <div class="label hud">
+        <div class="names">
+          <b class="letter"></b>
+          <div class="pick">
+            <select class="kind"></select><span class="chevron">⌄</span>
+          </div>
+          <a class="model" title="在三维操作台中打开"><svg><use href="#go"/></svg></a>
+        </div>
+        <div class="surface"><span>摩擦</span><div class="choice"></div></div>
+      </div>
+      <div class="space">
+        <canvas tabindex="0"></canvas>
+        <i class="endpoint hud"></i><i class="endpoint hud"></i>
+      </div>
+      <div class="readout hud">
+        <div class="distance"><i></i>端距 / 初长 <output></output></div>
+        <div class="strain">段应变峰值 <output></output></div>
+      </div>
+    </section>
+  </template>
+  <div id="playbar" class="hud">
+    <div class="command">
+      <button id="run"><svg><use href="#play"/></svg><span>开始牵引</span></button>
+      <button id="start" title="回到起点" aria-label="回到起点"><svg><use href="#undo"/></svg></button>
+      <div class="timer"><output id="elapsed">0.00</output> / 8.00 s</div>
+      <select id="speed" aria-label="播放速度"><option value="1">1 ×</option><option value=".5">0.5 ×</option><option value=".25">0.25 ×</option></select>
+    </div>
+    <div class="plot">
+      <div class="units"><span>100%</span><span>50%</span><span>0</span></div>
+      <div class="time">
+        <svg viewBox="0 0 960 100" preserveAspectRatio="none" aria-hidden="true">
+          <defs><clipPath id="past"><rect id="limit" x="0" y="-2" width="0" height="104"/></clipPath></defs>
+          <rect x="840" y="0" width="120" height="100" fill="#e6e1d6" stroke="none"/>
+          <path class="grid" d="M0 0H960M0 50H960M0 100H960 M240 0V100M480 0V100M720 0V100M840 0V100"/>
+          <g class="future"><path class="series a"/><path class="series b"/></g>
+          <g clip-path="url(#past)"><path class="series a"/><path class="series b"/></g>
+          <path id="cursor"/>
+        </svg>
+        <i class="dot a"></i><i class="dot b"></i>
+        <input type="range" min="0" max="960" step="1" value="0" aria-label="牵引进度，0 至 8 秒" id="timeline">
+        <div class="ticks"><span>0 s</span><span>2</span><span>4</span><span>6</span><span>8 s</span></div>
+      </div>
+    </div>
+    <div class="actions"><button id="export" title="导出 961 个时刻的完整数据"><svg><use href="#down"/></svg>CSV</button></div>
+  </div>
+  <div class="foot hud">
+    <p>曲线为端距与初长的比值。浅色段可拖动预览，最后 1 秒保持牵引目标不动。</p>
+    <p>演示尺度 · 不能用于承重判断</p>
+  </div>
+</main>
+<dialog id="info" aria-labelledby="manualTitle">
+  <div class="dialogHead"><h2 id="manualTitle">怎样读这组实验</h2><button id="dismiss" aria-label="关闭"><svg><use href="#close"/></svg></button></div>
+  <div class="text">
+    <h3>先看折回的绳湾</h3>
+    <p>金点标出受牵引的两个端点。活结的短尾先被抬起，再向右带出。可以把进度拖回中途，转到侧面看看折返处如何穿过小圈。四种止结从左右两侧拉开。转动或缩放只改变视角。</p>
+    <h3>用同一个结比较摩擦</h3>
+    <p>「对照结型」让两边使用相同的摩擦，绳结类型可以分别选择。「对照摩擦」让两边使用同一个结，可以分开调节摩擦。每次改动都会用新参数从头计算。摩擦系数为展示参数，未经实物标定。</p>
+    <h3>看端距，也看局部变形</h3>
+    <p>端距是两个端点的三维直线距离，初长是沿整条线芯量出的长度。两个画面按各自初长归一化，再一起缩放。深色曲线为已播放部分，浅色为后续计算结果。段应变峰值取当前一步所有短段相对于各自初长的伸缩比例绝对值的最大值。</p>
+    <p>牵引点在前 7 秒逐渐分开到初长的 102%，最后 1 秒保持不动。绳端通过有限弹力跟随牵引点。重力与回形关闭，次邻距以拉直为目标，抗弯倍率为 0.25。每秒求解 120 步，动力学沿用三维操作台的线芯和胶囊接触。</p>
+    <p>绳径、初始几何与牵引路径会影响结果。此模型不计算绳皮压扁、内部扭矩和断裂，不能用于攀登、吊装或救援。</p>
+    <h3>控制和资料</h3>
+    <p>空格播放或暂停，左右方向键前后 0.1 秒，配合 Shift 单步查看，Home 回到开始，End 到末尾。滚轮或双指缩放，双击或按 R 复位视角。CSV 导出本组两个模型共 961 个时刻的数据。</p>
+    <p><a href="atlas.html#slip">查看实物和走线</a>　<a href="牵引数据.csv" download>全部 15 组结果</a></p>
+  </div>
+</dialog>
+<div id="fallback" hidden><p>此浏览器未能启动 WebGL2。</p><a href="atlas.html#slip">打开正反面对照图册</a></div>
+<script src="three.min.js"></script>
+<script src="catalog.js"></script>
+<script src="patterns.js"></script>
+<script src="mechanics.js"></script>
+<script src="materials.js"></script>
+<script src="studio.js"></script>
+<script src="draw.js"></script>
+<script src="draw-view.js"></script>
+</body>
+</html>

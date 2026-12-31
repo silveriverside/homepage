@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="440" viewBox="0 0 640 440" role="img" aria-label="马尾从收束、分段到逐节拉松的形态">
+ <defs>
+  <path id="p" d="M0 32 C-3 66 -27 95 0 154 C-5 194 -24 220 0 269 C-2 309 -14 334 0 361 Q4 392 -9 411"/>
+  <g id="ties" fill="#207671"><rect x="-22" y="29" width="44" height="13" rx="4"/><rect x="-19" y="149" width="38" height="11" rx="4"/><rect x="-15" y="264" width="30" height="10" rx="4"/><rect x="-12" y="356" width="24" height="9" rx="4"/></g>
+  <g id="locks" fill="none" stroke="#72432e" stroke-width="5">
+   <use href="#p" transform="translate(-13) scale(2.9 1)"/><use href="#p" transform="translate(-9) scale(2 1)"/>
+   <use href="#p" transform="translate(-6) scale(1.2 1)"/><use href="#p" transform="translate(-2) scale(.4 1)"/>
+   <use href="#p" transform="translate(2) scale(-.4 1)"/><use href="#p" transform="translate(6) scale(-1.2 1)"/>
+   <use href="#p" transform="translate(9) scale(-2 1)"/><use href="#p" transform="translate(13) scale(-2.9 1)"/>
+  </g>
+ </defs>
+ <path fill="#f8f5ed" d="M0 0h640v440H0z"/>
+ <g fill="none" stroke="#72432e" stroke-width="28"><path d="M112 34 Q104 211 118 398"/><path d="M310 34 L310 395"/></g>
+ <rect x="90" y="29" width="44" height="13" rx="4" fill="#207671"/>
+ <use href="#ties" x="310"/><use href="#locks" x="516"/><use href="#ties" x="516"/>
+ <path fill="none" stroke="#aaa094" stroke-width="2.5" d="M176 207h62m-10 -10l10 10 -10 10M375 207h62m-10 -10l10 10 -10 10"/>
+</svg>

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f6f3ec">
+  <title>正反面对照图册 · 线的走法</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="atlas.css">
+</head>
+<body>
+<svg aria-hidden="true" class="sprite" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<symbol id="prev" viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="M10 5l7 7-7 7"/></symbol>
+<symbol id="out" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+<symbol id="zoom" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M7 10h6m-3-3v6m6 3 5 5"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M3 5q4-2 9 1 5-3 9-1v14q-4-2-9 1-5-3-9-1zM12 6v14"/></symbol>
+<symbol id="model" viewBox="0 0 24 24"><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10"/></symbol>
+<symbol id="pair" viewBox="0 0 24 24"><rect x="2" y="4" width="8" height="16" rx="2"/><rect x="14" y="4" width="8" height="16" rx="2"/></symbol>
+</defs>
+</svg>
+<header>
+  <a class="brand" href="index.html" aria-label="线的走法，打开交互模型"><svg viewBox="0 0 54 50" stroke-width="3.2" aria-hidden="true">
+    <path d="M7 34C-8 18 15 5 27 18L39 30C50 41 35 54 24 43L10 29"/>
+    <path d="M47 16C62 32 39 45 27 32L15 20C4 9 19-4 30 7L44 21"/>
+    <path d="M17 13l-6 6c-6 6 1 14 7 8l15-15c6-6 13 2 7 8L26 40" stroke="#f6f3ec" stroke-width="7.5"/>
+    <path d="M17 13l-6 6c-6 6 1 14 7 8l15-15c6-6 13 2 7 8L26 40" stroke="#b14a2c"/>
+  </svg>线的走法</a>
+  <button id="openList" aria-controls="catalog" aria-expanded="false"><svg><use href="#book"/></svg>目录</button>
+  <div class="reading"><span>正反面对照图册</span><small id="page"></small></div>
+  <div class="pageBtns">
+    <button id="before" class="icon" title="上一页　←" aria-label="上一页"><svg><use href="#prev"/></svg></button>
+    <button id="after" class="icon" title="下一页　→" aria-label="下一页"><svg><use href="#next"/></svg></button>
+    <a class="start" id="start" href="index.html"><svg><use href="#model"/></svg><span>打开三维模型</span><b>三维</b></a>
+  </div>
+</header>
+<div class="layout">
+  <aside id="catalog" aria-label="查找样本">
+    <form role="search" id="form"><input id="search" type="search" placeholder="搜索名称或编号" autocomplete="off" aria-label="搜索名称或编号"></form>
+    <nav id="jump" aria-label="跳到类别"></nav>
+    <div id="directory"></div>
+  </aside>
+  <button id="veil" aria-label="关闭目录"></button>
+  <main id="spread"></main>
+</div>
+<dialog id="big" aria-label="查看大图">
+  <div class="preview"><button class="icon back" aria-label="上一张"><svg><use href="#prev"/></svg></button><div id="photo"></div>
+  <button class="icon onward" aria-label="下一张"><svg><use href="#next"/></svg></button></div>
+  <div class="caption"><span id="counter"></span><div id="by"></div></div>
+  <button class="icon close" data-close aria-label="关闭"><svg><use href="#close"/></svg></button>
+</dialog>
+<dialog id="match" aria-labelledby="compareName">
+  <div class="toolbar"><h2 id="compareName">两件对照</h2><button id="side" aria-pressed="false">看背面</button><button class="icon" data-close aria-label="关闭"><svg><use href="#close"/></svg></button></div>
+  <div class="couple"><div><label for="left">左图</label><select id="left" aria-label="第一件"></select><div id="a"></div></div>
+  <div><label for="right">右图</label><select id="right" aria-label="第二件"></select><div id="b"></div></div></div>
+</dialog>
+<noscript>请允许 JavaScript 读取本地图录，或直接查看 <a href="图录.md">纯文字和图片目录</a>。</noscript>
+<script src="catalog.js"></script><script src="references.js"></script><script src="comparison.js"></script><script src="atlas.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="440" viewBox="0 0 640 440" role="img" aria-label="二乘二方平纹，每组两经两纬上下交替">
+ <defs>
+  <pattern id="grid" x="128" y="28" width="128" height="128" patternUnits="userSpaceOnUse">
+   <path stroke="#a84d30" stroke-width="27" d="M16 0v128 M48 0v128 M80 0v128 M112 0v128"/>
+   <path stroke="#2f7273" stroke-width="27" d="M0 16h128 M0 48h128 M0 80h128 M0 112h128"/>
+   <path stroke="#a84d30" stroke-width="27" d="M16 0v64 M48 0v64 M80 64v64 M112 64v64"/>
+  </pattern>
+ </defs>
+ <path fill="#f8f5ed" d="M0 0h640v440H0z"/>
+ <path fill="url(#grid)" d="M128 28h384v384H128z"/>
+ <path fill="none" stroke="#261e19" stroke-width="2" stroke-dasharray="6 5" d="M256 156h128v128H256z"/>
+</svg>
