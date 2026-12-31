@@ -138,6 +138,50 @@ function flyable(material, uniforms) {
   return material;
 }
 
+// 同一根喙向下延伸成有纵棱的瘦果。近看时包住原来的种壳，底端仍在同一个落纸点。
+// 周向明暗来自每个棱面的方向。天光与纸面反光在飞行段单独控制。
+function beak(axis, radius, seed) {
+  const geometry = new T.BufferGeometry(), positions = [], colors = [], axes = [], seeds = [], indices = [];
+  const orient = new T.Quaternion().setFromUnitVectors(V(0,1,0),axis);
+  const sides = 30, v = V(), tone = new T.Color();
+  const mid = (ROOT + RECEPTACLE)*.5;
+  let rings = 0;
+  function ring(y,r,depth,turn,shade,shine) {
+    const start = rings++ * sides;
+    for (let i=0; i<sides; i++) {
+      const a=i*TAU/sides + turn;
+      const rib=.5+.5*Math.cos(i*TAU/5);
+      const size=r * (1 - depth * (1-rib));
+      v.set(Math.cos(a)*size,y,Math.sin(a)*size).applyQuaternion(orient);
+      positions.push(v.x,v.y,v.z);
+      axes.push(axis.x,axis.y,axis.z);
+      seeds.push(seed);
+      const sun = Math.max(0,Math.cos(a-1.52));
+      const rim = Math.pow(Math.max(0,Math.cos(a-1.89)),12);
+      tone.set(shade).multiplyScalar(.7 + .36*sun + .42*depth*rib);
+      tone.lerp(shine, .55*rim + 1.04*depth*rib + .17*sun*sun);
+      colors.push(tone.r,tone.g,tone.b);
+      if (start) {
+        const j=start+i, k=start+(i+1)%sides;
+        indices.push(j-sides,j,k,j-sides,k,k-sides);
+      }
+    }
+  }
+  const gold=new T.Color(0xffdb85), glint=new T.Color(0xfff4c0), soft=new T.Color(0xffffff);
+  for (const [h,w,tone] of [
+    [-1,0,0x563523],[-.87,.008,0x4a2618],[-.57,.0148,0x6c3f27],[-.24,.0165,0x904829],
+    [.19,.0152,0xa24e25],[.58,.0119,0xb47638],[.87,.0079,0xc38442],[1,.004,0xe9ac57],
+  ]) ring(mid+h*.021*2.6,w,.19,h*.19,tone,h>.57?glint:gold);
+  ring(ROOT+.013,.00352,0,0,0xffe8bd,soft);
+  ring(radius,.00231,0,0,0xfffef9,soft);
+  geometry.setAttribute('position', new T.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('color', new T.Float32BufferAttribute(colors,3));
+  geometry.setAttribute('axis', new T.Float32BufferAttribute(axes,3));
+  geometry.setAttribute('seed', new T.Float32BufferAttribute(seeds,1));
+  geometry.setIndex(indices);
+  return geometry;
+}
+
 export function createFlower(ctx, center) {
   const { scene, map } = ctx;
   const rng = random(72), barb=random(561), down=random(7721), plumage=random(32112);
@@ -356,20 +400,13 @@ export function createFlower(ctx, center) {
     return { geometry, count, start: lead * count };
   });
   // 喙只补在导引粒上。原来那根细线远处够用，拉近时让沿途的天光照到杆身与种壳的接缝。
-  const body = new T.CylinderGeometry(.00163, .00275, radii[lead] - ROOT, 7, 4);
-  const shaft = new T.Quaternion().setFromUnitVectors(up, axes[lead]);
-  body.translate(0, (ROOT + radii[lead]) * .5, 0).applyQuaternion(shaft);
-  const bodyCount = body.attributes.position.count;
-  const bodyAxes = new Float32Array(bodyCount * 3);
-  for (let i = 0; i < bodyCount; i++) axes[lead].toArray(bodyAxes, i * 3);
-  body.setAttribute('axis', new T.BufferAttribute(bodyAxes, 3));
-  body.setAttribute('seed', new T.BufferAttribute(new Float32Array(bodyCount).fill(lead), 1));
-  const stalk = new T.Mesh(body, flyable(new T.MeshBasicMaterial({ color: 0xb68b52, transparent: true }), uniforms));
+  const body = beak(axes[lead],radii[lead],lead);
+  const stalk = new T.Mesh(body, flyable(new T.MeshBasicMaterial({ vertexColors: true, transparent: true }), uniforms));
   stalk.renderOrder = -.85;
   stalk.frustumCulled = false;
   stalk.visible = false;
   head.add(stalk);
-  const umber = new T.Color(0x633519), honey = new T.Color(0xffdfa5);
+  const umber = new T.Color(0x633519), honey = new T.Color(0xffdfa5), sky = new T.Color(0xc2efff);
   const upright = new T.Quaternion().setFromUnitVectors(axes[lead], up);
   const unwind = new T.Quaternion();
   uniforms.anchor.value.copy(axes[lead]).multiplyScalar(radii[lead] + .08);
@@ -541,8 +578,9 @@ export function createFlower(ctx, center) {
       uniforms.lampLight.value = inside;
       stalk.visible = fade < .99;
       stalk.material.opacity = smooth(.01,.83,1-fade);
-      stalk.material.color.copy(honey).lerp(umber, inside*.84);
-      lines.material.color.setRGB(1-.063*inside, 1-.183*inside, 1-.35*inside);
+      const openSky = smooth(.15,.82,1-fade) * (1-inside);
+      stalk.material.color.copy(honey).lerp(sky,openSky).lerp(umber, inside*.59);
+      lines.material.color.setRGB(1-.063*inside-.26*openSky, 1-.183*inside, 1-.35*inside+.39*openSky);
       tips.material.opacity = .86 * (1 - .59*inside);
       leadGlow.scale.setScalar(1.06 * scale);
       leadGlow.material.opacity = (.65 + .13 * ctx.motion * Math.sin(time * 3.1)) * light;

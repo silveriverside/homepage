@@ -93,7 +93,7 @@ export function createFoliage(lite) {
       const map=brushAtlas();
       const material=new T.MeshBasicMaterial({map,alphaTest:.31,side:T.DoubleSide});
       const breeze={value:0};
-      material.onBeforeCompile=shader=>{
+      const bend=shader=>{
         shader.uniforms.breeze=breeze;
         shader.vertexShader='attribute vec3 stamp; uniform float breeze;\n'+shader.vertexShader
           .replace('#include <uv_vertex>',`
@@ -110,6 +110,18 @@ export function createFoliage(lite) {
             transformed.z += stamp.z * .093 * gust;
           `);
       };
+      material.onBeforeCompile=shader=>{
+        bend(shader);
+        shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>', `
+            #include <project_vertex>
+            #ifdef USE_INSTANCING_COLOR
+              // 逆光树叶的亮尖只在近看时收进冷影。保留叶子的色相和远处的金边。
+              float nearLeaf = 1. - smoothstep(5.,12.,-mvPosition.z);
+              float glint = smoothstep(.16,.87,vColor.r);
+              vColor.rgb *= mix(vec3(1.),vec3(.51,.53,.68),nearLeaf*glint);
+            #endif
+          `);
+      };
       material.addEventListener('dispose',()=>map.dispose());
       shape.setAttribute('stamp',new T.InstancedBufferAttribute(new Float32Array(stamps),3));
       const tree=new T.InstancedMesh(shape,material,stamps.length/3);
@@ -118,7 +130,7 @@ export function createFoliage(lite) {
       // 只在第一帧烘一次日影。深度也要读同一格的透明轮廓，不能把一整张方片印到墙上。
       tree.castShadow=true;
       tree.customDepthMaterial=new T.MeshDepthMaterial({map,side:T.DoubleSide,alphaTest:.36,depthPacking:T.RGBADepthPacking});
-      tree.customDepthMaterial.onBeforeCompile=material.onBeforeCompile;
+      tree.customDepthMaterial.onBeforeCompile=bend;
       tree.computeBoundingSphere();
       tree.boundingSphere.radius+=.19;
       parent.add(tree);

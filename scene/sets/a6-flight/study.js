@@ -397,26 +397,43 @@ function atlas(room) {
   // 把种子投影到纸页曲面上。投影来自灯的位置，纸页法线和装订线不会被透明平面切开。
   const heel={value:V()}, head={value:V()}, density={value:0}, curl={value:0};
   book.material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms,{heel,head,density,curl});
+    Object.assign(shader.uniforms,{heel,head,density,curl,wick:{value:origin}});
     shader.vertexShader = 'varying vec3 page; uniform float curl;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       // 风只抬起右页的角。种子落脚处始终不动。
       transformed.y += curl * smoothstep(.093,.22,position.x) * smoothstep(-.365,-.192,position.z);
       page=transformed;
     `);
-    shader.fragmentShader = 'varying vec3 page;uniform vec3 heel,head;uniform float density;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.fragmentShader = 'varying vec3 page;uniform vec3 heel,head,wick;uniform float density;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
-      vec2 line = head.xz-heel.xz;
-      vec2 point = page.xz - heel.xz;
-      float u = clamp(dot(point,line)/max(.000001,dot(line,line)),0.,1.);
-      float gap = length(point-u*line);
-      float contact = exp(-dot(point,point)*2800.);
-      float stem = exp(-gap*gap/(.000007+.000069*u)) * (1.-u*.6);
-      vec2 spread = point - line;
-      float theta = atan(spread.y, spread.x);
+      // 从书页上的点朝灯芯看。种壳、细喙和绒丝依次遮住光，书页自身的曲度也参与投影。
+      vec3 toLamp = wick - page;
+      float span = length(toLamp);
+      vec3 ray = toLamp / span;
+      vec3 base = heel - page;
+      vec3 stalk = head - heel;
+      float depth = dot(base,ray);
+      float lean = dot(stalk,ray);
+      vec3 offset = base - depth * ray;
+      vec3 across = stalk - lean * ray;
+      float u = clamp(-dot(offset,across)/max(.0000001,dot(across,across)),0.,.86);
+      float along = depth + u * lean;
+      vec3 edge = offset + u * across;
+      // 越贴纸半影越窄。喙下端是种壳，落地后保留窄而深的接触影。
+      float width = .00056 + .00258 * (1.-smoothstep(.098,.221,u));
+      float blur = max(.00029,.047*along);
+      float ink = exp(-dot(edge,edge)/(width*width+blur*blur));
+      float stem = ink * min(1.,1.55*width/blur) * smoothstep(-.003, .001, along);
+      float contact = exp(-dot(base,base)*34072.);
+      // 光线穿过绒冠。只有冠芯落在灯与纸之间时才留下这一层。
+      float reach = depth + lean;
+      vec3 veil = offset + across;
+      vec2 spread = vec2(veil.x, dot(veil.yz,vec2(ray.z,-ray.y)));
+      float theta = atan(spread.y, spread.x+.000001);
       float tuft = .5 + .5 * sin(27.*theta + 2.3*cos(11.*theta) + 61.*length(spread));
-      float crown = exp(-dot(spread,spread)*660.) * (.79 + .43*tuft);
-      float occlusion = clamp(.53*stem+.47*contact+.52*crown,0.,.87) * density;
+      float crown = exp(-dot(veil,veil)/(.00053 + .0022*reach*reach)) * (.72+.53*tuft);
+      float lit = smoothstep(0.,.016,reach) * (1.-smoothstep(.42*span,.85*span,reach));
+      float occlusion = clamp(.82*stem+.49*contact+.57*crown*lit,0.,.93) * density;
       float halo = 1. - smoothstep(.0,.49,length(page.xz - vec2(-.123,-.46)));
       float curve = .9 + .1 * cos(12. * page.x);
       diffuseColor.rgb *= mix(vec3(.98,.83,.64),vec3(.24,.14,.18),occlusion);
@@ -426,9 +443,6 @@ function atlas(room) {
   function shadow(foot, seed, amount, time) {
     heel.value.copy(foot).sub(room.position);
     head.value.copy(seed).sub(room.position);
-    const h = Math.max(0, head.value.y + .39);
-    head.value.x += .69 * h;
-    head.value.z += .94 * h;
     density.value = amount;
     const gust = smooth(13.39,15.14,time) * (1-smooth(15.4,17.24,time));
     curl.value = gust * (.013 + .005 * Math.sin(time*7.2));

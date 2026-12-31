@@ -138,7 +138,8 @@ export function create(ctx, prepared) {
     const glance = smooth(13.41,14.98,t) * (1-smooth(15.38,16.71,t));
     aim.y -= .114 * (1-width) * glance;
     const turn = smooth(.2,1.8,t);
-    const scale = 1 - .22 * smooth(1.,5.5,t) - .42 * smooth(9.,13.6,t) - (.36 - REST_SIZE) * smooth(13.5,16.3,t);
+    // 近岸到树梢这段让种子慢一点缩小，亮叶之间仍能看清种壳和喙。
+    const scale = 1 - .146 * smooth(1.,5.5,t) - .494 * smooth(9.,13.6,t) - (.36 - REST_SIZE) * smooth(13.5,16.3,t);
     pose.scale = scale;
     pose.light = 1 - .52 * smooth(2.,6.,t) - .45 * smooth(13.5,16.1,t);
     pose.others = 1 - smooth(1.3,4.35,t);
