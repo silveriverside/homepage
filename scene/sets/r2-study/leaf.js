@@ -1,6 +1,8 @@
 // 书的右页沿书脊翻到左边。每条纬线逐段积分切向角，折到一半时纸宽仍然相同。
 // 两面各自有墨，灯在原来的方向。纸鹤是入口，点开后进入 12 的完整折纸台。
 import * as T from 'three';
+import { envelope } from './envelope.js';
+import { paperToken, pattern } from './crane.js';
 import { V, smooth, TAU, random } from '../../lib/geometry.js';
 
 function plate(bird) {
@@ -26,23 +28,8 @@ function plate(bird) {
   }
   const x=432,y=546;
   if(bird) {
-    // 半透明的压痕来自四等分方纸。墨色只留在虚折线和角上的小图。
-    c.save();c.translate(x,y);c.rotate(-.16);
-    const r=243;
-    for(let i=-4;i<=4;i++){
-      line(-r,r*i/4,r,r*i/4,1,'#ab7b4c');
-      line(r*i/4,-r,r*i/4,r,1,'#ab7b4c');
-    }
-    c.setLineDash([8,6]);
-    for(const k of [-1,1]){
-      line(-r,-r*k,r,r*k,2,sienna);
-      for(const d of [-1,1]) {
-        line(r*k,0,0,d*r,2,indigo);
-        line(r*k,r*d,-.414*r*k,0,1.6,ochre);
-        ring(r*k,r*d,65,sienna,1.6);
-      }
-    }
-    c.restore();
+    // 展开图和桌上的纸鹤来自同一张原纸的坐标。
+    pattern(c,x,y,254);
     for(let i=0;i<5;i++){
       c.save();c.translate(177+129*i,988);
       for(const s of [-1,1]) {
@@ -98,42 +85,6 @@ function plate(bird) {
   return map;
 }
 
-// 书上压着一件折纸，纸脊有朝向和阴影。只负责入口，原作和折叠步骤留在素材里。
-function paperToken(room,sheet) {
-  const pivot=new T.Group();
-  const at=sheet(-.53,.01);
-  pivot.position.copy(at);
-  pivot.rotation.y=.17;
-  room.add(pivot);
-  const corners=[
-    [-.97,.59,.21],[-.44,.28,-.01],[-.22,.29,.13],[-.18,.48,.39],
-    [.04,.04,-.04],[.17,.29,.27],[.28,.14,.16],[.89,.45,.33],
-    [-.95,.36,-.74],[-.08,.28,-.12],[.82,.25,-.81],[.12,.01,-.46],
-    [-.68,.43,-.58],[-.79,.26,-.32],[-.36,.18,-.26],[.33,.38,-.38],
-  ].map(([x,y,z])=>V(x,y,z).multiplyScalar(.081));
-  const skin=new T.BufferGeometry(),a=[],c=[];
-  const facets=[
-    [0,1,2,0x964938],[0,3,2,0xe28455],[3,2,5,0xe25033],[2,4,5,0xae3228],
-    [1,4,2,0xffb079],[5,4,6,0xd36d37],[7,5,6,0xb44c32],[7,4,5,0xffce88],
-    [1,9,8,0xfdf6ca],[8,12,9,0xf6915a],[12,14,9,0xdb512e],[1,4,9,0xffcb83],
-    [10,15,5,0xd24429],[10,11,5,0xf67944],[11,4,5,0xe64c30],[9,11,4,0x742b27],
-    [8,13,1,0xe8c798],[13,14,1,0xd75530],[14,1,9,0xeca86e],
-  ];
-  for(const [i,j,k,tint] of facets) {
-    const col=new T.Color(tint);
-    for(const id of [i,j,k]){
-      a.push(...corners[id].toArray());
-      c.push(col.r,col.g,col.b);
-    }
-  }
-  skin.setAttribute('position',new T.Float32BufferAttribute(a,3));
-  skin.setAttribute('color',new T.Float32BufferAttribute(c,3));
-  skin.computeVertexNormals();
-  const token=new T.Mesh(skin,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true}));
-  pivot.add(token);
-  return pivot;
-}
-
 export function openBook(ctx,previous) {
   const {pose,lake,study,foot}=previous;
   const {book,sheet,room}=study;
@@ -154,10 +105,11 @@ export function openBook(ctx,previous) {
   const turn={value:0},flap={value:0},bird={value:0};
   const clock={value:0};
   const recto=book.material.map,verso=plate(true),next=plate(false);
+  const mark=paperToken(room,sheet),post=envelope(ctx,room);
   const paper=(geometry,upper)=>{
     const surface=new T.ShaderMaterial({
       side:T.DoubleSide,
-      uniforms:{recto:{value:recto},verso:{value:verso},nextPage:{value:next},turn,flap,bird,clock},
+      uniforms:{recto:{value:recto},verso:{value:verso},nextPage:{value:next},silhouette:{value:mark.texture},slip:post.mask,turn,flap,bird,clock},
       vertexShader:`
         varying vec2 t;varying vec3 p,n;
         void main(){
@@ -167,7 +119,8 @@ export function openBook(ctx,previous) {
       `,
       fragmentShader:`
         uniform float turn,flap,bird,clock;
-        uniform sampler2D recto,verso,nextPage;
+        uniform vec4 slip;
+        uniform sampler2D recto,verso,nextPage,silhouette;
         varying vec2 t;varying vec3 p,n;
         void main(){
           vec3 ray=normalize(vec3(-.22,-.127,-.86)-p);
@@ -180,13 +133,25 @@ export function openBook(ctx,previous) {
             float r=gl_FrontFacing?d:-d;
             c*=.71+.49*max(r,0.)+.07*max(-r,0.);
             // 折纸被灯照出的软影。
-            vec2 q=(p.xz-vec2(-.139,-.323))*vec2(13.,23.);
-            float s=exp(-dot(q,q)*.95);
-            c*=1.-(.65*s+.13*exp(-dot(q,q)*.36))*bird;
+            vec2 q=(p.xz+vec2(.257,.523))/vec2(.276,.35);
+            q.y=1.-q.y;
+            float s=0.;
+            for(int i=0;i<12;i++) {
+              float a=float(i)*2.39996;
+              vec2 ker=vec2(cos(a),sin(a))*.009*sqrt(float(i)+.1);
+              s+=texture2D(silhouette,q+ker).r;
+            }
+            vec2 core=(p.xz-vec2(-.126,-.341))*vec2(18.,26.);
+            c*=1.-(.52*s/12.+.38*exp(-dot(core,core)))*bird;
           #else
             c=t.x<.5 ? texture2D(recto,t).rgb : texture2D(nextPage,vec2(t.x*2.-1.,t.y)).rgb;
             float mask=smoothstep(.0,.064,p.x)*(1.-smoothstep(.0,.048,p.x-flap));
             c*=1.-.56*mask*sin(3.14159265*turn);
+            vec2 bevel=p.xz-slip.xy;
+            bevel=mat2(.993,-.118,.118,.993)*bevel;
+            vec2 outside=abs(bevel)-vec2(.074,.036);
+            float edge=max(outside.x,outside.y);
+            c*=1.-slip.w*(.41*(1.-smoothstep(-.003,.021,edge))+.36*(1.-smoothstep(-.003,.006,edge)));
             vec2 focus=(t-vec2(.75,.529))*vec2(1.47,1.);
             float inc=exp(-dot(focus,focus)*95.)*smoothstep(.74,.96,turn);
             c+=vec3(.77,.39,.14)*inc*(.62+.3*sin(clock*2.6));
@@ -202,10 +167,9 @@ export function openBook(ctx,previous) {
     return mesh;
   };
   const turning=paper(leaf,true),table=paper(under,false);
-  const mark=paperToken(room,sheet);
   const p=leaf.attributes.position;
   const delta=.237/n;
-  function fold(open) {
+  function fold(open,tension,corner) {
     // 各横截面沿纸的弧长走，近角先起，远角稍慢。开合两端回到原书的曲面。
     const lift=Math.sin(open*Math.PI);
     for(let j=0;j<=m;j++) {
@@ -214,12 +178,16 @@ export function openBook(ctx,previous) {
       for(let i=0;i<=n;i++) {
         const u=i/n;
         if(i) {
-          const a=Math.PI*open+lift*(.56-1.01*u+.21*v+.204*v*u);
+          const pinch=Math.exp(-((v-corner)**2)*1.37);
+          const a=Math.PI*open+lift*(.56-1.01*u+.21*v+.204*v*u+
+            tension*pinch*(u-.36)*.48);
           x+=Math.cos(a)*delta;
           y+=Math.sin(a)*delta;
         }
         const base=sheet(u,v);
-        p.setXYZ(j*(n+1)+i,x,base.y+.00086+Math.max(0,y)+lift*.011*u*v,base.z-.009*u*u*lift);
+        const ripple=Math.sin(11.*u-3.2*v)*.0017*tension*(u**2);
+        const paperCurl=(.0038*Math.abs(tension)+ripple)*Math.exp(-((v-corner)**2)*2.7)*(u**3);
+        p.setXYZ(j*(n+1)+i,x,base.y+.00086+Math.max(0,y)+lift*.011*u*v+paperCurl,base.z-.009*u*u*lift);
       }
     }
     flap.value=.237*(Math.cos(Math.PI*open)+Math.sin(Math.PI*open)*1.09);
@@ -230,31 +198,38 @@ export function openBook(ctx,previous) {
   const start=previous.eye.clone(),focus=previous.aim.clone(),fov=camera.fov;
   const target=V(),view=V(),tip=V(),step=V(),look=V();
   const tilt=new T.Quaternion().setFromEuler(new T.Euler(-.32,.72,-1.24));
-  const tokenPos=mark.position.clone();
   const position=(x,y,z)=>step.set(x,y,z).add(room.position);
-  let turned=-1;
+  let turned=-1,lastTension=0;
+  const pagePlane=new T.Plane(V(0,1,0),.38-room.position.y);
   const visiblePoint=V();
   const project=(u,v)=>visiblePoint.copy(sheet(u,v)).add(room.position).project(camera).toArray();
   return {
     project,
-    update(time,idle,approach,draw) {
+    get turned(){return turned;},
+    seal:()=>post.project(camera),
+    noteHit:ray=>post.hit(ray),
+    onPage(ray){
+      if(!ray.intersectPlane(pagePlane,tip))return false;
+      tip.sub(room.position);
+      return Math.abs(tip.x)<.257 && Math.abs(tip.z+.353)<.18;
+    },
+    update(time,idle,approach,draw,tension,corner,tiltPage,read,marked) {
       const pick=smooth(0,1.19,time);
       const open=smooth(.57,2.51,time);
-      const lift=smooth(2.19,3.3,time);
+      const lift=smooth(2.43,3.69,time);
       const narrow=1-smooth(.48,1.44,camera.aspect);
       const lean=smooth(.21,3.1,time);
       const bend=Math.sin(open*Math.PI);
       const sway=ctx.motion*Math.sin(idle*1.8);
-      if(turn.value!==open || turned<0) fold(open);
+      if(turn.value!==open || turned<0 || Math.abs(lastTension-tension)>.0001) {
+        fold(open,tension,corner);
+        lastTension=tension;
+      }
       turned=open;bird.value=lift;clock.value=idle;
       table.visible=turning.visible=open>0;
       book.visible=open===0;
-      mark.visible=lift>.001;
-      mark.scale.setScalar(.001+lift*(1+.034*sway));
-      mark.position.copy(tokenPos);
-      mark.position.y+=.002+lift*(.004+.003*sway)+Math.sin(lift*Math.PI)*.018;
-      mark.rotation.z=-.064+.037*sway;
-      mark.rotation.y=.315-.18*lift;
+      if(draw)mark.update(lift,idle,ctx.motion,draw,tiltPage);
+      post.move(smooth(.17,.37,open),idle,read,marked?1:0,tiltPage);
       // 原来的瘦果先被页角掀起来，再朝灯旁靠拢，纸面只在果实离开后才活动。
       pose.seed.copy(last).lerp(position(-.194,-.209,-.589),pick);
       pose.seed.y+=.068*Math.sin(Math.PI*pick);
@@ -263,15 +238,18 @@ export function openBook(ctx,previous) {
       foot.copy(pose.seed).sub(tip.set(0,lake.lead.reach*pose.scale,0).applyQuaternion(pose.rotation));
       study.update(18.24,foot,pose.seed,18.24+idle);
       lake.flower.carry(pose.seed,pose.rotation,pose.scale,idle+lake.time+18.24,0,.06);
-      view.copy(start).lerp(position(.017,.074+.08*narrow,-.194),lean);
+      view.copy(start).lerp(position(.017,.116+.043*narrow,-.075),lean);
       target.copy(focus).lerp(position(0,-.376,-.352),lean);
       view.y+=.027*bend;target.x+=.017*bend;
+      view.x+=.031*tiltPage*lean*ctx.motion;
+      post.readCamera(view,target,read,narrow);
       const enter=smooth(0,1,approach);
       view.lerp(position(.119,-.308,-.373),enter);
       target.lerp(position(.119,-.384,-.361),enter);
       camera.position.copy(view);
       camera.lookAt(target);
-      camera.fov=T.MathUtils.lerp(T.MathUtils.lerp(fov,42+narrow*55,lean),35+narrow*26,enter);
+      camera.fov=T.MathUtils.lerp(T.MathUtils.lerp(fov,38.6+narrow*49.2,lean),35+narrow*26,enter);
+      camera.fov=T.MathUtils.lerp(camera.fov,40+narrow*33,read*(1-enter));
       camera.updateProjectionMatrix();camera.updateMatrixWorld();
     }
   };

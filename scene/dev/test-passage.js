@@ -170,6 +170,14 @@ async function main(){
       check('点页后仍在书房',turning.place==='book'&&!turning.ready);
       const book=await at(p,2.1);
       check('星图变成书上的铜镜',book.ready&&book.stroke===land.ink&&book.token[0]<0);
+      const note=p.locator('[data-piece="note"]');
+      await note.click();
+      const sheet=await at(p,1.14);
+      check('蜡印能展开信，翻开的纸不会同时触发下一间',sheet.unfold>.99&&sheet.reading&&sheet.seen.includes('note')&&
+        sheet.seen.includes('opened')&&await p.locator('#advance').isHidden(),sheet.seal);
+      await p.keyboard.press('Escape');
+      const close=await at(p,.9);
+      check('合起信，停在可以重读的这一页',!close.unfold&&close.place==='book'&&close.ready);
       await enter(p,'crane');
       await p.mouse.click(640,256);
       const cabinet=await at(p,6.92);
@@ -217,6 +225,11 @@ async function main(){
     {
       const p=await open('at=3.5&embed=1&set=r2-study',true,true);
       check('离线嵌入版也有书页', (await info(p)).state.place==='book');
+      await p.locator('[data-piece="note"]').tap();
+      const visible=await at(p,1.34);
+      check('窄屏读信时印章仍在画面中',visible.unfold>.99&&visible.seal.every(x=>Math.abs(x)<1),visible.seal);
+      await p.locator('[data-piece="note"]').tap();
+      await at(p,1.15);
       await enter(p,'crane',true);
       await p.locator('#advance').tap();
       await at(p,5.61);
@@ -288,6 +301,26 @@ async function main(){
       await p.locator('#audio').click();
       check('回到花园还能关掉声音',!(await info(p)).audio.on);
       check('离线一次快进可以从花园走完',end.place==='garden'&&end.world==='sg'&&end.side===1);
+      await finish(p);
+    }
+    {
+      const p=await open('at=48&embed=1',true);
+      const start=(await info(p)).state;
+      await p.mouse.move(242,649);await p.mouse.down();
+      await p.mouse.move(143,606);
+      const half=await at(p,.51);
+      const held=await at(p,.83);
+      check('按下星图后同一手势可以停在半途',start.landed&&half.dragging&&half.turn>.16&&half.turn<.8&&Math.abs(held.turn-half.turn)<.01,half.turn);
+      await p.mouse.move(222,626);await at(p,.21);
+      await p.mouse.up();
+      const old=await at(p,2.43);
+      check('纸页退回，星图笔迹还在',!old.turn&&old.t===0&&old.stroke===start.ink&&old.seen.includes('reread'));
+      await p.keyboard.press('ArrowRight');
+      const book=await at(p,3.88);
+      check('键盘可以接着翻到折纸',book.turn===1&&book.ready);
+      await p.keyboard.press('ArrowLeft');
+      const prev=await at(p,4.52);
+      check('键盘也能回到星图',!prev.turn&&!prev.ready);
       await finish(p);
     }
     {

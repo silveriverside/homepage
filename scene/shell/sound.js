@@ -67,6 +67,8 @@ export function soundscape(context) {
       const hz=164.81*2**(pitch/12);
       tone(t,hz,2.35,.072);tone(t,hz*2.003,1.65,.027);tone(t,hz*3.009,.83,.009);
       swish(t,361,.138,.14);
+    } else if(what==='leaf'){
+      sample(t,.021,.72,.51,-.34,1.08);
     } else if(what==='water'){
       tone(t,394,.17,.043,2.08);swish(t,1500,.32,.106);
     }
@@ -103,6 +105,7 @@ export function soundscape(context) {
       if(here(16.94))sample(t,.29,.53,.48,.25,1.63);
     } else if(place==='book'){
       if(here(.47))sample(t,0,1.25,1,.22,.79);
+      if(s.auto&&(here(3.95)||here(7.61)))action('leaf',t);
     } else if(place==='cabinet'){
       if(here(.33))sample(t,1.26,1.4,.93,-.19,.74);
     } else if(place==='film'){

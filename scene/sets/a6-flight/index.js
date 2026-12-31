@@ -96,6 +96,7 @@ export function create(ctx, prepared) {
       const rays = new T.Raycaster();
       rays.setFromCamera({x:info.nx,y:info.ny},camera);
       open = rays.intersectObject(study.book).length > 0;
+      if (open) exit.finger = info;
       return;
     }
     if (type === 'down') touch = true;
@@ -132,7 +133,7 @@ export function create(ctx, prepared) {
     if (t >= DOWN) {
       landed += dt;
       ctx.canvas.classList.add('reading');
-      ctx.canvas.setAttribute('aria-label','种子落在星图上。点书页或按空格翻页');
+      ctx.canvas.setAttribute('aria-label','种子落在星图上。轻点、向左翻动书页或按空格');
     }
     elapsed += dt;
     const sail = smooth(0, .84, t) * (1 - smooth(11.4,14.6,t));

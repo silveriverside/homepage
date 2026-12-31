@@ -25,6 +25,7 @@
   button {cursor:pointer;}
   [data-piece] {position:fixed;left:0;top:0;background:none;border:none;outline-offset:4px;border-radius:50%;padding:0;}
   [data-piece]:hover,[data-piece]:focus-visible {outline:1px solid #ffeead99;box-shadow:0 0 26px #ffe29738, inset 0 0 28px #fffac92b}
+  [data-piece=note] {width:clamp(46px,6.8vmin,83px);height:clamp(46px,6.8vmin,83px);}
   #reader {position:fixed;inset:0;z-index:7;background:#080810;}
   #reader iframe {display:block;border:none;width:100%;height:100%;opacity:0;transition:opacity .42s;}
   #reader.ready iframe {opacity:1;}
@@ -79,6 +80,7 @@
 <body>
 <canvas id="stage" tabindex="0" aria-label="一片逆光的蒲公英绒球。碰一碰，种子会离开。"></canvas>
 <div id="actions">
+  <button data-piece="note" aria-label="拆开夹在书里的信" aria-pressed="false" hidden></button>
   <button data-piece="crane" aria-label="翻开折纸台" hidden></button>
   <button data-piece="turtle" aria-label="在烛火前翻看龟甲" hidden></button>
   <button data-piece="quantum" aria-label="走入量子场" hidden></button>

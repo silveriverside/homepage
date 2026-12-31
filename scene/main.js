@@ -117,8 +117,11 @@ async function start() {
     activate(index,set);
   }
   function activate(index,set) {
-    cancelPress();
+    // 从星图到下一页可以是一次连续的拖动。保留同一根手指的捕获，取消和失焦仍经原路处理。
+    const bookPress = held && active?.exit?.finger && set.acceptPage;
+    if (!bookPress) cancelPress();
     set.enter?.(active?.exit);
+    if (bookPress) set.acceptPage(active.exit.finger,held.point);
     mounted.push(set);
     active = set;
     nextIndex = index + 1;

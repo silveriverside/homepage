@@ -5,7 +5,7 @@ const works={
   crane:['一张纸','12-paper-crane/index.html','__paperCrane'],
 };
 
-export function roomActions(ctx,advance,post) {
+export function roomActions(ctx,advance,post,read) {
   const { canvas, story }=ctx;
   const abort=new AbortController(),signal=abort.signal;
   const q=id=>document.querySelector(id);
@@ -94,16 +94,23 @@ export function roomActions(ctx,advance,post) {
   listen(q('#letter'),'submit',submit);
   listen(q('#unsent'),'click',close);
   listen(next,'click',()=>{canvas.focus({preventScroll:true});advance();});
-  for(const b of entries) listen(b,'click',()=>open(b.dataset.piece));
+  for(const b of entries) listen(b,'click',()=>b.dataset.piece==='note'?read():open(b.dataset.piece));
   return {
     open,letter,
-    show(place,ready,token){
+    show(place,ready,token,seal,fold,reading){
       const auto=story.tour||story.seeking;
-      next.hidden=!ready||auto||place==='coin';
+      next.hidden=!ready||auto||place==='coin'||(place==='book'&&fold>.01);
       write.hidden=place!=='film'||auto||!ready;
       for(const btn of entries) {
         const k=btn.dataset.piece;
-        if(k==='crane' && place==='book' && ready && !auto){
+        if(k==='note'){
+          btn.hidden=place!=='book'||!ready||auto;
+          if(!btn.hidden){
+            btn.setAttribute('aria-pressed',String(reading));
+            btn.setAttribute('aria-label',reading?'收起写有「别那么阴沉。」的纸条':'拆开夹在书里的信');
+            btn.style.transform='translate('+((1+seal[0])*innerWidth*.5)+'px,'+((1-seal[1])*innerHeight*.5)+'px) translate(-50%,-50%)';
+          }
+        } else if(k==='crane' && place==='book' && fold<.01 && ready && !auto){
           const [x,y,z]=token;
           const w=Math.max(46,Math.abs(x-z)*innerWidth);
           btn.style.width=w+'px';btn.style.height=w*.8+'px';

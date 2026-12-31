@@ -26,7 +26,7 @@ const circle=(r,w)=>new T.TorusGeometry(r,w,8,64);
 
 
 export const meta={id:'r2-study',title:'纸页的背面'};
-const length=[6.36,5.4,8.5,13.81];
+const length=[9.92,5.4,8.5,13.81];
 const names=['book','cabinet','film','coin'];
 const shades=[0x2e1a1a,0x1b1020,0x1b1a27,0x150f22];
 
@@ -64,7 +64,83 @@ export function create(ctx) {
   let index=0,t=0,age=0,exitAt=null,ended=false,press=null;
   let opacity=0,shade=0,inspect=0,rotation=0,look=false,side=0,place='book',notice='';
   let ready=false,token=[],approach=0;
+  let reading=false,unfold=0,seal=[];
+  function read(open=!reading) {
+    if(index!==0||exitAt!==null||!ready)return;
+    reading=open;
+    canvas.focus({preventScroll:true});
+    canvas.setAttribute('aria-label',open?'信上写着「别那么阴沉。」按 Esc 收起。':'点印章看信，左页打开折纸台，点右页铜镜去奇物柜');
+    if(reading)story.visited.add('note');
+    ctx.audio?.action('leaf');
+    ctx.redraw();
+  }
 
+  // t 同时是页上的位置，age 单调递增。撤回时只有纸页和它托住的种子回退，
+  // 尘埃、风和前一次松手后的余振仍沿真实的时间往前。
+  let leafDirection=1,drawBack=false,dragging=false,corner=0;
+  let tension=0,recoil=0,settle=0,pageTouch=0;
+  function guidePage(info) {
+    const span=Math.min(info.w*.71,info.h*.94);
+    const shift=(press.x-info.x)/span;
+    if(!dragging&&Math.abs(shift)<.027) return;
+    if(!dragging) {
+      ctx.audio?.action('leaf');
+      story.visited.add('turn');
+      press.base=press.start>2.68?2.82:.29+Math.min(2.39,press.start);
+      dragging=true;
+    }
+    const speed=(press.lastX-info.x)/span*1000/Math.max(16,info.now-press.lastTime);
+    press.speed=.5*press.speed+.5*T.MathUtils.clamp(speed,-2.2,2.2);
+    press.lastX=info.x;press.lastTime=info.now;
+    corner=T.MathUtils.clamp(-info.ny*1.68,-1,1);
+    press.target=T.MathUtils.clamp(press.base+3.03*shift,0,3.17);
+    press.pinch=T.MathUtils.clamp(.42*(press.target-t)+.37*press.speed,-1.24,1.24);
+  }
+  function pageDown(origin,last=origin){
+    press={x:origin.x,y:origin.y,stamp:age,start:t,lastX:origin.x,lastTime:origin.now,speed:0,
+      target:t,pinch:0,base:t,page:true,wasReady:ready};
+    if(last!==origin)guidePage(last);
+  }
+  function releasePage(cancel=false) {
+    if(!press?.page)return;
+    const used=dragging;
+    if(used){
+      const aim=cancel?press.start:press.target+.27*press.speed;
+      leafDirection=aim>1.5?1:-1;
+      drawBack=leafDirection<0;
+      if(drawBack)story.visited.add('reread');
+      ctx.audio?.action('leaf');
+      recoil+=.58*press.speed+.74*tension;
+      settle=1.31+Math.min(1.53,Math.abs(press.speed));
+      dragging=false;
+    } else if(t<=.48&&!press.wasReady){
+      leafDirection=1;drawBack=false;
+    }
+    press=null;
+    return used;
+  }
+  function pageStep(dt) {
+    if(dragging&&press?.page) {
+      t=T.MathUtils.damp(t,press.target,21,dt);
+      tension=T.MathUtils.damp(tension,press.pinch,17,dt);
+      press.pinch*=Math.exp(-dt*5.);
+    } else {
+      // 严重掉帧也保持衰减稳定。上一次掀起的角在松手后多回弹一小次。
+      for(let rem=dt;rem>1e-8;rem-=1/120){
+        const h=Math.min(rem,1/120);
+        recoil-=h*(104*tension+9.46*recoil);
+        tension+=h*recoil;
+      }
+      const wait=press?.page&&!press.wasReady&&age-press.stamp>.17;
+      if(!wait){
+        const rate=drawBack?-Math.max(.88,settle):leafDirection>0?Math.max(1,settle):0;
+        t=Math.max(0,t+dt*rate);
+        settle=T.MathUtils.damp(settle,0,2.18,dt);
+        if(drawBack&&t===0){drawBack=false;leafDirection=0;}
+      }
+    }
+    pageTouch=T.MathUtils.damp(pageTouch,sight.x,5.3,dt);
+  }
   function post(world) {
     story.world=world;
     story.visited.add('letter');
@@ -74,13 +150,13 @@ export function create(ctx) {
     source=previous;
     book=openBook(ctx,previous);
     Object.assign(exit,{lake:source.lake,stroke:source.stroke});
-    ui=roomActions(ctx,advance,post);
+    ui=roomActions(ctx,advance,post,()=>read());
     canvas.classList.remove('reading');
     label();
   }
   function label() {
     canvas.setAttribute('aria-label',[
-      '左页打开折纸台，右页前往奇物柜',
+      '横拖纸角翻页，向左键重读，向右键翻开，按 E 查看夹信。左页打开折纸台，右页前往奇物柜',
       '两面镜子里有龟甲和量子场，按空格去放映室',
       '碰幕布起风，轻弹琴键，看海面。点数字给湖边的自己寄一句话',
       '碰正在旋转的硬币让它落定，拿住并横拖看边铭，也可以等它悬在原处'
@@ -89,6 +165,7 @@ export function create(ctx) {
   }
   function advance() {
     if(!ready || exitAt!==null) return;
+    if(index===0&&(reading||unfold>0)){read(false);return;}
     if(index===3) {
       if(t>=1.68 && t<6.38 && !side) object.land(t);
       return;
@@ -101,6 +178,20 @@ export function create(ctx) {
   function key(e) {
     if(e.type!=='keydown') return;
     if(e.repeat) return false;
+    if(index===0 && exitAt===null){
+      if(e.code==='KeyE'&&ready){read();return true;}
+      if(reading&&['ArrowLeft','Enter','Space','Escape','ArrowRight'].includes(e.code)){
+        read(false);return true;
+      }
+      if(e.code==='ArrowLeft'&&t>.15){
+        releasePage(true);leafDirection=-1;drawBack=true;
+        t=Math.min(t,3.53);ctx.audio?.action('leaf');
+        story.visited.add('reread');return true;
+      }
+      if(!ready&&['Space','Enter','ArrowRight'].includes(e.code)){
+        releasePage(true);leafDirection=1;drawBack=false;return true;
+      }
+    }
     if(index===2 && /^Digit[1-9]$/.test(e.code)) {
       film.key(2*(Number(e.code.slice(-1))-1));return true;
     }
@@ -116,11 +207,16 @@ export function create(ctx) {
   function pointer(kind,info) {
     if(!info) return;
     if(kind==='leave'||kind==='cancel'){
+      releasePage(true);
       mouse.set(0,0);press=null;look=false;return;
     }
     const beam=cast(info);
     if(exitAt!==null) return;
     if(kind==='down'){
+      if(index===0){
+        if(reading||unfold>.1){read(false);return;}
+        pageDown(info);return;
+      }
       press={x:info.x,y:info.y,stamp:age,spin:rotation,coin:false};
       if(index===3 && t>1.68 && t<6.38 && !side){
         press.coin=beam.intersectsSphere(new T.Sphere(V(0,1.426,.5),.462));
@@ -133,6 +229,7 @@ export function create(ctx) {
       }
     }
     if(kind==='move'&&press) {
+      if(press.page){guidePage(info);return;}
       if(index===2 && film.touch(ray,true)==='key') story.visited.add('key');
       if(index===3 && press.coin) {
         const dx=(info.x-press.x)/info.w;
@@ -142,9 +239,17 @@ export function create(ctx) {
     }
     if(kind==='up' && press) {
       if(index===3 && press.coin && !look && !side) object.land(t);
-      if(index===0 && ready) {
-        if(info.nx<-.06) ui.open('crane');
-        else advance();
+      if(index===0) {
+        const visible=press.wasReady;
+        const turned=releasePage();
+        if(!turned && visible && ready) {
+          const note=book.noteHit(ray.ray);
+          if(note)read();
+          else if(book.onPage(ray.ray)){
+            if(info.nx<-.06) ui.open('crane');
+            else advance();
+          }
+        }
       } else if(index===1){
         const item=cabinetScene.hit(beam);
         if(item) ui.open(item.slice(6));
@@ -158,7 +263,8 @@ export function create(ctx) {
     const auto=story.tour||story.seeking;
     if(press?.coin && age-press.stamp>.32) look=true;
     age+=dt;
-    if(!press?.coin) t+=dt;
+    if(index===0)pageStep(dt);
+    else if(!press?.coin)t+=dt;
     if(index===3 && !side && t>=6.4) press=null;
     if(exitAt===null && index<3 && auto && t>length[index]-(index===0?1.16:.56)) exitAt=age;
     if(index===3 && age<.05) rotation=Math.PI;
@@ -175,7 +281,7 @@ export function create(ctx) {
       approach=0;exitAt=null;press=null;
       label();
     }
-    ready=exitAt===null && t>=[2.95,2.18,1.61,1.68][index];
+    ready=exitAt===null && t>=[3.14,2.18,1.61,1.68][index] && (index!==0||!dragging&&!drawBack);
     opacity=index>0 ? 1-smooth(0,.54,t) : 0;
     shade=shades[Math.max(0,index-1)];
     if(approach>0) {opacity=smooth(.38,1,approach);shade=shades[index];}
@@ -185,7 +291,15 @@ export function create(ctx) {
     sun.intensity=index===1?.55:1.42;
     sight.lerp(mouse,1-Math.exp(-dt*3.9));
     if(index===0) {
-      book.update(t,age,approach,env.draw);
+      if(auto){
+        reading=t>=3.95&&t<7.61;
+        if(reading)story.visited.add('note');
+      }
+      const movement=(reading?1:-1)*dt*(reading?.957:1.47);
+      unfold=T.MathUtils.clamp(unfold+movement,0,1);
+      if(unfold>.36) story.visited.add('opened');
+      book.update(t,age,approach,env.draw,tension,corner,pageTouch,smooth(0,1,unfold),story.visited.has('opened'));
+      if(env.draw)seal=book.seal();
       token=book.project(-.53,.01);
       token[2]=book.project(-.2,.01)[0];
     } else if(index===1){
@@ -228,7 +342,7 @@ export function create(ctx) {
     camera.updateMatrixWorld();
     canvas.dataset.world=story.world;
     if(env.draw) {
-      ui.show(place,ready,token);
+      ui.show(place,ready,token,seal,unfold,reading);
       const caption=auto||!ready?'':place==='coin'&&!side&&t<5.91&&!look?'按住 · 轻转':place==='film'&&age>6&&film.count()===0?'':'';
       if(notice!==caption || !caption){
         notice=caption;prompt.hidden=!caption;prompt.textContent=caption;
@@ -239,12 +353,14 @@ export function create(ctx) {
     }
   }
   return {
+    acceptPage:pageDown,
+    pause(){if(press?.page)releasePage(true);press=null;look=false;mouse.set(0,0);},
     enter,update,pointer,key,exit,view:()=>index===0?ctx.scene:scene,
     overlay(){fade(opacity,shade);},
     get done(){return ended;},
-    sound:()=>({place,progress:t,side,landed:object.landed(),strikes:film.count(),pitch:film.pitch()}),
+    sound:()=>({place,progress:t,auto:story.tour,side,landed:object.landed(),strikes:film.count(),pitch:film.pitch()}),
     debug:()=>({
-      place,t,age,ready,approach,opacity,inspect,rotation,side,landed:object.landed(),
+      place,t,age,ready,reading,unfold,seal,dragging,tension,turn:book.turned,approach,opacity,inspect,rotation,side,landed:object.landed(),
       stroke:source.stroke.count(),world:story.world,seen:[...story.visited],strikes:film.count(),
       key:projected.set(.84,1.21,.42).project(camera).toArray(),
       coin:projected.set(0,1.426,.5).project(camera).toArray(),token,
