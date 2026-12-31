@@ -60,7 +60,7 @@ async function main(){
     p.on('request',r=>{if(offline&&/^https?:/.test(r.url()))errors.push('离线页发起了网络请求');});
     await p.goto((offline?file:web)+'?q=medium&'+query);
     await p.waitForFunction(()=>window.__stage?.ready||!document.getElementById('message').hidden);
-    if(!await p.evaluate(()=>window.__stage?.ready))throw Error(await p.locator('#message').innerText());
+    if(!await p.evaluate(()=>window.__stage?.ready))throw Error([await p.locator('#message').innerText(), ...errors.slice(-3)].join(' / '));
     return p;
   }
   async function finish(p) {
@@ -258,6 +258,7 @@ async function main(){
       const side=await at(p,.29);
       check('再次碰币能落定',Math.abs(side.side)===1,side.side);
       const stop=await at(p,15);
+      check('长廊接住了亲手试过的物件', ['field','crane','oracle','piano','note'].every(f=>stop.recalled.includes(f)),stop.recalled);
       check('没有按住，长廊会等',stop.place==='corridor'&&stop.t===0&&stop.trace===land.ink);
       await p.keyboard.down('Space');
       const first=await at(p,1.75);
@@ -265,6 +266,15 @@ async function main(){
       const still=await at(p,1.8);
       check('长廊的一笔少了末梢',first.echo>0&&first.echo<first.trace,[first.echo,first.trace]);
       check('松手镜头停下，水面时间仍流逝',dist([first.z,first.t],[still.z,still.t])<1e-7&&still.age>first.age+1);
+      await p.keyboard.down('ArrowRight');
+      const right=await at(p,1.21);
+      await p.keyboard.up('ArrowRight');
+      await p.keyboard.down('ArrowLeft');
+      const left=await at(p,1.51);
+      await p.keyboard.up('ArrowLeft');
+      check('回头看不推进脚步，两边看到的物件不同',
+        left.t===right.t&&left.t===still.t&&left.motif!==right.motif&&right.yaw>1.49&&left.yaw<-1.49&&left.reveal>0,
+        [left.motif,right.motif,left.yaw,right.yaw]);
       await p.mouse.move(480,232);await p.mouse.down();
       const gate=await at(p,5.72);
       await p.mouse.up();
@@ -297,6 +307,19 @@ async function main(){
       await p.touchscreen.tap(...xy(p,coin.coin));
       const landed=await at(p,.71);
       check('窄屏手指能触及主币',Math.abs(landed.side)===1);
+      await at(p,13.92);
+      await p.keyboard.down('Space');const held=await at(p,3.46);await p.keyboard.up('Space');
+      const cdp=await p.context().newCDPSession(p);
+      const gesture=(type,x)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y:421}]:[]});
+      await gesture('touchStart',135);await gesture('touchMove',268);
+      const sideways=await at(p,.91);
+      await gesture('touchEnd');
+      const read=await at(p,.94);
+      check('窄屏横划停看旧窗，抬手仍能看',read.t===sideways.t&&Math.abs(read.t-held.t)<.04&&
+        read.motif==='sill'&&read.reveal>.78&&read.yaw>1.57,[read.t,read.motif,read.yaw]);
+      await gesture('touchStart',177);await at(p,.61);await gesture('touchEnd');
+      const forward=await at(p,.91);
+      check('重新按住恢复前进',forward.t>read.t+.44&&forward.t<read.t+.84);
       await finish(p);
     }
     {
@@ -351,6 +374,24 @@ async function main(){
       const start=await jump(p,1.1);
       check(world+' 继承世界线与投币方向',start.world===world&&start.side===side,[start.world,start.side]);
       const light=await samples(p);
+      const recall=await jump(p,3.64);
+      check(world+' 投币影响这一眼，没开的原件不替人点',
+        (side?recall.motif===(side<0?'tower':'sill')&&recall.reveal>.82:recall.veil>.94)&&
+        !recall.recalled.includes('oracle')&&recall.recalled.includes('note'),[recall.motif,recall.recalled]);
+      if(world!=='sg'){
+        const target=xy(p,recall.lamp);
+        await p.mouse.move(...target);await p.mouse.down();
+        const high=await at(p,1.36);
+        check(world+' 持灯抬近能读字，时间停在原地',high.study>.96&&high.t===recall.t&&high.torch>.8&&
+          Math.abs(high.lamp[0])<.19&&await p.locator('#stage').getAttribute('aria-label').then(x=>x.includes('炬火')));
+        await p.mouse.up();
+        const home=await at(p,.81);
+        check(world+' 松开灯亮着，又能照着走',home.t>high.t+.72&&home.study<.02&&home.torch>.9);
+        if(mobile)await p.touchscreen.tap(...xy(p,home.lamp));
+        else await p.mouse.click(...xy(p,home.lamp));
+        const off=await at(p,.58);
+        check(world+' 再触灯才熄灭',off.torch<.1);
+      } else check('SG 无暗处的提灯',!recall.lamp&&!recall.torch);
       const before=await jump(p,5.86);
       if(world!=='sg') {
         await p.keyboard.press('l');const on=await at(p,.39);

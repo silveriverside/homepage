@@ -409,6 +409,7 @@ export function prepare(ctx,previous) {
         if(t>=2.18 && !film.count()) film.key(6);
         if(t>=2.77 && film.count()===1) film.key(15);
       }
+      if(film.count())story.visited.add('key');
       film.update(t,camera,age,ctx.motion,dt,env.draw);
     } else {
       const bearing=source.stroke.bearings();

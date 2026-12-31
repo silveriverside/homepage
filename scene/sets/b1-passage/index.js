@@ -5,6 +5,7 @@ import { V, smooth } from '../../lib/geometry.js';
 import { returnLight } from './return.js';
 import { iris } from '../../shell/iris.js';
 import { backstage, dismantle } from '../../shell/backstage.js';
+import { words } from './carried.js';
 import { chapel } from './chapel.js';
 import { hillside } from './hillside.js';
 
@@ -34,55 +35,113 @@ export function prepare(ctx,source) {
   const getHill=queue.add(function*(){
     return yield* hillside(hillScene,ctx,source.lake);
   });
+  const guide='按住或按空格往前，松手停下。横划或按住左右键看走过的窗。暗处轻点提灯或按 L，长按可细看。';
   function enter(from){
     previous=source=from;
     hall=getHall();
     queue.start();
-    canvas.setAttribute('aria-label','按住或按空格往前，松手停下。向两侧看。到暗处点提灯或按 L');
+    canvas.setAttribute('aria-label',guide);
     canvas.dataset.world=story.world;
     renderer.shadowMap.enabled=false;
   }
   function canLight(){
-    return t>2.82&&t<6.87&&!sg();
+    return t>3.06&&t<6.76&&!sg()&&!!state.lamp;
   }
-  function ignite(){
-    taking=!taking;ctx.audio?.action('lamp');
+  let raising=null,examine=0;
+  function onLamp(info){
+    if(!canLight())return false;
+    const [x,y,w,h]=state.lamp;
+    return ((info.nx-x)/Math.max(48/info.w,w))**2+((info.ny-y)/Math.max(48/info.h,h))**2<1.04;
+  }
+  function ignite(on){
+    if(taking===on)return;
+    taking=on;ctx.audio?.action('lamp');
+  }
+  function lift(from){
+    if(raising)return;
+    raising={from,stamp:age,reading:false,wasLit:taking};
+  }
+  function lower(cancel=false){
+    if(!raising)return;
+    if(!cancel&&!raising.reading&&t<GATE)ignite(!raising.wasLit);
+    if(raising.reading)canvas.setAttribute('aria-label',guide);
+    touch.set(glance,0,0);
+    raising=null;
+  }
+  function hand(dt){
+    if(t>=6.76)lower(true);
+    if(raising&&age-raising.stamp>.32&&!raising.reading){
+      raising.reading=true;
+      canvas.setAttribute('aria-label',words+'。松开把灯放回身侧。');
+      ignite(true);
+    }
+    examine=T.MathUtils.damp(examine,raising?.reading?1:0,7.61,dt);
   }
   function key(e){
-    if(e.code==='KeyL'&&canLight()){
-      if(e.type==='keydown'&&!e.repeat) ignite();
+    if(['ArrowLeft','ArrowRight'].includes(e.code)&&t<GATE){
+      sideKey=e.type==='keydown'?(e.code==='ArrowLeft'?-1:1):0;
+      touch.set(sideKey*.694,0,0);return true;
+    }
+    if(e.code==='Escape'&&t<GATE){
+      glance=sideKey=0;touch.set(0,0,0);return true;
+    }
+    if(e.code==='KeyL'&&(canLight()||raising?.from==='key')){
+      if(e.type==='keydown'&&!e.repeat)lift('key');
+      if(e.type==='keyup'&&raising?.from==='key')lower();
       return true;
     }
     if(!['Space','Enter','ArrowUp'].includes(e.code)) return;
     keyboard=e.type==='keydown';
+    if(keyboard&&!sideKey){glance=0;touch.set(0,0,0);}
     return true;
   }
+  // 横划可把视线留在一扇窗上，抬手不会立刻弹回。再按一次往前走。
+  let press=null,glance=0,sideKey=0;
   function pointer(type,info){
     if(type==='cancel'||type==='leave'||type==='up') {
-      holding=false;touch.set(0,0,0);return;
+      if(raising?.from==='touch'){lower(type!=='up');return;}
+      if(type==='up'&&press?.glancing&&info.pointerType!=='mouse')glance=touch.x;
+      else if(type!=='up')glance=0;
+      holding=false;press=null;touch.set(glance,0,0);return;
     }
     if(type==='down') {
-      if(canLight()&&info.nx>.29&&info.ny<-.14) {ignite();return;}
+      if(onLamp(info)){lift('touch');return;}
+      glance=0;
       if(t>=END)dip.set(info.nx,info.ny,1);
       holding=true;
+      if(t<GATE)press={x:info.x,y:info.y,glancing:false};
+    }
+    if(raising)return;
+    if(type==='move'&&press&&t<GATE){
+      const dx=(info.x-press.x)/info.w,dy=(info.y-press.y)/info.h;
+      if(Math.abs(dx)>.082&&Math.abs(dx)>Math.abs(dy)*1.37)press.glancing=true;
+      if(press.glancing){
+        holding=false;
+        touch.set(T.MathUtils.clamp(dx*2.18,-1,1),info.ny,1);
+        return;
+      }
     }
     if(holding||type==='move'&&info.pointerType==='mouse') {
-      touch.set(info.nx,info.ny,holding?2:1);
+      touch.set(t<GATE&&holding ? .35*info.nx:info.nx,info.ny,holding?2:1);
     }
   }
   function update(dt,env){
     if(!env.active) return;
     age+=dt;
+    hand(dt);
     const autoWalk=auto()||t>=GATE;
-    const walking=holding||keyboard||autoWalk;
+    const walking=(holding||keyboard||autoWalk)&&!raising;
     if(walking) {
-      const pace=autoWalk?1:.65+.57*smooth(-.81,.91,touch.y);
+      const pace=autoWalk||keyboard?1:.65+.57*smooth(-.81,.91,touch.y);
       t+=dt*pace;
       still=0;
       walked=true;
     } else still+=dt;
-    look.lerp(touch,1-Math.exp(-dt*4.2));
+    if(sideKey&&t<GATE)touch.set(sideKey*.694,0,0);
+    if(raising)touch.copy(look);
+    look.lerp(touch,1-Math.exp(-dt*(press?.glancing?9.1:4.2)));
     const luminous=sg();
+    if(t>=GATE){press=null;sideKey=glance=0;}
     if(t>=HILL&&hall) {
       hall.dispose();hall=null;
       dismantle(ctx,hallScene);
@@ -93,7 +152,7 @@ export function prepare(ctx,source) {
     shade=1-smooth(0,.83,age);
     if(t<HILL){
       place=t<6.55?'corridor':luminous?'light':t>8.16?'claw':'wolf';
-      state=hall(t,dt,env.draw,luminous,story.side,taking,age,look,ctx.motion);
+      state=hall(t,dt,env.draw,luminous,story.side,taking,age,look,ctx.motion,examine);
       canvas.dataset.echo=state.echo;
     } else if(t>=RETURN){
       place='garden';
@@ -132,7 +191,7 @@ export function prepare(ctx,source) {
     canvas.dataset.torch=taking&&canLight()?'1':'0';
     canvas.dataset.view=place;
     if(env.draw) {
-      const caption=auto()||t>=GATE||still<1.15?'':canLight()&&!taking?'提灯':!walked||still>4?'按住，往前':'';
+      const caption=auto()||examine>.01||t>=GATE||still<1.15?'':canLight()&&!taking?'提灯':!walked||still>4?'按住，往前':'';
       if(prompt.textContent!==caption) prompt.textContent=caption;
       prompt.hidden=!caption;
     }
@@ -144,7 +203,7 @@ export function prepare(ctx,source) {
       else if(t<RETURN) hill.draw();
       else renderer.render(ctx.scene,camera);
     },
-    pause(){dip.z=0;holding=keyboard=false;touch.set(0,0,0);},
+    pause(){lower(true);dip.z=glance=sideKey=0;press=null;holding=keyboard=false;touch.set(0,0,0);},
     overlay(){
       if(plate)plate.mix(1-smooth(RETURN,END,t));
       if(shade>0) fade(shade,0x150f22);
@@ -152,7 +211,7 @@ export function prepare(ctx,source) {
     },
     sound:()=>({place:'passage',progress:t,world:story.world,pace:state.steps||0}),
     debug:()=>({place,t,age,holding,keyboard,side:story.side,world:story.world,
-      trace:previous.stroke.count(),glow,red,shade,walking:t>=GATE||holding||keyboard||auto(),...state}),
+      trace:previous.stroke.count(),glow,red,shade,walking:!raising&&(t>=GATE||holding||keyboard||auto()),...state}),
     get done(){return t>=END;}
   };
 }
