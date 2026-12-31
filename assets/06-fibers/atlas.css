@@ -217,3 +217,11 @@ body:has(dialog[open]){overflow:hidden}
 .columns h2{font:700 21px var(--display);margin:0 0 12px}
 .columns a{font-size:15px;line-height:1.95;display:block}
 .columns span{font:italic 15px var(--latin);display:inline-block;width:32px;color:var(--accent)}
+
+/* 两张参考图的长宽比很不相同时，让横向步骤图保留整列宽度。 */
+#plate-constrictor .refs{grid-template-rows:minmax(0,1fr) minmax(0,2fr)}
+#plate-waterfall .refs{grid-template-rows:minmax(0,3.5fr) minmax(0,1fr)}
+#plate-fishtail .refs{grid-template-rows:minmax(0,1.6fr) minmax(0,1fr)}
+@media(max-width:620px){
+ .refs.n2.wide{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr));height:min(78vw,382px)}
+}

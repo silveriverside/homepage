@@ -33,7 +33,7 @@ function plate(it){
   const refs=it.photos.map((_,j)=>photo(it,j+2)).join('')
   const sources=it.photos.map((p,j)=>'<li>'+(n>1?'<span>'+(j+1)+'</span>':'')+credit(p)+'</li>').join('')
   const tabs=it.links.map(l=>'<div>'+web(l.url,l.label)+icon('out')+'</div>').join('')
-  const arrangement=[2,3,7,9,14,16,19,20,24,26,27,28,32,36,39,40].includes(it.n)?'tall':'wide'
+  const arrangement=[3,5,14,19,21,26,38].includes(it.n)?'tall':'wide'
   return '<article class="plate" id="plate-'+it.id+'">'+
     '<div class="phead"><a href="#contents">线的走法　/　正反面对照图册</a><a href="'+hosted(it)+'">打开在线三维模型　↗</a></div>'+
     '<div class="heading"><div><div class="meta"><strong>'+it.num+'</strong><i></i>'+groups[it.group]+'　·　'+it.type+'</div>'+
