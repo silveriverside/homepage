@@ -397,12 +397,22 @@ async function main(){
         await p.keyboard.press('l');const on=await at(p,.39);
         check(world+' 提灯可点亮',on.torch>.8);
       }
+      const crack=await jump(p,6.787);
+      check(world+' 一扇门先动，缝隙里只有暗线才看得到狼',crack.right>crack.left+.017&&
+        crack.wolf===(world!=='sg')&&!crack.paw,[crack.left,crack.right,crack.wolf]);
       const death=await jump(p,7.92);
       const end=await samples(p);
       check(world+' 过门的两种明暗',world==='sg'?death.mood===1&&death.place==='light':
         before.mood<.36&&death.place==='wolf'&&end.mean<light.mean*.79,[end.mean,light.mean]);
+      const swipe=await jump(p,8.291);
+      check(world+' 张口之后前爪才到达视野',world==='sg'?!swipe.wolf&&!swipe.paw:
+        death.paw<.1&&swipe.paw>.57&&swipe.cuts.length===4&&
+        swipe.cuts.every(v=>Number.isFinite(v.x+v.y+v.z))&&swipe.cuts[2].x>swipe.cuts[1].x,swipe.paw);
       await jump(p,8.66);const claw=await samples(p);
       check(world+' 红光按选择出现',world==='sg'?claw.red<.1:claw.red>.9,claw.red.toFixed(3));
+      await jump(p,8.849);const after=await samples(p);
+      check(world+' 白光沿着爪痕漫过，黑影不重新露出',after.dark<.015&&
+        (world==='sg'||after.mean>claw.mean+42),[claw.mean,after.mean,after.dark]);
       await jump(p,9.5);const white=await samples(p);
       check(world+' 穿门后有一段完整白光',white.white>.98,white);
       const inSun=await jump(p,12.73);

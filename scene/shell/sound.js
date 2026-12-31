@@ -126,7 +126,15 @@ export function soundscape(context) {
         if(pace%2===0)sample(t,7.73+(pace/2%5)*.99,.9,.44,(pace%4?.22:-.23),.95+(pace%5)*.042);
         steps=pace;
       }
-      if(here(6.58)){swish(t,162,.94,.22);tone(t,109,.9,.043,.63);}
+      if(here(6.58)){swish(t,162,.94,.18);tone(t,109,.9,.036,.63);}
+      if(world!=='sg') {
+        // 第一次推挤先听见栓，第二次门环撞回铜座。走慢或停住时不会重复。
+        if(here(6.81)){tone(t,173,.19,.054,.46,.42);swish(t,1510,.14,.16,.44);}
+        if(here(7.344)){swish(t,181,.43,.23,-.26);tone(t,89,.65,.069,.72,-.3);}
+        for(const [at,side] of [[7.533,.46],[7.606,-.49]])if(here(at)){
+          swish(t,3161,.091,.193,side);tone(t,1334,.22,.023,.99,side);tone(t,644,.218,.036,.97,side);
+        }
+      }
       if(world!=='sg'&&here(8.11)){tone(t,132,.48,.13,.31);swish(t,1011,.42,.36);}
       if(here(11.53))swish(t,826,3.41,.142);
       if(here(17.78)||here(22.81))sample(t,2.66,4.95,.8,.15,.84);

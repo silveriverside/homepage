@@ -16,7 +16,7 @@ function lathe(batch,profile,tint,n=48){
 function ring(batch,r,width,z,color){
   batch.add(new T.TorusGeometry(r,width,7,68),color,V(0,0,z),V(1,1,1));
 }
-function metal(){
+export function metal(){
   return new T.ShaderMaterial({
     vertexColors:true,side:T.DoubleSide,
     uniforms:{glow:{value:.71},fire:{value:0}},

@@ -6,69 +6,8 @@ import { sconce, ceiling, wallMaterial } from './masonry.js';
 import { handLight, watch } from './carried.js';
 import { memories } from './windows.js';
 
-function wolf(root,map) {
-  // 门后的剪影，耳廓、颊毛和鼻梁向前错开，开门时先看见两只眼睛。
-  const shadow=new Batch(),head=new T.Group(),eyes=[];
-  for(const s of [-1,1]) {
-    const outline=[[0,1.05],[.48,.96],[1.19,1.65],[1.04,.48],[1.37,.13],[1.17,.09],
-      [1.43,-.47],[1.06,-.39],[1.1,-.82],[.57,-.68],[.21,-1.13],[0,-1.2]];
-    const center=V(s*.32,.07,.58);
-    for(let i=1;i<outline.length;i++) {
-      const at=j=>V(s*outline[j][0],outline[j][1],0);
-      shadow.face([0x131429,0x1a1b31,0x10122a][i%3],at(i-1),at(i),center);
-    }
-    shadow.face(0x501c25,V(s*.63,1.01,.08),V(s*1.1,1.49,.1),V(s*.94,.56,.15));
-    shadow.face(0x1d1625,V(0,.58,.55),V(0,-.84,.93),V(s*.33,.01,.59));
-    const iris=new T.Mesh(new T.SphereGeometry(.132,20,12),new T.MeshBasicMaterial({color:0xffac48}));
-    iris.scale.set(1.29,.47,.51);
-    iris.position.set(s*.48,.11,.64); iris.rotation.z=s*.34;
-    head.add(iris);
-    const pupil=new T.Mesh(new T.SphereGeometry(.052,12,8),new T.MeshBasicMaterial({color:0x160817}));
-    pupil.position.set(s*.48,.11,.703);
-    pupil.scale.set(.62,1.3,.4); head.add(pupil);
-    eyes.push(lamp(head,map,V(s*.48,.11,.78),1.43,.74,0xff4d0e));
-  }
-  shadow.add(new T.SphereGeometry(1,12,6),0x080611,V(0,-.75,.89),V(.21,.142,.19));
-  shadow.face(0x2c1b28,V(-.18,-.79,.96),V(.18,-.79,.96),V(0,-.96,.96));
-  for(const s of [-1,1]) {
-    shadow.face(0x171320,V(.21*s,-.76,.98),V(.12*s,-.15,.88),V(.76*s,-.64,.4));
-    shadow.face(0x221520,V(.21*s,-.76,.98),V(.57*s,-.81,.32),V(0,-1.16,.14));
-    shadow.face(0x281628,V(.21*s,-.76,.98),V(.31*s,-.21,.77),V(.052*s,-.64,.91));
-    for(let i=0;i<12;i++) {
-      const h=-.43-.031*i, dx=s*(1.31-.046*i);
-      shadow.face(i%2 ? 0x0d1020 : 0x151426,V(dx,h,.03),V(dx+s*.12,h-.13,.03),V(dx-s*.32,h+.21,.21));
-    }
-  }
-  shadow.mesh(head,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false}),false);
-  head.position.set(0,2.05,-32.43);
-  root.add(head);
-  const claws=new T.Group();
-  for(let i=0;i<4;i++) {
-    const spline=new T.CatmullRomCurve3([V(-.7,-2,-.9),V(-.23,-.48,0),V(0,.13,.05),V(.03,.8,-.5)]);
-    const blade=new T.TubeGeometry(spline,24,.12,9);
-    const xyz=blade.attributes.position;
-    for(let j=0;j<xyz.count;j++) {
-      const u=blade.attributes.uv.getX(j);
-      const p=V().fromBufferAttribute(xyz,j);
-      p.lerp(spline.getPointAt(u),Math.pow(u,3));
-      xyz.setXYZ(j,p.x,p.y,p.z);
-    }
-    const mesh=new T.Mesh(blade,new T.MeshBasicMaterial({color:0xff1726,fog:false}));
-    mesh.position.set((i-1.5)*.42,-Math.abs(i-1.5)*.26,0);
-    claws.add(mesh);
-  }
-  claws.rotation.z=-.59;
-  root.add(claws);
-  return (t,sg)=>{
-    head.visible=!sg && t<8.6;
-    head.position.z=-32.43+1.01*smooth(7.1,8.19,t);
-    head.position.y=1.94+.17*Math.sin(t*2.1);
-    for(const e of eyes) e.material.opacity=.4+.53*smooth(7.07,8.14,t);
-    const k=smooth(7.87,8.68,t);
-    claws.visible=!sg && k>0;
-    claws.position.set(-1.38+k*1.95,-1.28+k*4.26,-31.4+k*2.79);
-  };
-}
+import { gate } from './gate.js';
+import { wolf } from './wolf.js';
 
 // 用位置和速度一起描述停留。减速的一步看旧窗，脚步、年轮和影子都取同一段路程。
 const pathKeys=[
@@ -153,34 +92,19 @@ export function* chapel(scene,ctx,echo) {
     bright.mesh(scene,glass,false);
     bulbs.push(glass);
   }
-  // 尽头的双扇门向里打开。
-  const frame=new Batch(),doors=[];
-  for(const s of [-1,1]) {
-    masonry.box(dark,s*2.72,2.86,-31,2.08,5.72,.46);
-    frame.box(bronze,s*1.71,2.3,-30.73,.22,4.6,.24);
-    frame.box(0xffb761,s*1.58,2.3,-30.68,.045,4.59,.22);
-    const hinge=new T.Group(),leaf=new Batch();
-    hinge.position.set(s*1.57,0,-30.72);
-    leaf.box(0x2f1721,-s*.785,2.19,0,1.55,4.38,.13);
-    for (const dx of [.09,.21,1.36,1.49]) leaf.box(bronze,-s*dx,2.19,.092,.043,4.37,.067);
-    for(const y of [.12,1,3.33,4.27]) leaf.box(bronze,-s*.79,y,.09,1.41,.064,.066);
-    leaf.rock(0xff9630,-s*1.24,1.94,.2,.084,.12,.06);
-    leaf.mesh(hinge,new T.MeshStandardMaterial({vertexColors:true}),false);
-    scene.add(hinge);
-    doors.push({hinge,s});
-  }
+  for(const s of [-1,1]) masonry.box(dark,s*2.72,2.86,-31,2.08,5.72,.46);
   masonry.box(dark,0,5.92,-31,7.34,3.06,.53);
-  frame.box(bronze,0,4.43,-30.68,3.61,.18,.25);
-  frame.mesh(scene,new T.MeshBasicMaterial({vertexColors:true,color:0x916348}),false);
   masonry.mesh(scene,wall.mat,false);
+  yield;
+  const swing=gate(scene);
   const curves=new T.MeshBasicMaterial({vertexColors:true,transparent:true,side:T.DoubleSide});
   gold.mesh(scene,curves,false);
-  const doorLight=new T.MeshBasicMaterial();
+  const doorLight=new T.MeshBasicMaterial({fog:false});
   const beyond=new T.Mesh(new T.PlaneGeometry(12,14),doorLight);
   beyond.position.set(0,4,-34);
   const sunshine=lamp(scene,map,V(0,1.91,-31.36),12,0,0xffe69c);
   scene.add(beyond);
-  const threat=wolf(scene,map);
+  const threat=yield* wolf(scene,map,ctx.quality.detail>0,camera);
   const motes=new T.BufferGeometry(),positions=[];
   for(let i=0;i<1280;i++) positions.push((rng()-.5)*6,.12+rng()*5,-rng()*37+6);
   motes.setAttribute('position',new T.Float32BufferAttribute(positions,3));
@@ -194,10 +118,10 @@ export function* chapel(scene,ctx,echo) {
   let stepsTaken=0;
   const ripple=new T.ShaderMaterial({
     uniforms:{wick:{value:V()},mirror:{value:mirror.texture},res:{value:res},time:{value:0},fade:{value:1},
-      steps:{value:steps},clock:{value:0},glow:{value:0},cool:{value:0},line:{value:1}},
+      steps:{value:steps},clock:{value:0},glow:{value:0},cool:{value:0},line:{value:1},spill:{value:0}},
     vertexShader:`varying vec3 v;
       void main(){vec4 p=modelMatrix*vec4(position,1.); v=p.xyz; gl_Position=projectionMatrix*viewMatrix*p;}`,
-    fragmentShader:`uniform sampler2D mirror; uniform float time,fade,glow,clock,cool,line; uniform vec2 res;
+    fragmentShader:`uniform sampler2D mirror; uniform float time,fade,glow,clock,cool,line,spill; uniform vec2 res;
       uniform vec3 wick,steps[7];varying vec3 v;
       float grain(vec2 p){vec3 q=fract(p.xyx*vec3(.107,.181,.092));q+=dot(q,q.yzx+39.33);return fract((q.x+q.y)*q.z);}
       float stripe(float n,float w){
@@ -243,7 +167,15 @@ export function* chapel(scene,ctx,echo) {
         c+=vec3(.008,.016,.022)*(grain(floor(p*291.))-.5)*fade;
         float shore=abs(p.x)-line;
         c=mix(c,vec3(.005,.002,.014),smoothstep(.0,.034,shore));
-        c+=vec3(.48,.26,.08)*stripe(shore,.011)*(.05+.85*fade)*smoothstep(1.47,4.6,year);
+        float pool=(1.-smoothstep(-32.16,-28.2,p.y))*(1.-fade);
+        c*=1.-.89*pool;
+        c+=.67*vec3(.002,.001,.004)*pool;
+        c+=vec3(.48,.26,.08)*stripe(shore,.011)*(.05+.85*fade)*(1.-pool)*smoothstep(1.47,4.6,year);
+        // 门后漏进来的一道光铺到水上。最远处的地面也有反光，免得光里横一道黑边。
+        float reach=spill*(1.-smoothstep(-31.54,-27.72+spill*3.42,p.y));
+        float edge=abs(p.x)-.06-spill*1.33;
+        c+=vec3(1.,.816,.415)*reach*(.14+.66*exp(-.97*abs(p.x))+.58*exp(-11.*abs(edge))+
+          (.57+.152*wavy)*(1.-smoothstep(-.4,.48,edge)));
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`
@@ -267,13 +199,13 @@ export function* chapel(scene,ctx,echo) {
   let torch=0;
   const walk=(t,dt,draw,sg,side,carry,age,look,motion,study)=>{
     const darken=sg ? 0 : smooth(3.13,7.1,t);
-    const open=smooth(6.55,7.61,t);
+    const {open,left,right}=swing(t,sg,1-.978*darken,motion,torch);
     const mood=1-.978*darken;
     torch=T.MathUtils.damp(torch,carry&&!sg?1:0,7.1,dt);
     const turn=1-smooth(5.94,6.88,t);
     const early=1-smooth(2.4,5.1,t);
     const narrow=1-smooth(.48,1.31,camera.aspect);
-    const z=strideAt(t)-3.74*smooth(sg ? 7.43 : 8.29,9.12,t);
+    const z=strideAt(t)-3.74*smooth(sg ? 7.43 : 8.71,9.12,t);
     const step=(4.21-z)*Math.PI/beat;
     const travel=1.-smooth(5.72,6.88,t);
     const stride=.024*Math.sin(step*.5)*motion*travel;
@@ -294,13 +226,12 @@ export function* chapel(scene,ctx,echo) {
     camera.fov=57.4-7*open+narrow*(26-3*open)+3.5*down+recall*(3+8*narrow);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    doorLight.color.set(sg ? 0xfff6bf : 0x15091b);
+    doorLight.color.set(sg ? 0xfff2bd : 0x03020a);
     sunshine.material.opacity=sg ? open*.98 : 0;
     fog.color.set(sg ? 0x472347 : 0x100b22);
     fog.density=.032+.019*clear+.049*darken;
     ambient.intensity=1.32*mood+.13;
     key.intensity=1.94*mood+.14;
-    for(const {hinge,s} of doors) hinge.rotation.y=-s*1.44*open;
     const angle=clock(camera,t,dt,age,mood,torch,motion);
     const lit=lantern(sg?0:t,torch,age,study,motion);
     const memory=recollect(camera,t,age,side,clear,warm,torch,mood,sg,fog.density,lantern.locus);
@@ -318,7 +249,7 @@ export function* chapel(scene,ctx,echo) {
       const fade=sg ? 0 : smooth(3.27-.071*distance,4.55-.071*distance,t);
       light.material.opacity=(light.userData.shine??.78)*(1-fade)*(.91+.06*Math.sin(5*age+distance));
     }
-    threat(t,sg);
+    const danger=threat(t,sg,age,look,motion);
     const count=trace(t,z);
     const passed=Math.max(0,Math.floor((4.21-z)/beat));
     if(passed>stepsTaken) {
@@ -327,7 +258,7 @@ export function* chapel(scene,ctx,echo) {
       }
       stepsTaken=passed;
     }
-    const state={...memory,angle,lamp:lit,study,yaw,echo:count,z,mood,steps:stepsTaken,open,torch,clock:t>2.18&&t<6.98};
+    const state={...danger,...memory,left,right,angle,lamp:lit,study,yaw,echo:count,z,mood,steps:stepsTaken,open,torch,clock:t>2.18&&t<6.98};
     if(!draw) return state;
     floor.visible=false;
     renderer.getDrawingBufferSize(res);
@@ -351,6 +282,7 @@ export function* chapel(scene,ctx,echo) {
     ripple.uniforms.wick.value.copy(lantern.locus);
     ripple.uniforms.glow.value=torch*(1-smooth(6.55,7.1,t));
     ripple.uniforms.cool.value=warm<0?.86:.24;
+    ripple.uniforms.spill.value=sg?open:0;
     ripple.uniforms.line.value=2.997-2.93*smooth(4.71,7.47,t);
     return state;
   };

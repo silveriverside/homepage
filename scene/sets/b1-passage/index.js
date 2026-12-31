@@ -147,7 +147,7 @@ export function prepare(ctx,source) {
       dismantle(ctx,hallScene);
       fade.dispose();
     }
-    glow=luminous?smooth(7.54,9.13,t):smooth(8.21,8.65,t);
+    glow=luminous?smooth(7.54,9.13,t):smooth(8.139,8.53,t);
     red=luminous?0:1-smooth(8.57,9.25,t);
     shade=1-smooth(0,.83,age);
     if(t<HILL){
@@ -207,7 +207,7 @@ export function prepare(ctx,source) {
     overlay(){
       if(plate)plate.mix(1-smooth(RETURN,END,t));
       if(shade>0) fade(shade,0x150f22);
-      if(glow>0) fade(glow,0xfffdf7,red);
+      if(glow>0) fade(glow,0xfffdf7,red,sg()?null:state.cuts);
     },
     sound:()=>({place:'passage',progress:t,world:story.world,pace:state.steps||0}),
     debug:()=>({place,t,age,holding,keyboard,side:story.side,world:story.world,
