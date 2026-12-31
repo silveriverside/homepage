@@ -1,6 +1,59 @@
 import * as T from 'three';
+import { nightShift } from './night-shift.js';
 import { silvered } from './silver.js';
 import { V, TAU, Batch, smooth, random, lamp } from '../../lib/geometry.js';
+
+// 水从岩壁上切过，几道抗蚀层长出沉暗的平台。每条沟壑和它的亮边落在同一面岩壁。
+function eroded(islands,town,lights,x,y,z,r,tint,level,seed,rim) {
+  const rng=random(seed);
+  const n=14;
+  const cut=Array.from({length:n},()=>rng());
+  const hues=[0xf0ab81,0xcf8292,0x966686,0x754457];
+  const wind=rng()-.53;
+  const top=rng()*.336-.13;
+  const roost=rng()>.39;
+  function point(k,d,offset=0){
+    const u=k%n;
+    const a=TAU*u/n;
+    const h=y-r*top+r*(cut[u]-.5)*.386;
+    const rad=r*(1.+d*.028+.169*(cut[u]-.56)+.139*Math.sin(a*3.+x)+offset);
+    return V(x+rad*Math.cos(a)+.14*d*wind,h-d,z+.82*rad*Math.sin(a));
+  }
+  const depth=Math.max(1,(y+12)*.44);
+  const layers=[[0,-.13],[.09,.01],[.31,0],[.37,-.032],[.47,-.05],[.51,-.021],
+    [depth,-.16],[depth+.02,.04],[depth+.32,.09],[depth+.64,-.02],[y+14,.19]];
+  for(let k=0;k<n;k++) {
+    const light=Math.cos((k+.5)*TAU/n)*Math.sign(-x);
+    const color=new T.Color(tint).multiplyScalar(.82+light*.39+.128*cut[k]);
+    const crown=new T.Color(hues[level]).multiplyScalar(.4+.5*Math.max(0,light));
+    const p=point(k,0,-.13),q=point(k+1,0,-.13);
+    islands.face(crown,p,q,V(x,y-r*top,z));
+    for(let i=1;i<layers.length;i++){
+      const a=point(k,...layers[i-1]),b=point(k+1,...layers[i-1]);
+      const c=point(k+1,...layers[i]),d=point(k,...layers[i]);
+      const hue=i===1||i===7?crown:i===4?color.clone().multiplyScalar(.61):color;
+      islands.face(hue,a,b,c,d);
+      if(k>=n/2||i!==6)continue;
+      if((k+seed)%5===0&&roost){
+        const start=a.clone().lerp(b,.74);
+        const end=d.clone().lerp(c,.74);
+        const delta=V(0,0,.008);
+        const tint=level<2?0x8a7180:0x495075;
+        // 流水只是一线铅蓝；很远的崖面上留一盏小窗。
+        islands.face(tint,start.clone().add(delta),start.clone().add(V(.027,0,.013)),
+          end.clone().add(V(.016,0,.013)),end.clone().add(delta));
+        const p=start.clone().lerp(end,.04);
+        lights.box(rng()<.23?0xf9dc90:0xc69283,p.x,p.y,p.z+.03,.035,.066,.04);
+      }
+    }
+  }
+  // 远方屋脊偶尔探出一根细杆。
+  if(rim&&level>0){
+    const h=.32+rng()*.33;
+    town.beam(tint,V(x,y-.38,z),V(x,y+h,z),.009);
+    town.box(hues[level],x+.093,y+h-.068,z,.202,.091,.01);
+  }
+}
 
 // 窗外与日光下的花谷共用细长山体和高架桥的轮廓。分层放置，穿窗时近塔先让开。
 function night(root,map) {
@@ -30,8 +83,8 @@ function night(root,map) {
         c+=milk*vec3(.16,.46,.54);
         vec2 f=vec2(.932*q.x-.363*q.y,.363*q.x+.932*q.y);
         float r=length(vec2(f.x,f.y*5.));
-        float ring=(smoothstep(9.,9.6,r)-smoothstep(13.,13.12,r))*(.17+.065*sin(16.*r));
-        if(f.y<0. || d>6.55) c+=vec3(1.,.8,.47)*ring;
+        float ring=(smoothstep(9.,9.6,r)-smoothstep(13.,13.12,r))*(.164+.053*sin(10.*r)*(1.-smoothstep(.14,.28,fwidth(r))));
+        if(d>6.55) c+=vec3(1.,.8,.47)*ring;
         c+=vec3(.59,.21,.084)*exp(-abs(d-6.38)*.37);
         if(d<6.6){
           float limb=pow(max(d/6.6,0.),7.);
@@ -100,17 +153,9 @@ function night(root,map) {
       const x=(i+rng()*.82)*span/20, k=Math.min(1,Math.abs(x/span)*2.9);
       const y=2.6+(rng()*8-1)*k-(1-k)*3.5-j*.61;
       const w=span*(.014+rng()*.034), depth=z+rng()*3;
-      let p,base;
-      for(let u=0;u<=12;u++){
-        const a=u*TAU/12, v=V(x+Math.cos(a)*w,y-rng()*.65,depth+Math.sin(a)*w);
-        const b=V(x+Math.cos(a)*w*1.7,-13,depth+Math.sin(a)*w);
-        if(p) {
-          const c=new T.Color(tint).multiplyScalar(.68+.38*Math.sin(a*.68)+rng()*.09);
-          islands.face(c,p,v,b,base);
-          islands.face(tint,p,v,V(x,y,depth));
-        }
-        p=v;base=b;
-      }
+      // 与初版相同的房屋落点，用独立随机流给岩壁做细部。
+      for(let u=0;u<25;u++)rng();
+      eroded(islands,town,lights,x,y,depth,w,tint,j,19011+j*372+i,i%3===0);
       if(i%3===1 || (i%3===-1)) needle(x,y-.55,depth,w*(1.2+rng()*2),w*.258,tint);
     }
   }
@@ -120,19 +165,16 @@ function night(root,map) {
       const x=(i+.5)*w;
       town.box(0x151d36,x,h,z,w+.04,.211,.51);
       lights.box(0xffcd81,x,h+.09,z+.265,w,.016,.011);
-      town.box(0x151c32,x-w*.5,h-2.7,z,.19,5.3,.41);
+      town.box(0x151c32,x-w*.5,h-6.2,z,.19,12.5,.41);
       for(let u=0;u<=15;u++){
         const a=Math.PI*u/16,b=Math.PI*(u+1)/16;
         const arch=t=>V(x+Math.cos(t)*w*.47,h-.81+Math.sin(t)*.69,z+.08);
         town.beam(0x201d32,arch(a),arch(b),.074);
       }
-      if(i%3===0) needle(x,h+.11,z,1.83,.27,0x16172d);
+      if(i%3===0&&z<-18) needle(x,h+.11,z,1.83,.27,0x16172d);
     }
   }
-  for(const [x,y,z,r] of [[-3.54,-3.2,-9.4,.69],[4.78,-4.7,-11.2,.93],[-6.35,-3.9,-12,.56]]){
-    needle(x,y,z,6.35,r,0x13152b);
-    lamp(root,map,V(x,y+7.96,z+.1),1.5,.68);
-  }
+  const shift=nightShift(root,map);
   const cliff=flat.clone();
   cliff.onBeforeCompile=shader=>{
     shader.vertexShader='varying vec3 rock;\n'+shader.vertexShader.replace(
@@ -141,7 +183,11 @@ function night(root,map) {
       #include <color_fragment>
       float v=rock.x+.12*rock.z+.028*sin(rock.y*4.+rock.x)+.055*sin(rock.y*1.1);
       float l=sin(47.*v)+.55*sin(31.*v);
-      diffuseColor.rgb*=1.-.22*smoothstep(1.,1.48,l);
+      float nib=.35+.52*max(0.,sin(22.*v-rock.y*.37+2.42*sin(v*4.+rock.y*.11)));
+      float slope=rock.y+sin(rock.x*7.31+rock.z)*.017+rock.x*.14;
+      float bead=sin(12.*slope)*.5+.31*cos(4.*slope)-.23*sin(29.*slope);
+      diffuseColor.rgb*=1.-nib*(.31*smoothstep(1.,1.48,l)+.19*smoothstep(.39,.71,bead));
+      diffuseColor.rgb+=vec3(.073,.029,.032)*nib*smoothstep(.88,1.06,bead);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.097,.097,.23),.8*(1.-smoothstep(-9.,1.2,rock.y)));
     `);
   };
@@ -155,6 +201,7 @@ function night(root,map) {
   }
   const fire=sparks.mesh(root,flat,false);
   return (t,phase,wind)=>{
+    shift(t,wind);
     sky.material.uniforms.t.value=t;
     sky.material.uniforms.phase.value=phase;
     fire.position.set(wind*(t-9)*.21,Math.sin(t*.62)*.27,0);
@@ -242,7 +289,7 @@ export function outlook(root,map,wood,lit) {
     const opening=T.MathUtils.lerp(.39,gap,k);
     for(const {s,sash} of leaves) sash.rotation.y=-s*opening;
     outside.visible=opening>.002;
-    if(outside.visible) stars(t,phase,wind);
+    if(outside.visible)stars(t,phase,wind);
     mirror.update(age,self?smooth(9.52,12.45,t):0,opening,sight,dt);
     dust.position.x=.16*wind*Math.sin(t*.89);
     dust.position.y=.083*Math.cos(t*.84);
