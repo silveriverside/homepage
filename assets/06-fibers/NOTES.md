@@ -18,7 +18,7 @@
 
 50 件样本包含 20 个绳结、10 种编发、10 种编绳、4 种机织组织和 6 种刺绣针法。常见与少见为选样描述，未做流行度统计。
 
-每件的图源、许可、两条延伸阅读和走线要点分别在 [图录](图录.md) 与 [对照图册](atlas.html)。`refs/` 含 Wikimedia Commons 原图或原站提供的预览图 76 张，以及本图录绘制的泡泡辫与方平纹示意图各一张。外部图片的作者及适用许可见对应条目。模型正反面的 100 张 WebP 和 50 张缩略图来自本目录代码渲染。
+每件的图源、许可、两条延伸阅读和走线要点分别在 [图录](图录.md) 与 [对照图册](atlas.html)。`refs/` 含 Wikimedia Commons 原图或原站提供的预览图 80 张，以及本图录绘制的泡泡辫与方平纹示意图各一张。外部图片的作者及适用许可见对应条目。模型正反面的 100 张 WebP 和 50 张缩略图来自本目录代码渲染。
 
 - 绳结按尾端走向、上下顺序和圈的连接关系整理。例如 [卡里克结](https://www.animatedknots.com/carrick-bend-knot)、[双渔人结](https://www.animatedknots.com/double-fishermans-bend-knot) 和 [束紧结](https://www.animatedknots.com/constrictor-knot-rope-end-method)。
 - 发辫按束换位，参照 [鱼骨辫分束图解](https://www.hairromance.com/hairstyle-tutorial-how-to-do-a-fishtail-braid/) 等。绳编按工作绳、芯绳和重复单元拆分，参照 [DMC 编结图](https://www.dmc.com/GB/en-GB/sbs-macrame-stitch-diagrams) 和 [Sarah Maker 分步图](https://sarahmaker.com/basic-macrame-knots/) 等。
