@@ -4,7 +4,7 @@
 
 一块看起来已经折好的材料，能否从指定的起点到达这里？换一种路径，留下的层序、接触和形状有什么不同？
 
-[撤力的一瞬](../../assets/20-snapback/index.html)　·　[旋涡与回弹](../../assets/19-vortex-shell/index.html?end&compare=1)　·　[松开的次序](../../assets/18-releasing/index.html)　·　[相同接触](../../assets/17-hidden-turn/index.html)　·　[书页之间](../../assets/16-paper-slip/index.html?piece=1&t=1)　·　[松手以后](../../assets/15-metal-memory/index.html)　·　[同一条链的两种走法](../../assets/14-chain-clocks/index.html?step=61)　·　[折面里的伸缩](../../assets/13-sheet-relaxation/index.html?end)　·　[一纸成鹤](../../assets/12-paper-crane/index.html)　·　[折叠的能谷](../../assets/11-fold-landscape/index.html)　·　[纸的次序](../../assets/10-paper-layers/index.html)　·　[17 件成形演示](../../assets/09-fold-motion/index.html)　·　[基线复核](00-面内形变.md)　·　[原始统计](09-基线.csv)
+[多记哪一项](../../assets/21-chain-memory/index.html)　·　[撤力的一瞬](../../assets/20-snapback/index.html)　·　[旋涡与回弹](../../assets/19-vortex-shell/index.html?end&compare=1)　·　[松开的次序](../../assets/18-releasing/index.html)　·　[相同接触](../../assets/17-hidden-turn/index.html)　·　[书页之间](../../assets/16-paper-slip/index.html?piece=1&t=1)　·　[松手以后](../../assets/15-metal-memory/index.html)　·　[同一条链的两种走法](../../assets/14-chain-clocks/index.html?step=61)　·　[折面里的伸缩](../../assets/13-sheet-relaxation/index.html?end)　·　[一纸成鹤](../../assets/12-paper-crane/index.html)　·　[折叠的能谷](../../assets/11-fold-landscape/index.html)　·　[纸的次序](../../assets/10-paper-layers/index.html)　·　[17 件成形演示](../../assets/09-fold-motion/index.html)　·　[基线复核](00-面内形变.md)　·　[原始统计](09-基线.csv)
 
 ## 研究方法
 
@@ -33,6 +33,7 @@
 - **[09 · 松开的次序](../../assets/18-releasing/NOTES.md)**　把第 06、07 轮的试样同时压平，分别撤掉整体弯矩、局部模具和层间压力。默认八页纸分步撤模后留下 21.19°，直接松开留下 18.42°，再撤掉压力才都回平。金属留在 33.33°。降低摩擦并对调压力，四页波形纸中分步和直接的排序反转。[对调压力](../../assets/18-releasing/对调压力.csv)　·　[420 组卸载对照](../../assets/18-releasing/分步卸载.csv)　·　[网格与步长](../../assets/18-releasing/卸载收敛.csv)
 - **[10 · 旋涡与回弹](../../assets/19-vortex-shell/NOTES.md)**　把第 00、04、06、09 轮放到同一张黑铁旋方网格上。在原模下，折角与面内都允许塑性变形时，起伏由压到底的 90.68% 回至 83.72%，纯弹性对照回到接近 0。校正模的超限面积变小，局部最大伸缩却升高。九条轨迹未检出零厚度中面穿插。[成形回弹](../../assets/19-vortex-shell/成形回弹.csv)　·　[步长与能量](../../assets/19-vortex-shell/步长与能量.csv)　·　[连续检查](../../assets/19-vortex-shell/连续检查.csv)
 - **[11 · 撤力的一瞬](../../assets/20-snapback/NOTES.md)**　在第 10 轮的纯弹性片上加入质量与阻尼。原纹高度相抵时，额外起伏仍达 70.85%。仅松一步并保持模具时，观察窗口延长十倍才看见同一条折线在三种阻尼下先后反向。[逐步记录](../../assets/20-snapback/撤力轨迹.csv)　·　[时间步长复核](../../assets/20-snapback/步长复核.csv)　·　[回放检查](../../assets/20-snapback/回放检查.csv)
+- **[12 · 多记哪一项](../../assets/21-chain-memory/NOTES.md)**　在第 08 轮手工反例之外，先[登记检验](12-验证安排.md)，再用 8,449 类起点比较简化记录。指定分组的十二步预测，多记额外近邻比多记上一步的误差低 0.173 个百分点。一换分组或窗口，顺序可能不同。[预测复查](../../assets/21-chain-memory/预测复查.csv)　·　[换组逐项](../../assets/21-chain-memory/换组逐项.csv)　·　[单个起点](../../assets/21-chain-memory/起点对照.csv)
 
 ## 复查与接续
 
