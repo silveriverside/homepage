@@ -469,3 +469,22 @@ h2{font:600 26px var(--serif);letter-spacing:.04em}
 }
 .embed .paired #windows,body.solo .paired #windows{inset:0;margin-top:0}
 .embed #tips,.solo #tips{display:none}
+
+@media(max-width:1110px){
+  .toolset button{padding-left:10px;padding-right:10px}
+}
+@media(max-width:760px){
+  .toolset button{padding-left:8px;padding-right:8px;gap:4px}
+  .toolset svg{width:15px;height:15px}
+}
+@media(max-width:389px){
+  .tops{gap:6px}
+  .switch button,.toolset button{padding-left:7px;padding-right:7px}
+  #weight svg{display:none}
+}
+@media(max-width:356px){
+  #marks i,#strain svg{display:none}
+}
+@media(max-height:480px) and (orientation:landscape) and (max-width:755px){
+  .toolset button{padding:0 7px;gap:3px}
+}

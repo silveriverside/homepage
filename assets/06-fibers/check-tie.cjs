@@ -191,6 +191,66 @@ async function release(p){
   assert.deepEqual(await take(),before)
   console.log('试拉、重力与摩擦、返回缓存通过')
 }
+async function weight(p){
+  await p.setViewportSize({width:1330,height:796})
+  await open(p,'?weight=1&pair=1&paused=1&t=11.6#figure-eight')
+  const state=()=>p.evaluate(()=>{
+    const a=__tying
+    return {frame:a.frame,g:a.run.sim.gravity,on:a.weighted,v:Array.from(a.current.p),pair:!!a.pair,
+      pressed:document.querySelector('#weight').getAttribute('aria-pressed'),lens:a.graphics.lens.zoom,
+      link:decodeURIComponent(document.querySelector('#checks').getAttribute('href'))}
+  })
+  const a=await state()
+  assert.ok(a.g>0&&a.on&&a.pair&&a.pressed==='true'&&a.link==='自重数据.csv')
+  await shot(p,'weight')
+  await p.click('#weight')
+  await ready(p)
+  const b=await state()
+  assert.ok(b.g===0&&!b.on&&b.pair&&b.frame===a.frame&&b.link==='打结数据.csv')
+  const maxDelta=Math.max(...a.v.map((v,i)=>Math.abs(v-b.v[i])))
+  assert.ok(maxDelta>.1)
+  await p.keyboard.press('w');await ready(p)
+  assert.deepEqual(await state(),a)
+  await p.click('#release')
+  await p.waitForFunction(()=>__tying.trial?.sim.steps>1)
+  assert.equal(await p.locator('#weight').isVisible(),false)
+  await p.click('#return');await ready(p)
+  assert.deepEqual(await state(),a)
+  await p.click('#duo')
+  const check=await p.evaluate(()=>{
+    __tying.select(7,{extract:true});__tying.seek(3000)
+    const q=__tying
+    return [q.weighted,q.frame,q.current.peak,q.run.sim.gravity]
+  })
+  assert.ok(check[0]&&check[1]===3000&&check[2]<.01&&check[3]>0)
+  await p.click('#about')
+  const [download]=await Promise.all([p.waitForEvent('download'),p.click('#download')])
+  assert.ok(download.suggestedFilename().includes('自重'))
+  const lines=fs.readFileSync(await download.path(),'utf8').trimEnd().split(/\r?\n/)
+  assert.equal(lines.length,3002)
+  assert.ok(lines.every((l,i)=>!i||Math.abs(+l.split(',').at(-1)-check[3])<.000001))
+  await p.keyboard.press('Escape')
+  await p.keyboard.press('w');await ready(p)
+  await p.keyboard.press('w');await ready(p)
+  assert.equal((await state()).frame,3000)
+  let err=0
+  for(const id of ids){
+    const q=make(id)
+    q.weighted=true
+    const ref=new Tying(q),f=ref.seek(ref.total)
+    const g=await p.evaluate(id=>{
+      const t=__tying
+      t.select(id)
+      const a=t.seek(t.run.total)
+      return {weighted:t.weighted,g:t.run.sim.gravity,p:Array.from(a.p)}
+    },id)
+    assert.ok(g.weighted&&g.g===ref.sim.gravity&&g.p.length===f.p.length)
+    g.p.forEach((x,j)=>{err=Math.max(err,Math.abs(x-f.p[j]))})
+    assert.ok(err<.005,id+' 自重位置 '+err)
+  }
+  console.log('20 个结加自重，浏览器和 Node 末帧最大差',err)
+  console.log('重算、返回、松手、抽脱、CSV 通过。八字结切换时最大坐标差',maxDelta)
+}
 async function pair(p){
   await p.setViewportSize({width:1334,height:793})
   await open(p,'?pair=1&paused=1&t=5.1')
@@ -281,9 +341,11 @@ async function other(p){
     await shot(p,'width-'+width)
     const sizes=await p.evaluate(()=>{
       const canvas=document.querySelector('#scene').getBoundingClientRect()
-      return [document.body.scrollWidth,document.body.scrollHeight,canvas.width,canvas.height]
+      const view=document.querySelector('.switch').getBoundingClientRect()
+      const tools=document.querySelector('.toolset').getBoundingClientRect()
+      return [document.body.scrollWidth,document.body.scrollHeight,canvas.width,canvas.height,tools.left-view.right,tools.right]
     })
-    assert.ok(sizes[0]<=width+2&&sizes[1]<=height+2&&sizes[2]>150&&sizes[3]>100,width+' 尺寸 '+sizes)
+    assert.ok(sizes[0]<=width+2&&sizes[1]<=height+2&&sizes[2]>150&&sizes[3]>100&&sizes[4]>=3&&sizes[5]<width,width+' 尺寸 '+sizes)
     await p.click('#release');await ready(p)
     await shot(p,'trial-'+width)
     const reach=await p.locator('#return').boundingBox()
@@ -304,7 +366,7 @@ async function other(p){
     const context=await b.newContext({offline:true,viewport:{width:974,height:653},acceptDownloads:true})
     const p=await context.newPage();listen(p)
     const parts=process.argv.filter(a=>!a.startsWith('--')).slice(2)
-    const tests={book:checkBook,ui:interaction,trial:release,other,pair}
+    const tests={book:checkBook,ui:interaction,trial:release,other,pair,weight}
     for(const k of (parts.length?parts:Object.keys(tests)))await tests[k](p)
     assert.deepEqual(errors,[])
     console.log('离线通过，没有运行错误或联网请求')
