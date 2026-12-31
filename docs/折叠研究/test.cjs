@@ -1,0 +1,71 @@
+'use strict';
+const {chromium}=require('playwright'),{join}=require('node:path'),{pathToFileURL,fileURLToPath}=require('node:url');
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const shots=process.env.FOLD_SHOTS||join(__dirname,'../../shots/folding');fs.mkdirSync(shots,{recursive:true});
+const online=process.argv.includes('--live'),full=process.argv.includes('--all');
+const url=online?'https://silveriverside.github.io/homepage/docs/折叠研究/index.html':pathToFileURL(join(__dirname,'index.html')).href;
+const agents=['__foldMotion','__paperLayers','__foldLandscape','__paperCrane','__sheetRelax','__chainClocks','__metalMemory'];
+const errors=[];
+async function page(browser,width,height,q){
+ const p=await browser.newPage({viewport:{width,height},hasTouch:width<500,isMobile:width<500,deviceScaleFactor:1});
+ p.setDefaultTimeout(125000);
+ p.on('pageerror',e=>errors.push(e.message));
+ p.on('console',m=>{if(m.type()==='error'||m.text().includes('INVALID_OPERATION'))errors.push(m.text().slice(0,180))});
+ p.on('request',r=>{if(!online&&/^https?:/.test(r.url()))errors.push('联网 '+r.url())});
+ p.on('response',r=>{if(r.status()>=400)errors.push('资源错误 '+r.status()+' '+r.url())});
+ const res=await p.goto(url+'?'+q+(online?'&v='+Date.now():''));
+ if(online){
+   assert.equal(res.status(),200);
+   const trim=x=>x.replaceAll('\r','').trim();
+   assert.ok(trim(await res.text())===trim(fs.readFileSync(join(__dirname,'index.html'),'utf8')),'上线内容有差异');
+ }
+ return p;
+}
+async function check(p,id,mode){
+ await p.waitForFunction(([i,m])=>{
+   const a=window.__foldResearch;
+   return a?.ready&&a.state().current===i&&a.state().view===m;
+ },[id,mode]);
+ const loc=p.locator('#scene'),frame=await (await loc.elementHandle()).contentFrame();
+ assert.deepEqual(errors,[]);
+ await frame.waitForFunction(api=>window[api]?.ready,agents[id]);
+ assert.ok(!(await frame.locator('.hud').first().isVisible()));
+ const ok=await frame.evaluate(()=>[...document.querySelectorAll('canvas')].some(c=>c.width>80&&c.height>80&&c.offsetWidth>0));
+ assert.ok(ok);
+ const extra=await p.evaluate(()=>document.body.scrollWidth-innerWidth);assert.ok(extra<=2,'横向溢出 '+extra);
+ if(!online){
+   const links=await p.evaluate(()=>Array.from(document.querySelectorAll('a[href]'),l=>l.href));
+   for(const l of links)assert.ok(fs.existsSync(fileURLToPath(l)),l);
+ }
+ return frame;
+}
+function snap(p,name,fullPage=false){
+ return p.screenshot({path:join(shots,'hub-'+(online?'web-':'')+name+'.jpg'),quality:91,fullPage});
+}
+(async()=>{
+ const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+ try{
+   const p=await page(b,1432,896,'study=03');await check(p,3,0);await snap(p,'paper');await snap(p,'all',true);
+   const ids=await p.evaluate(()=>studies.map((s,i)=>[i,s.default,s.modes.length]));
+   for(const [i,d,n] of ids){
+     await p.click('[data-study="'+i+'"]');await check(p,i,d);
+     if([1,2,4,5,6].includes(i))await snap(p,'experiment-'+i);
+     if(full)for(let m=0;m<n;m++){
+       if(m===d)continue;
+       await p.locator('#views button').nth(m).click();await check(p,i,m);
+     }
+     console.log(i,full?n:1,'画面核对完毕');
+   }
+   await p.click('#entries .entry:nth-child(4)');await check(p,3,0);
+   await p.click('#follow');await check(p,1,0);
+   await p.locator('#views button').nth(1).click();await check(p,1,1);
+   await p.reload();await check(p,1,1);await p.close();
+   const m=await page(b,390,844,'');await check(m,3,0);await snap(m,'phone');
+   await m.tap('[data-study="4"]');await check(m,4,0);await snap(m,'phone-metal');
+   await m.setViewportSize({width:360,height:740});await m.tap('[data-study="5"]');await check(m,5,0);await snap(m,'phone-chain');
+   await m.close();
+   const e=await page(b,768,512,'embed=1&study=04&view=1');await check(e,4,1);
+   assert.equal(await e.locator('header').isVisible(),false);await snap(e,'embed');await e.close();
+   assert.deepEqual(errors,[]);console.log(online?'线上':'离线','入口、实验跳转、状态定位、复载、模拟触控、嵌入通过');
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);console.error(errors);process.exitCode=1});
