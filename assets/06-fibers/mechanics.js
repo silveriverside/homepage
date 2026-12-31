@@ -1,0 +1,390 @@
+/* 线芯动力学。输入初形只在装配时使用，逐帧求解在模型坐标中进行。
+   XPBD 距离约束 + 局部曲率保持 + 绳段胶囊接触。单位为展示比例和秒。 */
+(function(root){
+'use strict'
+const {abs,max,min,sqrt,exp,hypot}=Math
+const clamp=t=>min(1,max(0,t))
+const STEP=1/120
+const F=n=>new Float64Array(n)
+const D=(p,a,b)=>{const x=p[a]-p[b],y=p[a+1]-p[b+1],z=p[a+2]-p[b+2];return sqrt(x*x+y*y+z*z)}
+class Simulation {
+  constructor(model,{dress=true}={}) {
+    this.model=model
+    const lines=model.lines
+    let n=0
+    for(const l of lines){l.start=n; n+=l.points.length; l.stop=n}
+    this.n=n
+    const p=this.p=F(n*3), r=this.r=F(n), w=this.w=F(n)
+    this.last=F(3*n); this.raw=F(3*n); this.rest=F(3*n)
+    this.velocity=F(3*n);this.owner=new Uint16Array(n)
+    this.len=F(n);this.len2=F(n);this.lambda=F(n);this.lambda2=F(n)
+    this.ends=[];this.segments=[];this.arcs=F(n);this.flex=F(n*3)
+    this.heat=F(n)
+    this.gravity=0;this.strength=0;this.tension=0
+    this.down=[0,-1,0];this.grab=null;this.force=0;this.lastTouch=0;this.paused=false
+    this.steps=0;this.sleeping=true;this.acc=0
+    this.stitch=model.kind==='stitch';this.hair=model.kind==='hair'
+    this.cloth=model.kind==='weave'
+    this.maxR=Math.max(...lines.map(l=>l.r))
+    const radii=lines.map(l=>l.r).sort((a,b)=>a-b)
+    this.unit=radii[radii.length>>1]
+    let lo=[1e3,1e3,1e3],hi=[-1e3,-1e3,-1e3]
+    lines.forEach((l,m)=>{
+      const a=l.start
+      for(let k=0;k<l.points.length;k++){
+        const i=a+k,b=i*3,q=l.points[k]
+        this.owner[i]=m;r[i]=l.radii[k]
+        w[i]=1/max(.35,(l.r/this.unit)**2)
+        for(let d=0;d<3;d++){p[b+d]=q[d];lo[d]=min(lo[d],q[d]);hi[d]=max(hi[d],q[d])}
+        if(k){this.segments.push(i-1);this.arcs[i]=this.arcs[i-1]+D(p,b,b-3)}
+      }
+      for(const k of new Set(l.pins)){w[a+k]=0;this.ends.push(a+k)}
+    })
+    this.center=hi.map((v,i)=>(v+lo[i])*.5)
+    this.size=max(...hi.map((v,i)=>v-lo[i]))
+    this.axis=(hi[0]-lo[0]>=hi[1]-lo[1])?0:1
+    this.order=this.segments.slice()
+    this.minB=F(n*3);this.maxB=F(n*3)
+    this.contacts=new Uint32Array(max(128,n*48));this.count=0
+    this.raw.set(p)
+    this.bound = model.joins.map(([a,ia,b,ib])=>[lines[a].start+ia,lines[b].start+ib,0])
+    this.bake()
+    if(dress)this.arrange()
+    this.bake()
+    this.broad(.16)
+  }
+  bake() {
+    const p=this.p
+    this.rest.set(p);this.last.set(p)
+    for(const l of this.model.lines){
+      for(let i=l.start;i<l.stop-1;i++){
+        const a=3*i
+        this.len[i]=D(p,a,a+3)
+        if(i+2<l.stop) {
+          this.len2[i]=D(p,a,a+6)
+          for(let k=a;k<a+3;k++)this.flex[k]=p[k]+p[k+6]-2*p[k+3]
+        }
+      }
+    }
+    for(const b of this.bound)b[2]=D(p,b[0]*3,b[1]*3)
+  }
+  // 造型装配和动力学分开。放松手定控制点中的挤压，之后测量静长。
+  arrange(){
+    const p=this.p,q=this.raw,r=this.r,w=this.w, fixed=this.ends
+    if(!this.stitch) for(const i of fixed)w[i]=.14
+    const n=this.cloth?20:this.stitch?27:this.hair?42:58
+    for(let j=0;j<n;j++){
+      const t=j/(n-1)
+      if(j%4===0)this.broad(.26)
+      this.edges(.48,.094)
+      this.curve(.12*(1-t))
+      if(j<n-6) for(let b=0;b<this.n;b++){
+        if(!w[b])continue
+        const k=3*b,f=.022*(1-t)
+        p[k]+=f*(q[k]-p[k]);p[k+1]+=f*(q[k+1]-p[k+1]);p[k+2]+=f*(q[k+2]-p[k+2])
+      }
+      this.collide(false,1.015)
+      this.obstacles()
+    }
+    for(let j=0;j<(this.hair?26:10);j++){if(!(j%4))this.broad(.13);this.collide(false,1.012);this.obstacles()}
+    for(const i of fixed) w[i]=0
+    this.broad(.2)
+  }
+  // 用最长轴扫描线段包围盒。在稳定的索引上插入排序，沿用上一子步的顺序。
+  broad(pad=.16) {
+    const a=this.axis, b=(a+1)%3,c=(a+2)%3
+    const p=this.p,r=this.r,order=this.order,owner=this.owner,lines=this.model.lines
+    const low=this.minB,high=this.maxB,arc=this.arcs
+    for(let j=0;j<order.length;j++){
+      const i=order[j],d=3*i,h=max(r[i],r[i+1])*(1+pad)
+      for(let k=d;k<d+3;k++){
+        low[k]=min(p[k],p[k+3])-h;high[k]=max(p[k],p[k+3])+h
+      }
+      const x=low[d+a]
+      let q=j-1
+      while(q>=0&&low[3*order[q]+a]>x){order[q+1]=order[q];q--}
+      order[q+1]=i
+    }
+    let count=0, pairs=this.contacts
+    for(let j=0;j<order.length;j++) {
+      const i=order[j],d=3*i, stop=high[d+a]
+      for(let k=j+1;k<order.length;k++){
+        const v=order[k],g=v*3
+        if(low[g+a]>stop)break
+        if(high[d+b]<low[g+b]||high[g+b]<low[d+b]||high[g+c]<low[d+c]||high[d+c]<low[g+c])continue
+        if(owner[i]===owner[v]){
+          const line=lines[owner[i]],u=abs(arc[i]-arc[v])
+          if(abs(i-v)<3||u<line.r*3.56||(line.closed&&arc[line.stop-1]-u<line.r*3.56))continue
+        }
+        if(count>=pairs.length){const grown=new Uint32Array(pairs.length*2);grown.set(pairs);pairs=this.contacts=grown}
+        pairs[count++]=i;pairs[count++]=v
+      }
+    }
+    this.count=count
+  }
+  // 两条有界线段间的最近点。按重心权重把法向与摩擦修正分回四个端点。
+  collide(friction,fill=1,report=null) {
+    const pairs=this.contacts,p=this.p,r=this.r,w=this.w,last=this.last
+    const mu=this.hair?.24:this.cloth?.57:.42
+    let hits=0
+    for(let it=0;it<this.count;it+=2) {
+      const i=pairs[it],j=pairs[it+1],a=i*3,b=j*3
+      const ux=p[a+3]-p[a],uy=p[a+4]-p[a+1],uz=p[a+5]-p[a+2]
+      const vx=p[b+3]-p[b],vy=p[b+4]-p[b+1],vz=p[b+5]-p[b+2]
+      const dx=p[a]-p[b],dy=p[a+1]-p[b+1],dz=p[a+2]-p[b+2]
+      const uu=ux*ux+uy*uy+uz*uz+1e-15,uv=ux*vx+uy*vy+uz*vz,vv=vx*vx+vy*vy+vz*vz+1e-15
+      const du=dx*ux+dy*uy+dz*uz,dv=dx*vx+dy*vy+dz*vz,det=uu*vv-uv*uv
+      let s=det>1e-13*uu*vv?clamp((uv*dv-vv*du)/det):0
+      let t=(uv*s+dv)/vv
+      if(t<0){t=0;s=clamp(-du/uu)}
+      else if(t>1){t=1;s=clamp((uv-du)/uu)}
+      const h=((1-s)*r[i]+s*r[i+1]+(1-t)*r[j]+t*r[j+1])*fill
+      const nx=dx+s*ux-t*vx,ny=dy+s*uy-t*vy,nz=dz+s*uz-t*vz
+      const dd=nx*nx+ny*ny+nz*nz
+      if(dd>=h*h)continue
+      hits++
+      const d=sqrt(dd)+1e-12
+      if(report){
+        if(d/h<report.ratio){report.ratio=d/h;report.pair=[i,j];report.gap=d-h}
+        continue
+      }
+      const wa=(1-s)*w[i],wb=s*w[i+1],wc=(1-t)*w[j],wd=t*w[j+1]
+      const sum=wa*(1-s)+wb*s+wc*(1-t)+wd*t
+      if(sum<1e-9)continue
+      const scale=(h-d)*.93/(sum*d)
+      let x=nx*scale,y=ny*scale,z=nz*scale
+      if(friction&&dd>1e-13){
+        const rx=nx-(last[a]*(1-s)+last[a+3]*s-last[b]*(1-t)-last[b+3]*t)
+        const ry=ny-(last[a+1]*(1-s)+last[a+4]*s-last[b+1]*(1-t)-last[b+4]*t)
+        const rz=nz-(last[a+2]*(1-s)+last[a+5]*s-last[b+2]*(1-t)-last[b+5]*t)
+        const normal=(rx*nx+ry*ny+rz*nz)/dd
+        const tx=rx-normal*nx,ty=ry-normal*ny,tz=rz-normal*nz
+        const f=min(1,mu*(h-d)/(sqrt(tx*tx+ty*ty+tz*tz)+1e-9))/sum
+        x-=tx*f;y-=ty*f;z-=tz*f
+      }
+      p[a]+=x*wa;p[a+1]+=y*wa;p[a+2]+=z*wa
+      p[a+3]+=x*wb;p[a+4]+=y*wb;p[a+5]+=z*wb
+      p[b]-=x*wc;p[b+1]-=y*wc;p[b+2]-=z*wc
+      p[b+3]-=x*wd;p[b+4]-=y*wd;p[b+5]-=z*wd
+    }
+    return hits
+  }
+  obstacles(){
+    const p=this.p,r=this.r,w=this.w
+    for(const pole of this.model.poles) {
+      const h=pole.r,y=pole.y,z=pole.z
+      for(let i=0;i<this.n;i++){
+        const b=3*i
+        if(!w[i]||abs(p[b])>pole.span/2)continue
+        const dy=p[b+1]-y,dz=p[b+2]-z,d=sqrt(dy*dy+dz*dz)+1e-10
+        const R=h+r[i]*1.036
+        if(d<R){p[b+1]=y+dy*(R/d);p[b+2]=z+dz*(R/d)}
+      }
+    }
+    if(this.stitch){
+      const t=this.model.cloth.thickness
+      for(let i=0;i<this.n;i++){
+        if(!w[i])continue
+        const b=3*i+2,v=this.raw[b],s=v>0?1:-1
+        p[b]=s*max(s*p[b],min(abs(v),t+r[i]))
+      }
+    }
+  }
+  // 初始松弛用普通长度投影。动力学中改用 XPBD，乘子在每个子步内累计。
+  edges(stiff,bend){
+    const p=this.p,w=this.w
+    for(const l of this.model.lines)for(let i=l.start;i<l.stop-1;i++){
+      const a=i*3
+      for(let j=1;j<=2;j++){
+        if(i+j>=l.stop)break
+        const b=a+j*3,d=D(p,a,b),sum=w[i]+w[i+j]
+        if(d<1e-9||!sum)continue
+        const h=((j===1?this.len[i]:this.len2[i])/d-1)*(j===1?stiff:bend)/sum
+        for(let k=0;k<3;k++){
+          const u=(p[a+k]-p[b+k])*h
+          p[a+k]+=u*w[i];p[b+k]-=u*w[i+j]
+        }
+      }
+    }
+  }
+  constraints(j,alpha,reverse) {
+    const lengthScale=this.stitch?1-.052*this.tension:1
+    const p=this.p,w=this.w,dst=j===1?this.len:this.len2,lambda=j===1?this.lambda:this.lambda2
+    for(const l of this.model.lines){
+      const end=reverse?l.start-1:l.stop-j,inc=reverse?-1:1
+      for(let i=reverse?l.stop-1-j:l.start;i!==end;i+=inc){
+        const a=i*3,b=(i+j)*3
+        const x=p[a]-p[b],y=p[a+1]-p[b+1],z=p[a+2]-p[b+2]
+        const d=sqrt(x*x+y*y+z*z)+1e-12
+        const delta=(lengthScale*dst[i]-d-alpha*lambda[i])/(w[i]+w[i+j]+alpha)
+        lambda[i]+=delta
+        const h=delta/d,u=h*w[i],v=h*w[i+j]
+        p[a]+=x*u;p[a+1]+=y*u;p[a+2]+=z*u
+        p[b]-=x*v;p[b+1]-=y*v;p[b+2]-=z*v
+      }
+    }
+  }
+  curve(strength) {
+    const p=this.p,w=this.w,bend=this.flex
+    for(const l of this.model.lines)for(let i=l.start;i<l.stop-2;i++){
+      const fact=strength/(w[i]+4*w[i+1]+w[i+2]+.001)
+      for(let k=i*3;k<i*3+3;k++){
+        const c=(bend[k]-p[k]+2*p[k+3]-p[k+6])*fact
+        p[k]+=w[i]*c;p[k+3]-=2*w[i+1]*c;p[k+6]+=w[i+2]*c
+      }
+    }
+  }
+  links() {
+    const p=this.p,w=this.w
+    for(const [i,j,l] of this.bound) {
+      const a=i*3,b=j*3, d=D(p,a,b),f=.91*(l/(d+1e-9)-1)/(w[i]+w[j]+.01)
+      for(let k=0;k<3;k++) {
+        const q=f*(p[a+k]-p[b+k])
+        p[a+k]+=w[i]*q;p[b+k]-=w[j]*q
+      }
+    }
+  }
+  capture(){
+    this.broad(.15)
+    const report={ratio:1,pair:null,gap:0}
+    report.contacts=this.collide(false,1,report)
+    let length=0,restLength=0,strain=0,displacement=0,energy=0,maxVel=0,peak=0
+    for(let i=0;i<this.n;i++){
+      const a=i*3
+      const v=hypot(this.velocity[a],this.velocity[a+1],this.velocity[a+2])
+      const dist=hypot(this.p[a]-this.rest[a],this.p[a+1]-this.rest[a+1],this.p[a+2]-this.rest[a+2])
+      displacement=max(displacement,dist);maxVel=max(maxVel,v);energy+=v*v
+      if(this.len[i]){
+        const d=D(this.p,a,a+3),e=abs(d/this.len[i]-1)
+        length+=d;restLength+=this.len[i];strain+=e;peak=max(peak,e)
+      }
+    }
+    return { ...report,n:this.n,steps:this.steps,length,restLength,strain:strain/this.segments.length,peak,displacement,maxVel,energy:energy/this.n}
+  }
+
+  reset(){
+    this.p.set(this.rest);this.last.set(this.rest);this.velocity.fill(0)
+    this.tension=this.strength=this.gravity=this.force=this.acc=this.steps=this.lastTouch=0
+    this.grab=null;this.heat.fill(0);this.sleeping=true
+  }
+  wake(){this.sleeping=false;this.lastTouch=this.steps}
+  pull(i,target) {
+    if(i<0||i>=this.n)return
+    if(!this.w[i]){
+      const l=this.model.lines[this.owner[i]]
+      for(let k=1;k<l.stop-l.start;k++){
+        if(i+k<l.stop&&this.w[i+k]){i+=k;break}
+        if(i-k>=l.start&&this.w[i-k]){i-=k;break}
+      }
+    }
+    const b=3*i,rest=this.rest
+    const d=Math.hypot(...target.map((x,k)=>x-rest[b+k]))
+    const reach=this.stitch?.36:this.cloth?.85:this.size*.235
+    const dest=target.map((x,k)=>rest[b+k]+(x-rest[b+k])*min(1,reach/(d+1e-6)))
+    this.grab={i,dest}
+    this.wake()
+    return i
+  }
+  release(){this.grab=null;this.wake()}
+  // 根据距触点的三维距离给一簇节点速度，而非逐帧改写位置。
+  pluck(index=-1,dir=[.28,.75,.6]){
+    const p=this.p
+    if(index<0){
+      let best=1e8
+      for(let i=0;i<this.n;i++)if(this.w[i]){
+        const a=3*i,s=(p[a]-this.center[0])**2+(p[a+1]-this.center[1])**2-.46*p[a+2]
+        if(s<best){index=i;best=s}
+      }
+    }
+    const width=this.unit*(this.stitch?4.3:this.cloth?5.1:4.4)
+    const amplitude=this.stitch?3.4:this.cloth?6.9:9.4
+    for(let i=0;i<this.n;i++) {
+      if(!this.w[i])continue
+      const u=D(p,3*i,index*3)/width
+      if(u>2.2)continue
+      const f=amplitude*exp(-u*u*1.24)
+      for(let k=0;k<3;k++)this.velocity[3*i+k]+=f*dir[k]
+    }
+    this.wake()
+  }
+  setLoad(t,g) {
+    this.strength=clamp(t);this.gravity=clamp(g);this.wake()
+  }
+  step(){
+    const p=this.p,v=this.velocity,w=this.w,q=this.rest,prev=this.last
+    const drag=this.grab,dt=STEP,gravity=this.gravity*(this.stitch?9:22)
+    const k=this.hair?28:this.stitch?55:this.cloth?25:23
+    const damp=this.hair?.973:this.stitch?.936:.968
+    const rate=this.stitch?0:this.cloth?.039:this.hair?.051:this.model.kind==='cord'?.065:.104
+    this.steps++
+    this.tension+=(this.strength-this.tension)*.082
+    prev.set(p)
+    for(const i of this.ends){
+      for(let a=0;a<3;a++) {
+        const axis=this.model.stretch
+        const factor=((a===0&&axis!=='y')||(a===1&&axis!=='x'))?rate*this.tension:0
+        p[i*3+a]=q[i*3+a]+(q[i*3+a]-this.center[a])*factor
+      }
+    }
+    for(let i=0;i<this.n;i++){
+      if(!w[i])continue
+      const b=i*3
+      for(let j=0;j<3;j++){
+        const a=b+j
+        v[a]=v[a]*damp+dt*(gravity*this.down[j]+(q[a]-p[a])*k)
+        p[a]+=dt*v[a]
+      }
+    }
+    this.lambda.fill(0);this.lambda2.fill(0)
+    this.broad(.26)
+    const n=this.n>1000?5:8
+    let handle
+    if(drag){
+      const a=drag.i*3
+      const del=drag.dest.map((x,j)=>x-prev[a+j]),d=hypot(...del)
+      const f=min(.46,this.unit*.47/(d+.00001))
+      handle=del.map((x,j)=>prev[a+j]+x*f)
+    }
+    for(let j=0;j<n;j++){
+      if(drag){
+        const b=3*drag.i
+        for(let k=0;k<3;k++)p[b+k]+=(handle[k]-p[b+k])*.32
+      }
+      this.curve(this.stitch?.42:this.hair?.19:.27)
+      this.constraints(2,this.hair?.6:.39,j%2===0)
+      this.constraints(1,.0018,j%2!==0)
+      if(this.bound.length)this.links()
+      this.collide(true,1)
+      this.obstacles()
+    }
+    let high=0
+    for(let i=0;i<this.n;i++){
+      const a=3*i
+      if(this.len[i]){
+        const strain=D(p,a,a+3)/(this.len[i]*(this.stitch?1-.052*this.tension:1))-1
+        this.heat[i]+=(strain-this.heat[i])*.26
+      } else this.heat[i]=this.heat[i-1]
+      if(!w[i])continue
+      for(let j=a;j<a+3;j++){
+        const velocity=(p[j]-prev[j])/dt
+        v[j]=max(-14,min(14,velocity))
+        high=max(high,abs(velocity))
+      }
+    }
+    this.force=high
+    const quiet=!drag && abs(this.strength-this.tension)<1e-4
+    if(quiet&&this.steps-this.lastTouch>40&&high<.004){this.sleeping=true;v.fill(0)}
+    if(quiet&&this.steps-this.lastTouch>960&&high<.065){this.sleeping=true;v.fill(0)}
+  }
+  advance(dt) {
+    if(this.paused||this.sleeping)return false
+    this.acc+=min(dt,1/22)
+    let moved=false
+    while(this.acc>=STEP&&!this.sleeping){this.step();this.acc-=STEP;moved=true}
+    return moved
+  }
+}
+const api={Simulation,STEP}
+if(typeof module!=='undefined'&&module.exports)module.exports=api
+else root.FiberDynamics=api
+})(globalThis)
