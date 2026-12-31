@@ -1,0 +1,357 @@
+// 材质坐标沿原始弧长与平行移动标架流动，拖拽时不在世界坐标内滑动。
+(function(root){
+'use strict'
+const vertex = `
+uniform sampler2D frames;
+uniform float sceneUnit;
+attribute vec3 tint;
+attribute vec4 spec;
+varying vec3 vColor, vN, vT, vB, vPos, vWorld;
+varying vec4 vUV, vKind;
+vec4 fetchFrame(int k){ return texelFetch(frames,ivec2(k%1024,k/1024),0); }
+void main(){
+  int k=int(position.x)*4;
+  vec4 c=fetchFrame(k), a=fetchFrame(k+1), b=fetchFrame(k+2), t=fetchFrame(k+3);
+  float theta=position.y;
+  float u=b.w; float r=c.w;
+  float style=spec.x, id=spec.z;
+  float v=theta*6.28318530718;
+  float rr=r;
+  float endFade=smoothstep(0.,.04,min(t.w,1.-t.w));
+  vec3 n=cos(v)*a.xyz+sin(v)*b.xyz;
+  vec3 B=-sin(v)*a.xyz+cos(v)*b.xyz;
+  vec3 T=t.xyz;
+  float tip=position.z;
+  if(style==1.){
+    rr*=1.045+.034*sin(7.*v+.48*u+.33*sin(.4*u+id))+.016*sin(14.*v+.39*u);
+    n=normalize(n+.11*sin(7.*v+.48*u)*B);
+  }else if(style>1.5){
+    float f=spec.y*u*1.93;
+    rr*=.962+.048*cos(3.*v+f)-.014*cos(6.*v+2.*f);
+    n=normalize(n+.12*sin(3.*v+f)*B);
+  }else{
+    rr*=1.+.009*cos(10.*v+2.9*u)+.008*cos(10.*v-2.9*u);
+  }
+  vec3 radial=cos(v)*a.xyz+sin(v)*b.xyz;
+  vec3 lateral=normalize(vec3(-T.y,T.x,.00001));
+  float flag=floor(-spec.w+.0001);
+  if(style==1.) {
+    float widening=.145;
+    if(flag==1.)widening=1.78+.52*cos(t.w*3.);
+    if(flag==2.)widening=.36;
+    if(flag==3.)widening=.91-.48*sin(t.w*3.14159265);
+    if(flag==1.)rr*=1.-.67*(1.-smoothstep(.0,.16,t.w));
+    radial+=widening*dot(lateral,radial)*lateral;
+    n=normalize(n-dot(lateral,n)*(widening/(1.+widening))*lateral);
+  }
+  if(spec.w>0. || fract(abs(spec.w))>.001){
+
+    float f=spec.w>0.?spec.w:fract(-spec.w)*2.5;
+    float wind=sin(u*.93+f*9.)*.32+sin(u*.37+f*77.)*.24;
+    float phi=v+.045*wind;
+    radial+=cos(phi)*a.xyz+sin(phi)*b.xyz-(cos(v)*a.xyz+sin(v)*b.xyz);
+    rr*=1.+(.012+.075*pow(max(0.,sin(u*.53+f*71.)),4.))*(.7+f);
+    if(style==1.)rr*=1.+.11*(1.-endFade)*f;
+  }
+  vec3 pos=c.xyz+radial*rr*(1.-abs(tip));
+  if(abs(tip)>.5)n=T*sign(tip);
+  vec4 world=modelMatrix*vec4(pos,1.);
+  vWorld=world.xyz;
+  vec4 eye=viewMatrix*world;
+  vPos=eye.xyz;
+  vN=normalMatrix*n; vT=normalMatrix*T; vB=normalMatrix*B;
+  vColor=tint;
+  vUV=vec4(theta,u,r,t.w);
+  vKind=vec4(style,flag==4.?99.:spec.y,spec.z,a.w);
+  gl_Position=projectionMatrix*eye;
+}`
+const basicVertex=`
+varying vec3 vColor,vN,vT,vB,vPos,vWorld;
+varying vec4 vUV,vKind;
+uniform vec3 tint;
+uniform float style,sceneUnit;
+void main(){
+  vec4 world=modelMatrix*vec4(position,1.);
+  vec4 eye=viewMatrix*world;
+  vPos=eye.xyz;vWorld=world.xyz;
+  vN=normalMatrix*normal;
+  vT=normalMatrix*vec3(0.,1.,0.);
+  vB=normalMatrix*vec3(1.,0.,0.);
+  vUV=vec4(uv,sceneUnit,0.);
+  vKind=vec4(style,1.,-1.,0.);vColor=tint;
+  gl_Position=projectionMatrix*eye;
+}`
+const base=`
+varying vec3 vColor,vN,vT,vB,vPos,vWorld;
+varying vec4 vUV,vKind;
+uniform float sceneUnit, shadowStep, trace, strand, diagram, heat, time;
+uniform vec3 lightDir;
+uniform sampler2D shadowMapLocal;
+uniform mat4 lightVP;
+uniform int pass;
+#define PI 3.141592653589793
+#define TWO 6.283185307179586
+float sq(float x){return x*x;}
+float hash(vec2 p){
+  vec3 q=fract(vec3(p.xyx)*vec3(.1031,.11369,.13787));
+  q+=dot(q,q.yzx+19.19);
+  return fract((q.x+q.y)*q.z);
+}
+float noise(vec2 p) {
+  vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
+}
+float band(float x,float harmonics){
+  float w=fwidth(x)*harmonics;
+  return .5+.5*cos(TWO*x*harmonics)*(1.-smoothstep(.16,.64,w));
+}
+float castShadow(vec3 w,vec3 n){
+  vec3 proj=(lightVP*vec4(w+n*sceneUnit*.047,1.)).xyz*.5+.5;
+  float bias=.00013+.00023*(1.-abs(dot(n,lightDir)));
+  float shade=0.;
+  float radius=max(1.3*shadowStep,sceneUnit*.0034);
+  for(int j=0;j<12;j++){
+    float j1=float(j)+.5;
+    vec2 d=vec2(cos(j1*2.4),sin(j1*2.4))*sqrt(j1/12.);
+    float closest=textureLod(shadowMapLocal,proj.xy+d*radius,0.).x;
+    shade+=smoothstep(bias,bias+.00028,proj.z-closest);
+  }
+  return 1.-.79*shade/12.;
+}
+vec3 bump(vec3 n,vec3 pos,float h,float limit){
+  vec3 dx=dFdx(pos), dy=dFdy(pos);
+  vec3 r1=cross(dy,n),r2=cross(n,dx);
+  float det=dot(dx,r1);
+  vec3 grad=(dFdx(h)*r1+dFdy(h)*r2)*sign(det)/max(abs(det),1e-10);
+  grad/=1.+length(grad)*limit;
+  return normalize(n-grad);
+}
+vec3 strandColor(float k) {
+  float t=mod(k,6.);
+  return t<.5 ? vec3(.87,.36,.19) : t<1.5 ? vec3(.09,.53,.56) :
+    t<2.5 ? vec3(.96,.69,.22) : t<3.5 ? vec3(.44,.33,.61) :
+    t<4.5 ? vec3(.25,.52,.31) : vec3(.71,.22,.36);
+}
+`
+const fragment =base+`
+void main() {
+  if(pass==1){gl_FragColor=vec4(1.);return;}
+  float kind=vKind.x,id=vKind.z;
+  vec3 col=vColor, N=normalize(vN), T=normalize(vT);
+  if(!gl_FrontFacing)N=-N;
+  vec3 N0=N;
+  float theta=vUV.x, s=vUV.y, r=vUV.z;
+  float eta=theta*6.283185;
+  float height=0., detail=1.,gloss=.19,rough=32.,aniso=0.;
+  float specGain=1.;
+  vec2 tex=vUV.xy;
+  float speckle=hash(floor(gl_FragCoord.xy));
+  if(kind<.5){
+    // 两族逆向的编织纱。跨格后覆盖次序翻转，纱内还有顺向纤维。
+    float A=theta*10.+s*.983;
+    float B=theta*10.-s*.983;
+    float xa=fract(A+.5)-.5,xb=fract(B+.5)-.5;
+    float va=cos(PI*A), vb=cos(PI*B);
+    float top=smoothstep(-.13,.13,va*vb+.37*(abs(va)-abs(vb)));
+    float q=mix(xb,xa,top);
+    float broad=mix(abs(vb),abs(va),top);
+    float under=mix(abs(va),abs(vb),top);
+    float ridge=sqrt(max(0.,broad))*(1.-.12*(1.-under));
+    float fiber=mix(band(B+.035*sin(s*2.),6.),band(A+.027*cos(s*2.51),6.),top);
+    float noisy=mix(noise(vec2(B*17.,A*.99)),noise(vec2(A*17.,B*.99)),top);
+    float wear=.5+.5*noise(vec2(floor(A+.5),floor(B+.5)));
+    height=r*(.043*ridge+.007*fiber+.004*noisy);
+    detail=.68+.28*ridge+.083*fiber+.092*noisy+.09*wear-.07;
+    detail=1.+(detail-1.)*(1.-.8*smoothstep(.39,1.1,fwidth(A)+fwidth(B)));
+    gloss=.235;rough=42.;
+    float edge=min(vUV.w,1.-vUV.w) * max(1.,fwidth(s)/max(1e-9,fwidth(vUV.w))) * .017;
+    if(edge<.022 && id>=0. && vKind.y<90.){
+      float edgeW=smoothstep(.0,.003,edge)*(1.-smoothstep(.018,.022,edge));
+      float groove=band(s*6.5,1.);
+      height=mix(height,groove*r*.016,edgeW);
+      col=mix(col,mix(col,vec3(.165,.103,.067),.73)*(.89+.22*groove),edgeW);
+    }
+  }else if(kind<1.5){
+    // 发束的主高光由切线决定。细缕有各自的色差与弯曲相位。
+    float strandUV=theta*182.+vKind.y*s*1.12+1.33*sin(eta*3.+s*.42)+.81*sin(s*.51+eta*11.);
+    float fine=band(strandUV,1.);
+    float coarse=noise(vec2(strandUV*.23,s*.042));
+    float mid=noise(vec2(strandUV*1.7,s*.057));
+    float split=.5+.5*cos(eta*13.+s*.44+1.22*coarse);
+    float fade=1.-smoothstep(.33,1.22,fwidth(strandUV));
+    height=r*(.008*coarse+.006*split+.0045*(.73*mid+.51*fine)*fade);
+    detail=(.54+.53*coarse+.29*split)*(.67+.41*mid+.28*fine);
+    detail=mix(detail,1.+(coarse-.5)*.44,.57*(1.-fade));
+    aniso=.88;gloss=.325;rough=69.;
+    specGain=.55+mid*.66+fine*.25;
+  }else if(kind<4.5){
+    // 多股合捻的棉线、织纱和光泽较强的绣线。
+    float u=theta*3.+s*.307*vKind.y;
+    float rib=1.-pow(1.-band(u,1.),2.);
+    float thin=theta*(kind>3.5?96.:79.)+s*2.3*vKind.y+1.3*sin(u*TWO)+.37*sin(eta*13.+s);
+    float a=band(thin,1.),b=noise(vec2(thin*2.,s*.7));
+    float twirl=band(u+.06*cos(eta+s),6.);
+    height=r*(.013*twirl+.026*sqrt(rib)+.005*(a+b));
+    detail=.71+.2*sqrt(rib)+.087*a+.082*b+.099*twirl;
+    aniso=kind>3.5?.58:.16;
+    gloss=kind>3.5?.37:.146;rough=kind>3.5?51.:28.;
+  }else if(kind<5.5){
+    float grain=noise(vec2(tex.x*171.+1.2*sin(tex.y*9.+tex.x*31.),tex.y*4.6));
+    float bands=noise(vec2(tex.x*26.+.31*sin(tex.y*6.),tex.y*2.3));
+    detail=.72+.24*grain+.32*bands;gloss=.12;rough=29.;
+    height=sceneUnit*(.02*grain+.018*bands);
+  }else if(kind<6.5){
+    vec2 uv=vec2(tex.x*19.+tex.y*3.15,tex.y*8.-tex.x*6.7);
+    float a=abs(cos(PI*uv.x)),b=abs(cos(PI*uv.y));
+    float v=mix(a,b,smoothstep(-.14,.14,cos(PI*uv.x)*cos(PI*uv.y)));
+    detail=.74+.41*sqrt(v)+.13*band(uv.x,6.);
+    height=.044*r*v;gloss=.13;
+  }else if(kind<7.5){
+    float edge=band(tex.y*8.,1.);
+    detail=.89+.22*edge;gloss=.4;rough=54.;
+    height=.03*r*edge;
+  }else{
+    float f=tex.x*193.;
+    detail=.87+.23*band(f,1.);
+    height=.012*r*detail;
+  }
+  if(id>=0.){
+    if(diagram>.5) {col=strandColor(id);detail=mix(1.,detail,.35);gloss*=.49;}
+    if(heat>.5){
+      float f=vKind.w;
+      col=mix(vec3(.79,.78,.66),f>0.?vec3(.89,.153,.077):vec3(.05,.42,.69),smoothstep(.001,.061,abs(f)));
+    }
+    if(strand>=0.){
+      if(abs(strand-id)>.35)col=mix(col*vec3(.61,.69,.68),vec3(.71,.71,.66),.72);
+      else{
+        float x=vUV.w;
+        float live=smoothstep(x-.007,x+.007,trace);
+        col=mix(vec3(.45,.445,.39),mix(col,vec3(.96,.40,.106),.76),live);
+        col=mix(col,vec3(1.,.85,.26),1.-smoothstep(.002,.013,abs(x-trace)));
+      }
+    }
+  }
+  N=bump(N,vPos,height,.85);
+  vec3 V=vec3(0.,0.,1.),L=lightDir,H=normalize(V+L);
+  float vis=castShadow(vWorld,N0);
+  float baseDiff=max(.0,dot(N,L));
+  float hemi=.5+.5*N.y;
+  float rim=pow(1.-clamp(dot(V,N),0.,1.),3.);
+  vec3 ambient=mix(vec3(.336,.297,.276),vec3(.54,.558,.603),hemi);
+  vec3 diffuse=ambient+vec3(.665,.639,.598)*baseDiff*vis;
+  float shine=pow(max(.0,dot(N,H)),rough);
+  float dotT=dot(T,H);
+  float ks=pow(max(0.,1.-sq(dotT+.117)),52.)+.48*pow(max(0.,1.-sq(dotT-.255)),29.);
+  float spec=mix(shine,ks*(.32+.68*baseDiff),aniso);
+  vec3 color=col*detail*diffuse+vec3(1.,.96,.875)*gloss*spec*specGain*vis;
+  if(kind==1.)color+=vec3(.18,.095,.046)*pow(1.-dotT*dotT,15.)*(.35+.65*baseDiff)*vis;
+  color+=(.028+.029*baseDiff)*rim;
+  color+=(speckle-.5)*.026;
+  gl_FragColor=vec4(clamp(color,0.,1.),1.);
+}`
+const fuzz =base+`
+void main(){
+  if(pass==1)discard;
+  float f=hash(floor(gl_FragCoord.xy));
+  vec3 color=vColor*(.96+.49*f)+vec3(.04+.031*f);
+  gl_FragColor=vec4(color,vKind.x==1.?.29:.19);
+}`
+
+// 绣底采用正反相反的平纹贴面，绣线单独建模，穿孔点维持零高度。
+const linen=base+`
+uniform vec2 clothSize;
+void main(){
+  vec2 q=vUV.xy;
+  vec2 uv=q*clothSize*7.62;
+  float fray=max(.0,.5-min(min(uv.x,clothSize.x*7.62-uv.x),min(uv.y,clothSize.y*7.62-uv.y)));
+  if(fray>.0&&hash(floor(uv*10.))<fray)discard;
+  if(pass==1){gl_FragColor=vec4(1.);return;}
+  vec2 p=uv+.075*(vec2(noise(uv*.53),noise(uv*.38+3.))-.5);
+  float a=cos(PI*p.x),b=cos(PI*p.y);
+  float s=gl_FrontFacing?1.:-1.;
+  float top=smoothstep(-.1,.1,s*a*b+.18*(abs(a)-abs(b)));
+  float cover=mix(abs(b),abs(a),top);
+  float grain=mix(band(p.y,6.),band(p.x,6.),top);
+  float h=.014*cover+.003*grain;
+  vec3 n=bump(s*normalize(vN),vPos,h,.81);
+  float visible=castShadow(vWorld,s*vN);
+  vec3 baseColor=mix(vec3(.898,.829,.715),vec3(.919,.861,.747),top);
+  vec3 c=baseColor*(.835+.16*sqrt(cover)+.042*grain+.067*(noise(uv*4.)-.5));
+  c*=.578+.475*max(0.,dot(n,lightDir))*visible;
+  gl_FragColor=vec4(c,1.);
+}`
+const quad=`
+varying vec2 q;
+void main(){q=uv;gl_Position=vec4(position.xy,0.,1.);}
+`
+const blur=`
+varying vec2 q;
+uniform sampler2D source;
+uniform vec2 delta;
+uniform bool horizontal;
+void main(){
+  vec2 v=vec2(0.);
+  for(int i=-8;i<=8;i++){
+    float x=float(i);
+    vec4 t1=texture2D(source,clamp(q+delta*x,.0001,.9999));
+    vec4 t2=texture2D(source,clamp(q+delta*x*.337,.0001,.9999));
+    vec2 a=horizontal?vec2(t1.a,t2.a):vec2(t1.r,t2.g);
+    v+=a*exp(-.5*x*x/9.);
+  }
+  gl_FragColor=vec4(v*.13357,0.,1.);
+}`
+const composite=`
+varying vec2 q;
+uniform sampler2D beauty,depthTex,blurTex;
+uniform vec2 texel;
+uniform float scale,unitPX,aoPass;
+uniform vec3 paper;
+uniform bool isolated;
+float hash(vec2 p){
+  vec3 q=fract(vec3(p.xyx)*vec3(.1031,.11369,.13787));
+  q+=dot(q,q.yzx+19.19);
+  return fract((q.x+q.y)*q.z);
+}
+float eyeZ(vec2 u){return textureLod(depthTex,u,0.).x*scale;}
+vec3 background(vec2 u,float random){
+  float v=dot(u-vec2(.38,.56),u-vec2(.38,.56));
+  float fade=smoothstep(0.,.12,min(min(u.x,1.-u.x),min(u.y,1.-u.y)));
+  vec3 tone=paper+fade*(vec3(.013,.012,.009)-.033*v);
+  tone+=(random-.5)*.009;
+  vec2 offset=texel*min(unitPX,116.)*vec2(.56,-.76);
+  float contact=texture2D(blurTex,clamp(u-offset*.42,.001,.999)).g;
+  float soft=texture2D(blurTex,clamp(u-offset,.001,.999)).r;
+  return tone*(1.-vec3(.21,.238,.255)*soft-vec3(.123,.146,.162)*contact);
+}
+float ao(float random){
+  float z=eyeZ(q);
+  if(z>scale-.01)return 1.;
+  float radius=clamp(unitPX*2.42,7.,155.);
+  float ax=z-eyeZ(q+vec2(texel.x,0.)),bx=eyeZ(q-vec2(texel.x,0.))-z;
+  float ay=z-eyeZ(q+vec2(0.,texel.y)),by=eyeZ(q-vec2(0.,texel.y))-z;
+  vec3 n=normalize(vec3(abs(ax)<abs(bx)?-ax:-bx,abs(ay)<abs(by)?-ay:-by,1.));
+  float occ=0.;
+  float phase=random*6.2831853;
+  for(int i=0;i<18;i++){
+    float u=(float(i)+.64)/18.;
+    float a=phase+float(i)*2.399963;
+    vec2 d=vec2(cos(a),sin(a))*max(1.3,radius*u*u);
+    float dz=z-eyeZ(q+d*texel);
+    vec3 v=vec3(d,dz);
+    float r=length(v);
+    occ+=max(0.,dot(v,n)/max(.01,r)-.09)*(1.-smoothstep(radius*.38,radius*1.35,r));
+  }
+  return 1.-min(.59,occ*(2.4/18.));
+}
+void main(){
+  vec4 t=texture2D(beauty,q);
+  float random=hash(gl_FragCoord.xy);
+  vec3 bg=background(q,random);
+  float occ=1.;
+  if(t.a>.01&&aoPass>.5)occ=ao(random);
+  vec3 rgb=t.rgb*occ+bg*(1.-t.a);
+  if(isolated)gl_FragColor=vec4(t.rgb*occ,t.a);
+  else gl_FragColor=vec4(rgb,1.);
+}`
+root.FiberShaders={vertex,basicVertex,fragment,fuzz,linen,quad,blur,composite}
+})(globalThis)
