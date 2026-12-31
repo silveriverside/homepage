@@ -1,5 +1,7 @@
 # 折叠研究
 
+[打开交互记录](index.html)　·　[研究问题与接续位置](研究问题.md)　·　[在线阅读](https://silveriverside.github.io/homepage/docs/折叠研究/index.html)
+
 一块看起来已经折好的材料，能否从指定的起点到达这里？换一种路径，留下的层序、接触和形状有什么不同？
 
 [同一条链的两种走法](../../assets/14-chain-clocks/index.html?step=61)　·　[折面里的伸缩](../../assets/13-sheet-relaxation/index.html?end)　·　[一纸成鹤](../../assets/12-paper-crane/index.html)　·　[折叠的能谷](../../assets/11-fold-landscape/index.html)　·　[纸的次序](../../assets/10-paper-layers/index.html)　·　[17 件成形演示](../../assets/09-fold-motion/index.html)　·　[基线复核](00-面内形变.md)　·　[原始统计](09-基线.csv)
@@ -35,3 +37,6 @@
 2. 起始材料、边界条件、参数、样本、随机种子和复查入口。
 3. 数值观察、对照实验、视觉检查和未验证部分。保留反例，修订时记录旧结果。
 4. 下一轮优先处理最影响结论的缺口。给出能判断改进是否成立的指标。
+
+
+仓库根目录用 `node docs/折叠研究/test.cjs --all` 打开每个对照画面。`--live` 改为检查已部署页面。脚本需要仓库约定的 Playwright 路径。阅读和操作模型本身不需要安装工具。
