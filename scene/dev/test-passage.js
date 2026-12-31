@@ -181,7 +181,7 @@ async function main(){
         await at(p,.17,false);
       }
       await p.mouse.up();
-      const land=await at(p,36);
+      const land=await at(p,42);
       check('正常模式停在窗台，保留访客画的一笔',land.landed&&land.ink>10,land.ink);
       await p.mouse.click(580,436);
       const turning=await at(p,1.42);
@@ -449,7 +449,7 @@ async function main(){
       const p=await open('at=0&tour=1&pick=self&note=sg',false,true);
       await listen(p);
       const opening=(await info(p)).state;
-      const end=await at(p,116);
+      const end=await at(p,122);
       check('花心回到开头的构图',dist(opening.flower.slice(0,2),end.head.slice(0,2))<.018,[opening.flower,end.head]);
       await p.locator('#audio').click();
       check('回到花园还能关掉声音',!(await info(p)).audio.on);
@@ -457,7 +457,7 @@ async function main(){
       await finish(p);
     }
     {
-      const p=await open('at=48&embed=1',true);
+      const p=await open('at=54&embed=1',true);
       const start=(await info(p)).state;
       await p.mouse.move(242,649);await p.mouse.down();
       await p.mouse.move(143,606);

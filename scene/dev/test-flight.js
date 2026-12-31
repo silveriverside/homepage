@@ -187,7 +187,7 @@ async function main() {
         const line = await run(p,.25);
         result.push(line);
         if (steps === 1) {
-          const book = await run(p,31,true);
+          const book = await run(p,37,true);
           check('只有一次移动的快笔也能落到书上', line.stroke >= 3 && onSheet(book) && book.ink === line.stroke);
         }
         await finish(p);
@@ -206,7 +206,7 @@ async function main() {
       check('轻点轻微滑动只算一次', s.released === 3);
       const lake = await run(p,5.21);
       check('主动放飞后可以提前看水', lake.pan === 1 && lake.lake !== null);
-      const end = await run(p,40,true);
+      const end = await run(p,46,true);
       check('提前放飞也能跟着同一粒种子落下', onSheet(end));
       await finish(p);
     }
@@ -244,7 +244,12 @@ async function main() {
       await p.mouse.up();
       const up = await run(p,.74);
       check('放开后回到风里', Math.abs(up.steer[0]) < .06 && up.speed > 1.1 && up.rising > 0);
-      const win = await run(p,8.27,true);
+      // 上升后留四五秒从高处看过旧屋和后山，再随风回落。
+      const high = await run(p,3.35,true);
+      check('弧廊、后山土层、铜环和同一粒种子同框',
+        high.eye[1]>12 && high.visibleHouse && inView(high) && [high.hill,high.ring,high.arch,high.window]
+          .every(p=>p.every(x=>Math.abs(x)<1)), [high.eye,high.hill,high.ring,high.arch,high.window]);
+      const win = await run(p,10.34,true);
       check('回水在入窗前安静下来', win.peak===0);
       check('窗扇已开，种子仍在画内', win.air > .83 && inView(win),win.flight);
       const at = await run(p,5.2,true);
@@ -256,7 +261,7 @@ async function main() {
       await finish(p);
     }
     {
-      const p = await open(file + '?at=45&embed=1&q=low', phone, true);
+      const p = await open(file + '?at=51&embed=1&q=low', phone, true);
       const s = await info(p);
       const ui = await p.evaluate(() => {
         const c = document.querySelector('#stage');
@@ -286,7 +291,7 @@ async function main() {
       check('模拟单指横向操纵和松开', first.steer[0] > .59 && inView(first) && Math.abs(back.steer[0]) < .03, first.steer[0]);
       const travel = await p.evaluate(() => {
         let minY = Infinity, max = 0;
-        for (let i=0;i<215;i++) {
+        for (let i=0;i<296;i++) {
           __stage.advance(.08333333333333333,{ fps:60, draw:false });
           const s = __stage.info().state;
           minY = Math.min(minY,s.foot[1]);
@@ -304,7 +309,7 @@ async function main() {
       // 距窗台一样远时，桌面机位已被外墙包住，竖屏的下沿还可能露出水。
       const p = await open(http + '?set=a6-flight&at=0&q=low',size);
       const s = await p.evaluate(()=>{
-        for (let i=0;i<600 && __stage.info().state.flight < 14.89;i++) __stage.advance(1/30,{fps:60,draw:false});
+        for (let i=0;i<860 && __stage.info().state.flight < 14.89;i++) __stage.advance(1/30,{fps:60,draw:false});
         __stage.advance(0);
         return __stage.info();
       });
@@ -338,7 +343,7 @@ async function main() {
       const s = await run(p,31.9,true);
       check('系统减少动态效果可在中途切换，降低摆幅与上升加速',
         first.motion<.26 && full.motion>.98 && (await info(p)).motion<.26 && inView(s) && s.speed<1.13);
-      const hold = await run(p,13,true);
+      const hold = await run(p,19,true);
       check('弱动态竖屏仍然能落书',onSheet(hold) && inView(hold));
       await finish(p);
     }

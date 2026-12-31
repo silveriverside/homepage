@@ -3,7 +3,7 @@ import { Batch, V, random, TAU, smooth } from '../../lib/geometry.js';
 
 // 谷口两边的台地来自同一套砂岩。每层保留相同的裂隙，只有冲蚀程度不同。
 // 湖边的家是唯一亮窗，大的负形留给日轮、飞絮和远去的水道。
-export function* valley(scene,lite){
+export function* valley(scene,lite,reverse=false){
   const rng=random(829),rock=new Batch(true),garden=new Batch(true);
   const ink=[],strata=[],streams=new Batch();
   function pen(a,b,fine=false){
@@ -11,7 +11,7 @@ export function* valley(scene,lite){
   }
   const basic=()=>new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true});
   // 左右山壁之间留出几条交错的天际线，远处岩层染成杏色。
-  for(let i=0;i<4;i++){
+  for(let i=0;!reverse&&i<4;i++){
     const z=-56-17*i;
     const edge=x=>{
       const b=Math.abs(x*.021-.193);
@@ -30,6 +30,8 @@ export function* valley(scene,lite){
     }
   }
   function mesa(x,z,h,r,seed){
+    // 飞升朝另一面看。身后的石柱不会入画，远山由第一幕原来的画板接上。
+    if(reverse && (z < -39 || x < -27 || x===-18 || x===-21 || x>22))return;
     const count=lite ? 35 : 55,rand=random(seed);
     const radii=Array.from({length:count},()=>rand());
     const tilt=(rand()-.5)*1.39;
@@ -107,7 +109,8 @@ export function* valley(scene,lite){
     }
   }
   aqueduct(V(8.99,4.48,-38.5),V(15,4.95,-23.85),5,1.77);
-  aqueduct(V(-11,4.89,-59.5),V(10.2,4.58,-39.65),7,1.89);
+  if(reverse) aqueduct(V(-18.4,5.61,-23.9),V(10.2,4.58,-39.65),8,2.07);
+  else aqueduct(V(-11,4.89,-59.5),V(10.2,4.58,-39.65),7,1.89);
   // 半埋在高花台里的古老观天环，外弧的洞口透出背后的天空。
   const wheel=(a,r,d=0)=>V(16.18+r*Math.cos(a),9.01+r*Math.sin(a),-22.9+1.06*Math.cos(a)+d);
   for(let j=0;j<102;j++){
@@ -162,7 +165,7 @@ export function* valley(scene,lite){
   grove(-21,5.63,-22.7,1.36,13);
   grove(-24.21,5.37,-22,.85,47);
   grove(12.37,3.42,-24,.72,61);
-  for(let i=0;i<860;i++){
+  if(!reverse) for(let i=0;i<860;i++){
     const x=rng()*80-40,z=-43-rng()*7;
     const r=.21+rng()*1.28,y=-3.56+1.5*Math.sin(.28*x)+.6*Math.sin(1.41*x);
     garden.rock(i%3 ? 0x328484 : 0x537891,x,y,z,r,r*1.7,r);
@@ -210,5 +213,6 @@ export function* valley(scene,lite){
   return t=>{
     clock.value=t;
     flight.position.set(.76*(t-15),.38*Math.cos(t*1.23),0);
+    if(reverse)flight.position.add(V(9,-3.4,21));
   };
 }

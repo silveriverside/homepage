@@ -306,7 +306,18 @@ void main() {
     col += vec3(.18,.096,.027) * layer * traceLight;
     col = mix(col, vec3(1.,.734,.31) * (.74 + .38 * b + .28 * shine), hair * traceLight);
   }
-  gl_FragColor = vec4(col, 1.);
+  // 飞高时透过雾去看最远那段水面。到画板的水线以前先散开。
+  float remoteness=length(p-cameraPosition.xz);
+  float skyLine=aloft*smoothstep(113.,261.,remoteness);
+  if(aloft>.01){
+    float fogWave=n(vec2(uv.x*9.3+time*.024,uv.y*92.6));
+    float flatStroke=n(vec2(p.x*.21+time*.23,p.y*2.11+time*.17));
+    float along=smoothstep(24.,78.,remoteness)*(1.-skyLine);
+    col+=vec3(.027,.036,.047)*smoothstep(.78,1.,flatStroke)*along*aloft;
+    col=mix(col,vec3(.066,.094,.119),.48*skyLine*fogWave);
+    skyLine=clamp(skyLine+.24*skyLine*(1.-skyLine)*(fogWave-.5),0.,1.);
+  }
+  gl_FragColor = vec4(col, 1.-skyLine);
   #include <colorspace_fragment>
 }`;
 

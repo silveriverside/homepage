@@ -111,6 +111,7 @@ export function soundscape(context) {
       }
     } else if(place==='flight') {
       if(here(2.17)||here(7.15)||here(11.81))swish(t,625,2.43,.19,.11);
+      if(here(5.91))swish(t,383,3.33,.25,.34);
       if(here(14.33))action('lamp',t);
       if(here(16.94))sample(t,.29,.53,.48,.25,1.63);
     } else if(place==='book'){
