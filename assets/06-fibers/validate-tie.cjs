@@ -229,12 +229,75 @@ function structure(s,placed){
   if(['carrick','sheet','bowline','figure-loop'].includes(id))assert.deepEqual(proj.code,projection(new Simulation(create(id))).code)
 }
 const {slipTrial}=require('./tie-plans.js')
+// 单结与活结共用同一只初始绳圈。在两个夹持位置之间沿绳取边界，
+// 用中心点和边界组成一张仅供检验的三角扇。它对绳不施力。
+function aperture(s,g,traces,step){
+  const p=s.p
+  const material=h=>h.i+h.v
+  const first=material(g.all[1]),last=material(g.all[4])
+  const tip=material(g.all[g.count-1])
+  const active=material(g.all.slice(0,g.count).find(h=>h.role===3))
+  let cx=0,cy=0,cz=0
+  for(let j=first*3;j<=last*3;j+=3){
+    cx+=p[j];cy+=p[j+1];cz+=p[j+2]
+  }
+  const n=last-first+1
+  cx/=n;cy/=n;cz/=n
+  for(const v of (tip===active?[active]:[active,tip])){
+    const name=v===active?'work':'short'
+    const trace=traces[name]??(traces[name]={z:null,through:[]})
+    const x=p[v*3]-cx,y=p[v*3+1]-cy,z=p[v*3+2]-cz
+    let side=null,gap=Infinity
+    for(let i=first;i<=last;i++){
+      const a=i*3,b=(i===last?first:i+1)*3
+      const u=p[a]-cx,w=p[a+1]-cy,r=p[a+2]-cz
+      const h=p[b]-cx,k=p[b+1]-cy,t=p[b+2]-cz
+      const det=u*k-w*h
+      if(abs(det)>1e-12){
+        const f=(x*k-y*h)/det,l=(u*y-w*x)/det
+        if(f>=0&&l>=0&&f+l<=1)side=z-f*r-l*t
+      }
+      const dx=h-u,dy=k-w,dz=t-r
+      gap=min(gap,pointTo(u-x,w-y,r-z,dx,dy,dz,dx*dx+dy*dy+dz*dz+1e-20))
+    }
+    if(side!==null&&trace.z!==null&&(trace.z>=0)!==(side>=0)){
+      trace.through.push({step,back:side<0,ratio:sqrt(gap)/(2*s.unit)})
+    }
+    trace.z=side
+  }
+}
+function clipCheck(s,g,out){
+  // 相邻夹持点之间应留出与折弯相符的弧长，避免把余绳挤成连续的小折。
+  let prev=0,bend=0
+  for(let i=1;i<g.count;i++){
+    const a=g.all[i-1],b=g.all[i]
+    const arc=s.arcs[b.i]+s.len[b.i]*b.v
+    const chord=hypot(b.x-a.x,b.y-a.y,b.z-a.z)
+    assert.ok(arc>prev)
+    const fraction=chord/(arc-prev)
+    out.minChord=min(out.minChord,fraction)
+    out.maxChord=max(out.maxChord,fraction)
+    prev=arc
+  }
+  const p=s.p
+  for(let i=1;i<s.n-1;i++){
+    for(let k=i*3;k<i*3+3;k++){
+      const diff=(p[k+3]-p[k])/s.len[i]-(p[k]-p[k-3])/s.len[i-1]
+      bend+=diff*diff
+    }
+  }
+  out.count++
+  out.maxBend=max(out.maxBend,bend)
+  out.bend+=bend
+}
 function inspect(id,unfasten=false,weighted=process.argv.includes('--weight')){
   const p=make(id),formed=round((p.end??(id==='butterfly'?17.08:6.7))/STEP)
   if(unfasten)slipTrial(p)
   p.weighted=weighted
   const r=new Tying(p),s=r.sim,survey=new Survey(s)
   const initial=s.p.slice()
+  const traces={}
+  const clip=p.method==='grip'?{minChord:Infinity,maxChord:0,bend:0,maxBend:0,count:0}:null
   const until=round((unfasten?12:p.seconds)/STEP)
   const item=items[ids.indexOf(id)]
   const stages=p.phases
@@ -244,6 +307,10 @@ function inspect(id,unfasten=false,weighted=process.argv.includes('--weight')){
   for(let k=0;k<=r.total;k++){
     if(k)r.step()
     survey.step()
+    if(clip&&k<800){
+      clipCheck(s,r.grips,clip)
+      if(k>=336)aperture(s,r.grips,traces,k)
+    }
     if(k===formed)check=structure(s,true)
     if(k===until)structure(s,false)
     if(k===round(4.18/STEP)&&id==='reef')assert.equal(projection(s).records.length,3)
@@ -256,6 +323,15 @@ function inspect(id,unfasten=false,weighted=process.argv.includes('--weight')){
     assert.equal(projection(s).records.length,0)
   }
   const out={id,seconds:r.total*STEP,steps:r.total,n:s.n,stages:stages.length,check,...survey.result()}
+  if(clip){
+    assert.ok(clip.minChord>.68&&clip.maxChord<1.02&&clip.maxBend<3,JSON.stringify(clip))
+    const events=traces.work.through
+    assert.ok(events.length===1&&events[0].back&&events[0].ratio>2,JSON.stringify(traces))
+    assert.ok(events[0].step>=stages[2].frame&&events[0].step<stages[3].frame)
+    if(id==='slip')assert.deepEqual(traces.short.through,[])
+    out.aperture=events[0]
+    out.grip={minChord:clip.minChord,maxChord:clip.maxChord,meanBend:clip.bend/clip.count,maxBend:clip.maxBend}
+  }
   if(unfasten)out.id+='-release'
   const why=()=>JSON.stringify(out)
   if(process.argv.includes('--json'))console.log(JSON.stringify(out,(k,v)=>typeof v==='number'?Number(v.toFixed(6)):v))
