@@ -1,0 +1,1309 @@
+<!doctype html><html lang="zh-Hans"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>松开的次序 · 折叠研究 09</title>
+<style>
+:root{--paper:#f7f5ee;--ink:#282924;--muted:#6a675f;--line:#26241c2a;--warm:#9a4125;--dark:#283f3e;--cold:#175e68;--display:"Songti SC",STSong,SimSun,serif}
+*{box-sizing:border-box}html,body{margin:0;height:100%;color:var(--ink);background:var(--paper)}
+body{font:14px/1.6 "Microsoft YaHei","PingFang SC",sans-serif;display:grid;grid-template-rows:auto 1fr;height:100dvh}
+button,select,input{font:inherit;color:inherit;cursor:pointer}button,select{padding:.43em .91em;border-radius:6px;background:transparent;border:1px solid var(--line)}
+button:hover,select:hover{background:#fffcf7;border-color:#2829249e}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--warm);outline-offset:2px}
+button[aria-pressed=true],#play{background:var(--ink);color:var(--paper);border-color:transparent}
+input{accent-color:var(--dark);touch-action:none;min-width:0;margin:0;width:100%;height:20px}
+h1,h2,h3,p,dl,dt,dd{margin:0}
+h1,h2{font:600 27px/1.3 var(--display);letter-spacing:.08em}
+.hud[hidden],[hidden],.embed .hud{display:none!important}
+.row,header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{height:72px;gap:16px;padding-inline:clamp(18px,3vw,60px);border-bottom:1px solid var(--line)}
+header h1{margin-right:auto}header .over{color:var(--warm);letter-spacing:.14em;font-size:12px}
+header select{border:0;border-bottom:1px solid var(--line);border-radius:0;padding-inline:.36em}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(332px,28vw,455px);min-height:0}
+#lab{display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0;min-height:0}
+#stage{position:relative;touch-action:none;overflow:hidden;isolation:isolate;background:#e8e4de;user-select:none}
+#stage canvas{position:absolute;width:100%;height:100%;inset:0;display:block}
+#paper{cursor:grab}#paper:active{cursor:grabbing}#overlay{pointer-events:none}
+#stage .float{position:absolute;display:flex;align-items:center;background:#faf8f1e6;border-radius:30px;padding:.39em .98em;font-size:12px;box-shadow:0 2px 6px #3a312615;gap:12px;z-index:2}
+#names{left:18px;top:17px}#names i,#specimen b{font-style:normal;font-weight:600;font-family:Georgia,serif;font-size:15px;color:var(--warm)}
+#names i:nth-child(2),#names span+span i{color:var(--cold)}
+#reset{right:18px;top:17px}#legend{bottom:14px;left:18px}
+#legend span:before{content:"";display:inline-block;vertical-align:0;width:9px;height:9px;background:#bd4826;margin-right:5px;border-radius:2px}
+#legend span:first-child:before{background:#176776}
+#transport{padding:22px clamp(20px,2.5vw,46px) 27px;border-top:1px solid var(--line)}
+#phase{font:600 19px/1.4 var(--display);letter-spacing:.04em;min-width:5em}
+#story{color:var(--muted);font-size:13px;line-height:1.75;flex:1}
+#transport .row+.row{margin-top:17px;gap:20px}
+#play,#step{white-space:nowrap;font-size:13px;min-width:64px}
+#step{border-color:#8c402f73;color:var(--warm)}
+#rail{display:grid;flex:1;min-width:0;gap:2px;align-items:center}
+#markers{display:flex;justify-content:space-between;position:relative;height:19px;margin:0 7px}
+#markers button{font-size:12px;border:0;border-radius:0;position:absolute;transform:translateX(-50%);white-space:nowrap;padding:0;color:var(--muted)}
+#markers button:first-child{transform:none}#markers button:last-child{transform:translateX(-100%)}#markers .now{color:var(--warm);font-weight:600}
+#panel{border-left:1px solid var(--line);padding:clamp(17px,2.22vw,44px);display:flex;flex-direction:column;gap:clamp(14px,2.7vh,36px);overflow:auto;justify-content:safe center}
+#options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 13px}
+#options label,.small{font-size:12px;color:var(--muted)}
+#options select{width:100%;font-size:14px;color:var(--ink);padding:.44em .63em;margin-top:4px;background:#faf9f4}
+#drive output{font:20px Georgia,serif;font-variant-numeric:tabular-nums}
+#drive{display:grid;gap:5px}
+#inspect{display:grid;gap:7px;border-top:1px solid var(--line);padding-top:15px}
+#inspect select{font-size:12px;padding:.21em .55em;border-radius:30px}
+#specimen{margin-right:auto}
+#readouts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px}
+#readouts dd{font:clamp(22px,2.15vw,33px)/1.2 Georgia,serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+#readouts dt{font-size:12px;color:var(--muted);margin:5px 0}
+#readouts dl:first-child{color:var(--warm)}
+#graphs{display:grid;gap:12px}
+#tabs{display:flex;border:1px solid var(--line);border-radius:7px;padding:2px;gap:2px}
+#tabs button{flex:1;white-space:nowrap;border:0;padding:.36em .5em;border-radius:4px;font-size:13px}
+#plotBox{height:clamp(146px,23vh,250px);position:relative}
+#plot{position:absolute;inset:0;width:100%;height:100%;display:block}
+#readout{font-size:12px;line-height:1.65;color:var(--muted)}
+dialog{background:var(--paper);color:var(--ink);max-width:min(94vw,573px);padding:clamp(21px,3vw,37px);border-radius:13px;border:1px solid var(--line);max-height:90dvh}dialog::backdrop{background:#18171480}
+dialog p{margin-top:16px;line-height:1.9}dialog h2{font-size:22px}
+#err{position:fixed;z-index:5;inset:22% 10% auto;padding:20px;background:white;color:#86231d}
+.embed,.embed main,.embed #lab,.embed #stage{display:block;height:100dvh;width:100%}
+@media(max-height:770px){header{height:56px}#panel{gap:14px;padding:19px 24px}#options{gap:7px 11px}#inspect{padding-top:10px}#transport{padding-block:16px}#plotBox{height:156px}#transport .row+.row{margin-top:10px}#graphs{gap:8px}}
+@media(max-height:645px) and (min-width:881px){header{height:48px}#panel{padding:12px 20px;gap:9px}#options select{padding:.22em .4em;margin-top:1px}#drive{gap:1px}#plotBox{height:114px}#readouts dd{font-size:20px}#readouts dt{margin:1px 0}#readout{font-size:11px}#inspect{padding-top:5px;gap:4px}#story{font-size:12px}#transport{padding:8px 20px}}
+@media(max-width:1060px){#story{font-size:12px}#transport .row+.row{gap:12px}#options select{font-size:13px}.wide{display:none}}
+@media(max-width:880px) and (orientation:portrait),(max-width:664px){
+ header{height:55px;padding:0 14px;gap:8px}header .over{display:none}header h1{font-size:21px}header select,header button{font-size:12px;padding:.38em .64em}
+ main{grid-template-columns:100%;grid-template-rows:minmax(393px,1fr) auto;overflow:auto}
+ #panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.16fr);overflow:visible;border:0;border-top:1px solid var(--line);padding:12px 15px max(14px,env(safe-area-inset-bottom));gap:12px 16px;align-items:center}
+ #options{grid-column:1;grid-template-columns:100%;gap:7px}#options label{display:flex;gap:5px;align-items:center;white-space:nowrap;font-size:11px}#options select{min-width:0;padding:.32em .36em;margin:0;font-size:12px}
+ #drive{grid-area:2/1;gap:2px}#drive span,#drive label{font-size:11px}#drive output{font-size:16px}
+ #inspect{grid-area:3/1/4/3;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr;gap:6px;padding-top:7px}
+ #inspect .row{flex-direction:column;gap:4px}#inspect select{padding:.15em .4em;width:100%;font-size:11px}
+ #readouts{grid-template-columns:1fr 1fr 1fr;gap:3px}#readouts dt{font-size:11px;margin:0 auto 4px}#readouts dd{font-size:20px}
+ #graphs{grid-area:1/2/3;gap:6px}#tabs button{font-size:11px;padding:.3em}#plotBox{height:122px}#readout{font-size:11px;line-height:1.55;min-height:3.1em}
+ #phase{font-size:15px;min-width:4em}#transport{padding:10px 14px}#story{font-size:11px;line-height:1.6;min-height:3.2em;display:flex;align-items:center}#transport .row+.row{gap:10px;margin-top:6px}
+ #play,#step{min-width:0;padding:.5em .75em;font-size:11px}#markers button{font-size:10px}#stage .float{font-size:10px;padding:.34em .8em;gap:9px}#names,#reset{top:10px}#names,#legend{left:10px}#reset{right:10px}#legend{bottom:8px}#names i{font-size:12px}
+}
+#side{right:86px;top:17px}
+#stage .sample{display:flex;align-items:baseline;position:absolute;gap:.7em;pointer-events:none;color:var(--warm);top:16px;left:clamp(14px,2vw,44px);font-size:13px}
+#stage #paperLabel{top:calc(50% + 10px);color:var(--cold)}
+.sample b{font-weight:500;letter-spacing:.08em}.sample strong{font:26px/1.35 Georgia,serif;font-variant-numeric:tabular-nums}
+#seam{position:absolute;left:3%;width:94%;top:50%;height:1px;background:#58472e29;pointer-events:none}
+.sample em{font-style:normal;color:#575852;font-size:12px}
+#inspect .row,.key{font-size:12px;color:var(--muted)}
+#drive .row{font-size:12px;gap:5px}#drive .duo{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+#drive .duo select{width:100%;margin-top:4px;background:#faf9f4}
+#mode {color:var(--warm)}
+#counter{align-self:end;color:var(--cold);background:#e4ede6;border:1px solid #175e683a;padding:.44em .5em}
+#counter:hover{background:#d2e4df}
+#distribution{height:5px;display:flex;gap:3px}
+#distribution i{flex:1;background:var(--cold)}
+@media(max-width:880px) and (orientation:portrait),(max-width:664px){#counter{font-size:11px;padding:.3em}#options{gap:5px}}
+#readouts dl:nth-child(2){color:var(--cold)}
+#readout{min-height:3.25em}
+#plot{touch-action:none;cursor:crosshair}
+#names{display:none}
+#activity{position:absolute;right:15px;bottom:11px;background:#f7f5eee8;padding:.4em 1em;border-radius:3em;color:#45685d;font-size:12px;pointer-events:none}
+#drive #capacity{margin-top:3px}
+#panel{gap:clamp(12px,2.15vh,31px)}
+#plotBox{height:clamp(127px,20.6vh,254px)}
+#story{line-height:1.64;display:flex;align-items:center;min-height:3.28em}
+@media(max-width:880px) and (orientation:portrait),(max-width:664px){
+ #inspect .row{flex-direction:row}#drive .duo{grid-template-columns:1fr;gap:7px}#drive .duo select{margin:0;min-width:0;padding:.32em .36em;font-size:12px}
+ #panel{gap:8px 13px}#side{right:64px;top:10px}
+ #stage .sample{top:7px;font-size:11px;left:14px;gap:6px}.sample strong{font-size:19px}.sample em{font-size:10px}
+ #stage #paperLabel{top:calc(50% + 4px)}
+ #readout{min-height:4.65em}#tabs button{padding:.35em .16em}
+ #readouts dd{font-size:18px}#drive #capacity{font-size:10px}#inspect .row{font-size:11px}
+ #plotBox{height:136px}
+}
+@media(max-width:374px){#panel{padding-inline:10px;gap:8px}header{padding-inline:10px;gap:6px}header h1{font-size:17px}#options label{font-size:10px}#options select{font-size:11px}#plotBox{height:121px}#markers button{font-size:9px}#step,#play{padding-inline:.5em}#transport .row+.row{gap:6px}.sample em{display:none}}
+@media(max-height:800px) and (min-width:665px){
+ #panel{padding:13px 19px;gap:12px}#plotBox{height:clamp(104px,17.8vh,154px)}
+ #options{gap:5px 13px}#drive{gap:2px}#inspect{gap:3px;padding-top:7px}
+ #transport{padding-block:10px 15px}#transport .row+.row{margin-top:10px}
+ #readouts dd{font-size:21px}
+}
+@media(max-height:650px) and (min-width:665px){
+ #lab{grid-template-rows:minmax(250px,1fr) auto;overflow:auto}
+ #side,#reset{font-size:10px!important;top:7px}#side{right:74px}
+ #stage .sample{top:5px;font-size:11px}#stage #paperLabel{top:calc(50% + 2px)}.sample strong{font-size:17px}.sample em{display:none}
+ #panel{gap:8px}#readouts dd{font-size:18px}#plotBox{height:101px}#transport{padding:6px 15px}
+ #transport .row+.row{gap:8px;margin-top:5px}#step,#play{min-width:0;font-size:11px;padding-inline:.6em}#markers button{font-size:10px}
+}
+@media(min-width:881px) and (min-height:801px) and (max-height:960px){
+ #panel{padding-block:16px;gap:16px}
+ #options{gap:8px 13px}#drive{gap:3px}#plotBox{height:clamp(136px,18vh,176px)}
+ #readouts dd{font-size:25px}#inspect{gap:5px;padding-top:10px}
+}
+@media(min-width:881px) and (min-height:646px) and (max-height:800px){
+ #panel{gap:9px;padding-block:9px}#options{gap:4px 13px}
+ #options select,#counter{font-size:13px;margin-top:1px;padding-block:.31em}
+ #readouts dt{margin:1px 0}#graphs{gap:7px}#plotBox{height:clamp(100px,16vh,133px)}
+}
+</style></head><body>
+<header class="hud"><span class="over">折叠研究　09</span><h1>松开的次序</h1>
+ <select id="finish" aria-label="金属外观"><option>黄铜</option><option>亮银</option><option>黑铁</option><option>青铜</option><option>烧色</option><option>陨铁纹</option></select>
+ <button id="spread" aria-pressed="false">分层看</button><button id="help">说明</button></header>
+<main>
+ <section id="lab">
+  <div id="stage">
+   <canvas id="paper" aria-label="上方金属条，下方纸叠。拖动同步旋转，滚轮或双指缩放"></canvas>
+   <div id="seam" class="hud"></div>
+   <div id="metalLabel" class="hud sample"><b>金属条</b><strong id="ma"></strong><em id="maNote"></em></div>
+   <div id="paperLabel" class="hud sample"><b id="pages">纸叠</b><strong id="pa"></strong><em id="paNote"></em></div>
+   <button class="hud float" id="side">侧视</button><button id="reset" class="hud float">复位</button>
+   <div id="activity" class="hud" hidden>在计算两条路径…</div>
+  </div>
+  <section id="transport" class="hud">
+   <div class="row"><h2 id="phase"></h2><p id="story"></p></div>
+   <div class="row"><button id="play">播放</button><div id="rail"><input id="time" type="range" min="0" max="5000" value="0" aria-label="成形与分步卸载进度"><div id="markers"></div></div><button id="step">下一步</button></div>
+  </section>
+ </section>
+ <aside id="panel" class="hud">
+  <div id="options">
+   <label>弯法<select id="form"></select></label><label>卸载<select id="mode"></select></label>
+   <label>金属初屈服<select id="yield"></select></label><label>纸叠厚度<select id="count"></select></label>
+   <label>最大累计弯角<select id="bend"></select></label><label>平均摩擦界 γ<select id="friction"></select></label>
+   <label>压紧位置<select id="weight"></select></label><button id="counter">试试反例</button>
+  </div>
+  <section id="drive">
+   <div class="row"><label for="pressure">剩余层间压力</label><output id="load"></output></div>
+   <input type="range" min="0" max="1000" step="1" value="1000" id="pressure" aria-label="调节卸载末段的剩余压力，千分比">
+   <div id="distribution" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+   <p class="small" id="capacity"></p>
+  </section>
+  <section id="inspect">
+   <div class="row"><span>纸叠读数</span><span>无量纲 · 沿弯区取样</span></div>
+   <div id="readouts"><dl><dt>整体反力 R</dt><dd id="reaction"></dd></dl><dl><dt>局部最大 |M|</dt><dd id="peak"></dd></dl><dl><dt>两端转角差</dt><dd id="net"></dd></dl></div>
+  </section>
+  <section id="graphs">
+   <div id="tabs"><button>两条路径</button><button>弯矩</button><button>曲率</button></div>
+   <div id="plotBox"><canvas id="plot" aria-label="切换两条卸载历史，或观察纸叠沿程弯矩与曲率"></canvas></div>
+   <p id="readout"></p>
+  </section>
+ </aside>
+</main>
+<dialog id="info"><div class="row"><h2>压到一样平，松手会怎样？</h2><button id="close">关闭</button></div>
+<p>两件试样长 93 mm，宽 30 mm，中间的 60 mm 弯成圆弧、S 弯或两次反向的波形。金属厚 0.4 mm，纸每页厚 0.15 mm。上、下各自显示各段转角绝对值之和。两端转角差保留正负，正弯与反弯可抵消。镜头把每件的中线两端连线转至水平。</p>
+<p>成形时用理想模具控制每段的曲率。回平后，分步路径先撤去控制弯角的整体弯矩，模具仍可在各段之间传递弯矩。再撤去这些局部弯矩，允许每一段分别弯曲。直接路径把所有弯矩一起按比例撤去，接下来原地保持一段时间。金属截面一致，两个路径的释放结果相同。</p>
+<p>两条路径都保留层间压力，直到最后一步才降至零。拖动压力条会直接跳到这一步。各页保持接触，左端刻度对齐，右端可以滑动。分层只放大法向间距。纸没有永久折痕，金属采用理想弹塑性截面，金属外观独立于屈服设定。</p>
+<p>纸的局部弯矩 M 与弯区曲率相配，整体反力 R 是按各段弯曲方向加权的平均值。弯矩以 EA h²/L 为单位，A 为单页截面积，h 为纸厚，L 为弯区长。γ 为沿弯区平均的归一化干摩擦上限。曲率图显示 L 乘以曲率，单位用度表示。</p>
+<p>点击“试试反例”可进入四页波形纸。左端刻度固定，右端可滑动。弯区分四段，左端或右端重压的一段取平均压力的 2.5 倍，其他三段取一半。分段条用深浅表示压力。再次点击可将重压区调到另一端。比较两条路径留下的弯角，差异很小，请以图下读数为准。</p>
+<p>计算是准静态的，忽略惯性、层间分离、重力、压力做功和真实材料硬化。每个时间点都从相应加载历史求解。拖动时间轴回看会重放该历史。左右键微调，空格播放，R 复位视角。</p>
+</dialog><div id="err" hidden></div>
+<script>
+'use strict';
+// 力学模型开始
+
+const {min,max,abs,cos,sin,PI,sqrt,round,sign,floor,ceil,hypot}=Math;
+const clamp=(x,a,b)=>max(a,min(b,x)),rad=PI/180;
+const paths=['圆弧','S 弯','波形'];
+const w=60,lead=12,tail=21,breadth=30;
+function slope(k,x){return k===0?1:k===1?(x<.5?1:-1):(x<.25||x>=.75?1:-1)}
+// 横轴是弯区的弧长比例。u 以纸厚为单位，向右遇到更靠后的纸上刻度时取正。
+function book({n=8,m=32,h=.15,k=0,gamma=5,angle=90,bias=0}={}){
+ if(m%4!==0||n<2||gamma<0)throw Error('离散参数不适用');
+ const size=n*m,band=2*n,J=n**3/12,q=Float64Array.from({length:n},(_,i)=>i-(n-1)/2);
+ const g=new Float64Array(m+1),dg=new Float64Array(m),cap=new Float64Array(size);
+ // 四个等长区。偏压时一段取平均值的 2.5 倍，其余三段取一半。边界上的节点各取半权。
+ const factor=j=>!bias?1:(bias===1?j<m/4:j>=3*m/4)?2.5:.5;
+ for(let j=0;j<m;j++){
+   dg[j]=slope(k,(j+.5)/m);g[j+1]=g[j]+dg[j]/m;
+   for(let i=0;i<n-1;i++)cap[j*n+i]=gamma*.5*(factor(j)+(j+1<m?factor(j+1):0))/m;
+ }
+ const f=()=>new Float64Array(size);
+ const H=(a,r)=>m*((r+n<size?2:1)*a[r]-(r>=n?a[r-n]:0)-(r+n<size?a[r+n]:0));
+ // 先固定正在滑动的摩擦力。其余相邻页在这一小步共享同一增量。
+ const rhs=f(),v=f(),diag=f(),trial=f(),group=new Int32Array(size),matrix=new Float64Array(size*band);
+ const groupQ=f(),dq=f(),hd=f(),basis=f(),groupBasis=f(),response=f();
+ for(let j=0;j<m;j++)for(let i=0;i<n;i++)basis[j*n+i]=q[i]*(dg[j]-(j+1<m?dg[j+1]:0));
+ function blockSolve(b,t,status,free,guide){
+   let count=0;
+   for(let r=0;r<size;r++){
+     if(r%n===0||status[r-1]!==0)count++;
+     group[r]=count-1;
+   }
+   matrix.fill(0,0,count*band);diag.fill(0,0,count);
+   for(let r=0;r<size;r++){
+     const a=group[r],base=a*band;
+     matrix[base]+=m*(r+n<size?2:1);
+     if(r>=n)matrix[base+a-group[r-n]]-=m;
+     diag[a]+=b[r];
+     if(status[r]){
+       diag[a]+=t[r];diag[group[r+1]]-=t[r];
+     }
+   }
+   if(guide){
+     groupBasis.fill(0,0,count);for(let r=0;r<size;r++)groupBasis[group[r]]+=basis[r];
+     response.set(groupBasis.subarray(0,count));
+   }
+   if(free){
+     // 消去各段的自由切角。该段的页间刚度由 I 变成 I−q qᵀ/J，最小特征值为 1/N²。
+     groupQ.fill(0,0,count);
+     for(let r=0;r<size;r++)groupQ[group[r]]+=q[r%n];
+     for(let j=0;j<m;j++){
+       const left=group[max(0,(j-1)*n)],start=group[j*n],end=group[j*n+n-1];
+       for(let a=left;a<=end;a++)dq[a]=groupQ[a]*(a<start?-1:1);
+       for(let a=left;a<=end;a++)if(dq[a]){
+         const c=m*dq[a]/J;
+         for(let i=left;i<=a;i++)matrix[a*band+a-i]-=c*dq[i];
+       }
+     }
+   }
+   for(let a=0;a<count;a++){
+     const end=min(count,a+band),p=matrix[a*band];
+     if(!(p>0))throw Error('失去正定性');
+     for(let j=a+1;j<end;j++){
+       const d=matrix[j*band+j-a]/p;
+       if(!d)continue;
+       diag[j]-=d*diag[a];if(guide)response[j]-=d*response[a];
+       for(let l=j;l<end;l++)matrix[l*band+l-j]-=d*matrix[l*band+l-a];
+     }
+   }
+   for(let a=count-1;a>=0;a--){
+     let s=diag[a];
+     for(let j=a+1;j<min(count,a+band);j++)s-=matrix[j*band+j-a]*diag[j];
+     diag[a]=s/matrix[a*band];
+     if(guide){
+       let v=response[a];for(let j=a+1;j<min(count,a+band);j++)v-=matrix[j*band+j-a]*response[j];
+       response[a]=v/matrix[a*band];
+     }
+   }
+   // 模具只剩下一个角度自由度。用相同因子求第二个右端，精确消去秩一项。
+   let add=0;
+   if(guide){
+     let top=0,den=J;
+     for(let a=0;a<count;a++){top+=groupBasis[a]*diag[a];den-=groupBasis[a]*response[a]}
+     if(den<1e-8)throw Error('模具自由度退化');
+     add=top/den;
+     for(let a=0;a<count;a++)diag[a]+=add*response[a];
+   }
+   for(let r=0;r<size;r++)v[r]=diag[group[r]];
+   if(free)for(let j=0;j<m;j++){
+     let x=0;for(let i=0;i<n;i++)x+=q[i]*H(v,j*n+i);
+     hd[j]=x/J;
+   }
+   let net=0;
+   for(let r=0;r<size;r++){
+     net+=H(v,r)-b[r]-(free?q[r%n]*hd[floor(r/n)]:0)-add*basis[r];
+     if(r%n===n-1)net=0;
+     trial[r]=net;
+   }
+ }
+ // 可行对偶主动集。先走到最早触及的摩擦界，再释放滑动方向不对的约束。
+ function guideAngle(u,goal){
+   let sum=goal;for(let r=0;r<size;r++)sum+=basis[r]*u[r];return sum/J;
+ }
+ function move(a,prev,moment=null,pressure=1,goal=null){
+   const free=!!moment,guide=goal!==null,t=prev.t.slice(),status=prev.status.slice(),u=f();
+   const direction=guide?2:free?(pressure===1?3:4):sign(a-prev.a);
+   if(direction!==prev.direction)status.fill(0);
+   const capNow=pressure===1?cap:cap.map(c=>c*pressure);
+   if(guide)a=guideAngle(prev.u,goal);
+   if(!gamma||!pressure){
+     if(guide)a=goal*12/n;
+     for(let j=0;j<m;j++)for(let i=0;i<n;i++){
+       const v=free?moment[j]*12/n:a*dg[j];
+       u[j*n+i]=(j?u[(j-1)*n+i]:0)+q[i]*v/m;
+     }
+     return {a,u,t:f(),status:new Int8Array(size),it:0,moment,pressure,direction,goal};
+   }
+   const demand=new Float64Array(m);
+   for(let j=0;j<m;j++){
+     if(!free)demand[j]=a*dg[j];
+     else{
+       let sum=moment[j];
+       for(let i=0;i<n;i++)sum+=m*q[i]*(prev.u[j*n+i]-(j?prev.u[(j-1)*n+i]:0));
+       demand[j]=sum/J;
+     }
+   }
+   for(let r=0;r<size;r++){
+     const j=floor(r/n);
+     rhs[r]=q[r%n]*(demand[j]-(j+1<m?demand[j+1]:0))-H(prev.u,r);
+     if(pressure!==1){t[r]=clamp(t[r],-capNow[r],capNow[r]);if(status[r])t[r]=status[r]*capNow[r]}
+   }
+   for(let it=1;it<5*size+20;it++){
+     blockSolve(rhs,t,status,free,guide);
+     let step=1;
+     for(let r=0;r<size;r++)if(!status[r]&&capNow[r]&&abs(trial[r])>capNow[r]+1e-10){
+       step=min(step,max(0,(sign(trial[r])*capNow[r]-t[r])/(trial[r]-t[r])));
+     }
+     for(let r=0;r<size;r++)if(!status[r]&&capNow[r]){
+       const val=t[r]+step*(trial[r]-t[r]);
+       if(step<1&&abs(trial[r])>capNow[r]+1e-10&&abs(val)>=capNow[r]-1e-10){
+         status[r]=sign(trial[r]);t[r]=sign(trial[r])*capNow[r];
+       }else t[r]=clamp(val,-capNow[r],capNow[r]);
+     }
+     if(step<1)continue;
+     let bad=-1,worst=-1e-11;
+     for(let r=0;r<size;r++)if(status[r]){
+       const err=status[r]*(v[r+1]-v[r]);
+       if(err<worst){bad=r;worst=err}
+     }
+     if(bad>=0){status[bad]=0;continue}
+     for(let r=0;r<size;r++)u[r]=prev.u[r]+v[r];
+     if(guide)a=guideAngle(u,goal);
+     return {a,u,t,status,it,moment,pressure,direction,goal};
+   }
+   throw Error('摩擦迭代未收敛');
+ }
+
+ function finish(s,prev){
+   const {u,pressure,moment}=s;
+   const M=new Float64Array(m),K=M.slice(),gap=f(),fields=new Float64Array(m+1);
+   let R=0,U=0,W=0,D=0,peak=0,extreme=0,total=0,net=0,amplitude=0,exact=0,where=0;
+   for(let j=0;j<m;j++){
+     const r=n*j;
+     let Q=0;
+     for(let i=0;i<n;i++){
+       const du=m*(u[r+i]-(j?u[r+i-n]:0));
+       Q+=q[i]*du;gap[r+i]=-du;
+     }
+     const k=K[j]=moment?(moment[j]+Q)/J:s.a*dg[j];
+     M[j]=J*k-Q;
+     R+=dg[j]*M[j]/m;total+=abs(k)/m;net+=k/m;amplitude+=dg[j]*k/m;
+     extreme=max(extreme,abs(M[j]));
+     if(prev)W+=.5*(M[j]+prev.M[j])*(k-prev.K[j])/m;
+     fields[j+1]=h*(u[r+n-1]-u[r]);
+     if(abs(fields[j+1])>peak){peak=abs(fields[j+1]);where=j+1}
+     for(let i=0;i<n;i++){
+       const t=r+i;
+       const metric=w-h*gap[t];gap[t]+=q[i]*k;
+       if(metric<=0||w+h*q[i]*k<=0)throw Error('页中面失去正长度');
+       exact=max(exact,abs(gap[t]*h/metric));
+       U+=.5*(gap[t]*gap[t]+k*k/12)/m;
+       if(i<n-1&&prev){
+         const slip=(u[t+1]-u[t])-(prev.u[t+1]-prev.u[t]);
+         D+=.5*(pressure+prev.pressure)*cap[t]*abs(slip);
+       }
+     }
+   }
+   return Object.assign(s,{M,K,R,U,W,D,gap,fields,exact,total,net,extreme,amplitude,peak,where,
+     edge:fields[m],work:(prev?.work||0)+W,friction:(prev?.friction||0)+D});
+ }
+ function sequence(div=40,mode=0){
+   const start=finish({a:0,u:f(),t:f(),pressure:1,it:0,status:new Int8Array(size)},null);
+   const frames=[start],milestones=[start];
+   // mode=0 逐项卸载。mode=1 从压平状态直接释放各段弯矩，供路径对照。
+   const zero=new Float64Array(m);
+   function step(prev,stage,y){
+     let next;
+     if(stage<2)next=move((stage===0?y:1-y)*angle*rad,prev);
+     else if(stage===2&&!mode)next=move(0,prev,null,1,(1-y)*milestones[2].R);
+     else if(stage===3&&mode)next=move(0,prev,zero);
+     else if(stage<4)next=move(0,prev,milestones[stage].M.map(x=>x*(1-y)));
+     else next=move(0,prev,zero,(1-y)**3);
+     return finish(next,prev);
+   }
+   for(let j=0;j<5;j++){
+     for(let i=1;i<=div;i++)frames.push(step(frames.at(-1),j,i/div));
+     milestones.push(frames.at(-1));
+   }
+   function at(t){
+     const p=clamp(t,0,5),z=p*div,i=floor(z+1e-9);
+     if(abs(i-z)<1e-8)return frames[i];
+     return step(frames[i],floor(p),p-floor(p));
+   }
+   return {frames,at,milestones,div,mode};
+ }
+ function offset(s,i,x){
+   if(x<=0)return 0;
+   if(x>=1)return h*s.u[size-n+i];
+   const a=x*m,j=floor(a);
+   return h*((j?s.u[(j-1)*n+i]:0)*(1+j-a)+s.u[j*n+i]*(a-j));
+ }
+ return {n,m,k,h,q,g,dg,cap,J,gamma,angle,bias,move,finish,sequence,offset};
+}
+
+const virgin=()=>({q:0,m:0,U:0,D:0,p:0,yielding:0,parts:[{l:0,h:1,a:0,b:0}]});
+function response(start,q,elastic=false){
+ const parts=[];
+ let m=0,U=0,D=0,p=0,yielding=0;
+ for(const old of start.parts){
+   const {l,h,a,b}=old,v=q-a;
+   const cuts=[l,h];
+   if(!elastic&&abs(v)>1e-13){
+     for(const y of [-1,1]){
+       const z=(y+b)/v;
+       if(z>l+1e-13&&z<h-1e-13)cuts.push(z);
+     }
+     cuts.sort((a,b)=>a-b);
+   }
+   for(let i=1;i<cuts.length;i++){
+     const A=cuts[i-1],B=cuts[i],M=(A+B)*.5,t=v*M-b;
+     let e=a,f=b;
+     if(!elastic&&abs(t)>1){
+       e=q;f=t>0?-1:1;
+       if(abs(e-a)+abs(f-b)>1e-12)yielding+=B-A;
+     }
+     const d=B-A,z1=d*M,z2=d*(A*A+A*B+B*B)/3;
+     // 应力为 (q-e)z-f。在片段上解析积分弯矩、弹性能和塑性耗散。
+     const g=q-e;
+     m+=3*(g*z2-f*z1);
+     U+=1.5*(g*g*z2-2*g*f*z1+f*f*d);
+     D+=3*abs((e-a)*z1+(f-b)*d);
+     if(abs(e)+abs(f)>1e-12)p+=d;
+     const prev=parts[parts.length-1];
+     if(prev&&abs(prev.a-e)+abs(prev.b-f)<1e-13)prev.h=B;
+     else parts.push({l:A,h:B,a:e,b:f});
+   }
+ }
+ return {q,m,parts,U,D:start.D+D,p,yielding};
+}
+function fiber(state,z){
+ const r=abs(z),item=state.parts.find(s=>s.h>=r-1e-13)||state.parts.at(-1);
+ const p=item.a*z+(z<0?-item.b:item.b);
+ return {plastic:p,stress:state.q*z-p};
+}
+// 给定外弯矩，反求可平衡的曲率。每次试探都从同一已知历史出发，不能把试探当作一次加载。
+function torque(start,m,elastic=false){
+ if(abs(start.m-m)<1e-12)return start;
+ const elasticGuess=response(start,start.q+m-start.m,elastic);
+ if(abs(elasticGuess.m-m)<1e-11)return elasticGuess;
+ if(!elastic&&abs(m)>=1.5)throw Error('弯矩超出理想塑性矩形截面的极限');
+ const s=m>start.m?1:-1;
+ let a=0,b=1;
+ while(s*(response(start,start.q+s*b,elastic).m-m)<0){
+   b*=2;if(b>1e5)throw Error('未能包住力矩解');
+ }
+ for(let j=0;j<48;j++){
+   const c=(a+b)*.5;
+   if(s*(response(start,start.q+s*c,elastic).m-m)<0)a=c;else b=c;
+ }
+ return response(start,start.q+s*(a+b)*.5,elastic);
+}
+
+function metal(b,yieldAngle){
+ const elastic=yieldAngle===0,KY=(yieldAngle||30)*rad,peak=b.angle*rad/KY;
+ const virginState=virgin(),bend=response(virginState,peak,elastic),flat=response(bend,0,elastic);
+ function at(t){
+   const s=t<=1?response(virginState,t*peak,elastic)
+             :t<=2?response(bend,(2-t)*peak,elastic)
+             :torque(flat,flat.m*max(3-t,0),elastic);
+   const a=s.q*KY;
+   return {...s,a,K:b.dg.map(x=>x*a),total:abs(a),net:a*b.g[b.m]};
+ }
+ return {at,b:{n:1,h:.4,q:[0],m:b.m,k:b.k,offset:()=>0}};
+}
+
+// 圆弧和直线精确偏移，正 q 指向正向弯曲时的外弧。剖开视图仅改变画面上的法向间距。
+const unit=.043;
+function profile(b,s,gap=0){
+ const {m,n,h,q,dg,k}=b;
+ const pathX=new Float64Array(m+1),pathZ=new Float64Array(m+1),turn=new Float64Array(m+1);
+ const sinc=a=>abs(a)<1e-8?1:sin(a)/a;
+ // 只绕整件样条作刚体转动，使两端连线接近水平。
+ let ax=lead,az=0,t=0;
+ for(const v of s.K){
+   const a=v/m;ax+=w/m*sinc(.5*a)*cos(t+a*.5);az+=w/m*sinc(.5*a)*sin(t+a*.5);t+=a;
+ }
+ turn[0]=-Math.atan2(az+tail*sin(t),ax+tail*cos(t));
+ for(let j=0;j<m;j++){
+   const a=s.K[j]/m;
+   turn[j+1]=turn[j]+a;
+   pathX[j+1]=pathX[j]+w/m*sinc(a*.5)*cos(turn[j]+a*.5);
+   pathZ[j+1]=pathZ[j]+w/m*sinc(a*.5)*sin(turn[j]+a*.5);
+ }
+ const cx=.5*(pathX[m]+tail*cos(turn[m])-lead*cos(turn[0])),cz=.5*pathZ[m];
+ const shift=(i,x)=>b.offset(s,i,x/w);
+ function point(i,x,d=0){
+   const j=clamp(floor(x*m/w),0,m);
+   const l=x-j*w/m,da=x<0||j===m?0:s.K[j]*l/w;
+   const a=turn[j]+da,c=cos(a),v=sin(a),z=q[i]*(h+gap)+d;
+   const r=l*sinc(da*.5);
+   return {x:pathX[j]+r*cos(turn[j]+da*.5)+v*z-cx,z:pathZ[j]+r*sin(turn[j]+da*.5)-c*z-cz,c,v,label:x+shift(i,x)};
+ }
+ function mark(i,label){
+   if(label<=0)return label;
+   if(label>=w+shift(i,w))return label-shift(i,w);
+   let l=0,r=w;
+   for(let j=0;j<38;j++){
+     const x=(l+r)/2;
+     if(x+shift(i,x)>label)r=x;else l=x;
+   }
+   return .5*(l+r);
+ }
+ const end=Array.from(q,(_,i)=>w+tail-shift(i,w));
+ return {point,shift,mark,end,gap};
+}
+function mesh(b,s,spread=false){
+ const {h,m,n}=b;
+ const profileData=profile(b,s,spread?min(3.95,22/n):0);
+ const {point,end}=profileData;
+ const steps=m*ceil(96/m);
+ const size=8*(steps+3)*n+16*n;
+ const data=new Float32Array(size*11),levels=new Float32Array(size),index=new Uint32Array(3*size);
+ let head=0,cnt=0;
+ const fixed=[],half=breadth/2;
+ function put(p,y,i,kind,ny,d){
+   const j=head*11;
+   data[j]=p.x*unit;data[j+1]=y*unit;data[j+2]=p.z*unit;
+   const nz=kind===0?-1:kind===1?1:0,tx=kind===3?ny:0;
+   data[j+3]=p.v*nz+tx*p.c;data[j+4]=kind===2?ny:0;data[j+5]=-p.c*nz+tx*p.v;
+   data[j+6]=p.label;data[j+7]=y;
+   data[j+8]=n>1?i/(n-1):.5;data[j+9]=kind;data[j+10]=d/h;
+   levels[head]=n===1?-1:i;
+   return head++;
+ }
+ function join(a,b){
+   index[cnt++]=a;index[cnt++]=a+1;index[cnt++]=b;
+   index[cnt++]=b;index[cnt++]=a+1;index[cnt++]=b+1;
+ }
+ for(let i=0;i<n;i++){
+   const exposedTop=spread||i===0,exposedBottom=spread||i===n-1;
+   let prev=[];
+   for(let j=-1;j<=steps+1;j++){
+     const x=j===-1?-lead:j>steps?end[i]:w*j/steps;
+     const A=point(i,x,-h/2),B=point(i,x,h/2),cur=[];
+     if(j<0||j>steps||j%4===0){
+       for(const y of [-half,half])for(const p of [A,B])fixed.push(unit*p.x,unit*y,unit*p.z);
+     }
+     if(exposedTop){cur.push(put(A,-half,i,0,0,-h/2));put(A,half,i,0,0,-h/2)}
+     if(exposedBottom){cur.push(put(B,-half,i,1,0,h/2));put(B,half,i,1,0,h/2)}
+     for(const r of [-1,1]){
+       cur.push(put(A,r*half,i,2,r,-h/2));put(B,r*half,i,2,r,h/2);
+     }
+     for(let l=0;l<prev.length;l++)join(prev[l],cur[l]);
+     prev=cur;
+     if(j===-1||j===steps+1){
+       const r=j<0?-1:1;
+       const a=put(A,-half,i,3,r,-h/2);put(A,half,i,3,r,-h/2);
+       const c=put(B,-half,i,3,r,h/2);put(B,half,i,3,r,h/2);
+       join(a,c);
+     }
+   }
+   // 末端台阶上露出的窄面，重合的界面不绘制两次。
+   if(!spread)for(const r of [-1,1]){
+     if(i+r<0||i+r>=n||end[i+r]>=end[i]-1e-9)continue;
+     const A=point(i,end[i+r],r*h/2),B=point(i,end[i],r*h/2),kind=r<0?0:1;
+     const a=put(A,-half,i,kind,0,r*h/2);put(A,half,i,kind,0,r*h/2);
+     const c=put(B,-half,i,kind,0,r*h/2);put(B,half,i,kind,0,r*h/2);
+     join(a,c);
+   }
+ }
+ if(head>size||cnt>index.length)throw Error('网格容量不足');
+ return {data:data.subarray(0,head*11),levels:levels.subarray(0,head),index:index.subarray(0,cnt),fixed,profile:profileData};
+}
+
+function pair(b,s,bar,m,map){
+ const a=mesh(bar.b,m),z=mesh(b,s,map);
+ const data=new Float32Array(a.data.length+z.data.length),levels=new Float32Array(a.levels.length+z.levels.length),index=new Uint32Array(a.index.length+z.index.length);
+ data.set(a.data);data.set(z.data,a.data.length);
+ levels.set(a.levels);levels.set(z.levels,a.levels.length);
+ index.set(a.index);for(let j=0;j<z.index.length;j++)index[j+a.index.length]=z.index[j]+a.levels.length;
+ return {data,levels,index,ends:[a.fixed,z.fixed]};
+}
+
+function cameraRot(yaw,pitch,roll){
+ const a=cos(yaw),b=sin(yaw),c=cos(pitch),e=sin(pitch),u=cos(roll),v=sin(roll);
+ return [u*a-v*e*b,v*a+u*e*b,-c*b,-v*c,u*c,e,u*b+v*e*a,v*b-u*e*a,c*a];
+}
+
+const sheetVS=`#version 300 es
+precision highp float;
+precision highp int;
+layout(location=0)in vec3 pos;
+layout(location=1)in vec3 normal;
+layout(location=2)in vec2 uv;
+layout(location=3)in vec3 marks;
+layout(location=4)in float strain;
+out float stretch;
+uniform mat3 rot,lightView;
+uniform vec4 lift;
+uniform vec2 scale,offset;
+uniform int pass;
+out vec3 n,p,m;
+out vec2 st;
+void main(){
+  p=rot*pos; n=rot*normal;
+  p.xy+=(strain<-.5?lift.xy:lift.zw)*(1.-.052*p.z);
+  st=uv;m=marks;stretch=strain;
+  if(pass==1){
+    vec3 q=lightView*p;
+    gl_Position=vec4(q.xy/3.6,-q.z*.2,1.);
+  }else{
+    float w=1.-p.z*.052;
+    gl_Position=vec4(p.xy*scale+offset*w,-p.z*.2,w);
+  }
+}`;
+const depthFS=`#version 300 es
+precision highp float;
+in vec3 p;
+out vec4 outColor;
+void main(){
+  outColor=vec4(1.,p.z*.125+.5,0,1.);
+}`;
+const sheetFS=`#version 300 es
+precision highp float;
+precision highp int;
+in vec3 n,p,m;
+in float stretch;
+uniform int mode;
+in vec2 st;
+out vec4 outColor;
+uniform mat3 lightView;
+uniform int material;
+uniform sampler2D keyMap,viewMap;
+uniform vec2 size,scale;
+float hash(vec2 v){
+ vec3 p3=fract(v.xyx*vec3(.1031,.1030,.0973));
+ p3+=dot(p3,p3.yzx+33.33);
+ return fract((p3.x+p3.y)*p3.z);
+}
+float noise(vec2 v){
+ vec2 i=floor(v),f=fract(v);f=f*f*(3.-2.*f);
+ return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+}
+float cloud(vec2 v){
+ return noise(v)*.5+.32*noise(v*2.23)+.18*noise(v*6.07);
+}
+float shade(vec3 N){
+  vec3 lp=lightView*(p+.009*N);
+  float sum=0.;
+  for(int i=0;i<16;i++){
+    float a=float(i)*2.4;
+    vec2 uv=lp.xy/7.2+.5+vec2(cos(a),sin(a))*(.00089*sqrt(float(i)));
+    float occ=(.5-texture(keyMap,uv).r)*10.;
+    sum+=smoothstep(.005,.043,occ-lp.z);
+  }
+  return 1.-sum/16.;
+}
+float occlusion(vec3 N){
+  vec2 uv=gl_FragCoord.xy/size;
+  float sum=0., z=1.-.052*p.z;
+  for(int i=0;i<20;i++){
+    float a=float(i)*2.4;
+    float d=.022+.25*pow(float(i)*.052,1.7);
+    vec2 xy=vec2(cos(a),sin(a))*d;
+    vec2 coord=uv+xy*scale*.5/z;
+    float h=texture(viewMap,coord).r;
+    float depth=(.5-h)*10./(1.+.052*(.5-h)*10.);
+    vec3 v=vec3(xy,depth-p.z);
+    sum+=max(0.,dot(N,v)/length(v)-.075)*(1.-smoothstep(.12,.68,length(v)));
+  }
+  return clamp(1.-sum*.103,.16,1.);
+}
+float line(float sd,float halfw){
+  float aa=max(.011,.52*fwidth(sd));
+  return clamp((halfw+aa-abs(sd))/(2.*aa),0.,1.);
+}
+float hatch(float sd,float halfw,float period){
+ float aa=max(.011,.52*fwidth(sd));
+ float q=abs(mod(sd+.5*period,period)-.5*period);
+ return clamp((halfw+aa-q)/(2.*aa),0.,1.)*(1.-smoothstep(.26*period,.86*period,aa));
+}
+// 片面上方的长灯和侧面的窄反光板
+float card(vec3 r,vec3 d,vec2 limits,float fuzzy){
+ vec3 z=normalize(d),x=normalize(cross(vec3(0,1,0),z)),y=cross(z,x);
+ vec2 dist=abs(vec2(dot(x,r),dot(y,r)))-limits;
+ return smoothstep(.3,.58,dot(r,z))*(1.-smoothstep(-fuzzy,fuzzy,max(dist.x,dist.y)));
+}
+vec3 room(vec3 r,float rough){
+ float blur=rough*rough*1.4+.024;
+ vec3 l=mix(vec3(.32,.30,.295),vec3(.67,.75,.95),smoothstep(-.43,.85,r.y));
+ l*=.16+.85*smoothstep(.05,1.,abs(r.y));
+ l+=vec3(.45,.41,.36)*smoothstep(.2,.92,r.z);
+ l+=vec3(4.8,4.6,4.3)*card(r,vec3(-.56,.63,.71),vec2(.46,.22),blur);
+ l+=vec3(2.45,2.64,2.85)*card(r,vec3(.96,.12,.37),vec2(.12,.75),blur);
+ l+=vec3(2.1,1.77,1.33)*card(r,vec3(-.18,-.75,.45),vec2(.68,.12),blur);
+ l+=vec3(4.8,4.36,3.94)*card(r,vec3(.51,.55,-.89),vec2(.45,.092),blur);
+ l+=vec3(2.45,2.82,3.25)*card(r,vec3(-.81,.14,-.78),vec2(.06,.73),blur);
+ l+=vec3(3.9,3.61,3.3)*pow(max(dot(normalize(vec3(-1.7,2.62,1.7)-p),r),0.),85.);
+ l+=vec3(3.1,3.2,3.2)*card(r,vec3(.38,.43,.74),vec2(.27,.14),blur);
+ l+=vec3(1.45,1.6,1.81)*card(r,vec3(-.6,-.45,-.74),vec2(.48,.25),blur);
+ return l;
+}
+vec3 oxidation(float t){
+  vec3 a=mix(vec3(.66,.47,.22),vec3(.49,.14,.06),smoothstep(.0,.23,t));
+  a=mix(a,vec3(.235,.05,.199),smoothstep(.18,.40,t));
+  a=mix(a,vec3(.056,.105,.43),smoothstep(.38,.60,t));
+  return mix(a,vec3(.058,.451,.56),smoothstep(.56,.87,t));
+}
+float streak(vec2 axis,float phase){
+  float a=1.14*dot(st,axis)+phase+.033*noise(st*8.);
+  float edge=abs(fract(a)-.5);
+  return .32*hash(vec2(floor(a),phase))+.5*(1.-smoothstep(.02,.025+fwidth(a),edge));
+}
+void metalFace(){
+ vec3 V=normalize(vec3(0,0,19.23)-p),N=normalize(n);
+ N=dot(V,N)<0.?-N:N;
+ vec2 uvMetal=vec2(st.x+12.,st.y)*.0387;
+ vec3 L=vec3(0,0,1)*lightView;
+ float sh=shade(N),ao=occlusion(N);
+ float grain=hash(floor(uvMetal*947.)),fleck=cloud(uvMetal*97.),wash=cloud(3.4*uvMetal);
+ float brush=.64*noise(uvMetal*vec2(11.5,720.))+.36*noise(uvMetal*vec2(2.,176.));
+ float spun=cloud(uvMetal*vec2(1.5,34.));
+ float etch=.18*spun+.55*brush+.27*grain;
+ vec3 spec=vec3(.83,.432,.078)*(.94+.08*wash);
+ vec3 diffuse=vec3(0);
+ float rough=.24,bump=.031;
+ if(material==1){
+   spec=vec3(.812,.829,.841);rough=.168;bump=.017;
+ }else if(material==2){
+   spec=vec3(.135,.14,.16)*(.78+.45*wash+.09*fleck);rough=.30;bump=.053;
+ }else if(material==3){
+   float patina=smoothstep(.52,.72,.37*fleck+.51*wash+.12*grain);
+   spec=mix(vec3(.406,.186,.069),vec3(.016,.078,.059),patina);
+   diffuse=patina*vec3(.016,.156,.124);
+   rough=.285+.23*patina;bump=.083;
+ }else if(material==4){
+   float t=.075+.63*pow(.5+.5*cos(uvMetal.x*2.42+uvMetal.y*2.67+wash*1.4),1.4)+.32*wash+.037*fleck;
+   spec=oxidation(t);rough=.2;bump=.03;
+ }else if(material==5){
+   float lines=streak(vec2(.83,.56),.19)+streak(vec2(-.18,.98),.37)+.66*streak(vec2(.86,-.5),.71);
+   spec=vec3(.22,.243,.269)*(.66+.81*lines);
+   rough=.27+.09*wash-.065*lines;bump=.06;
+ }
+ float side=max(0.,.581-abs(uvMetal.y));
+ float edge=1.-smoothstep(.0,.003+fwidth(side),side);
+ vec3 dP=dFdx(p)*dFdy(uvMetal.y)-dFdy(p)*dFdx(uvMetal.y);
+ vec3 T=normalize(dP+vec3(1e-8)),B=cross(T,N);
+ N=normalize(N+bump*((etch-.5)*1.8*B+(fleck+.3*grain-.65)*T));
+ float nv=clamp(dot(N,V),0.,1.);
+ vec3 R=reflect(-V,N);
+ vec3 f=mix(spec,vec3(.98),pow(1.-nv,4.2));
+ float key=max(0.,dot(N,L));
+ vec3 env=room(R,rough);
+ float shelf=R.y+.14*R.x+.022*sin(3.*p.y);
+ env+=vec3(1.26,1.12,.93)*exp(-pow(abs(R.x+.28*R.y-.33)*6.3,2.));
+ env+=vec3(3.7,3.46,3.31)*exp(-pow(abs(shelf-.47)*10.,2.));
+ env+=vec3(1.57,1.79,2.02)*exp(-pow(abs(shelf+.43)*7.6,2.));
+ env*=.56+.55*smoothstep(-.7,.25,R.z);
+ vec3 c=f*(env*(.63+.37*sh)+vec3(.034+.097*key))*(.32+.68*ao)*(.79+.41*etch)+diffuse*ao*(.46+key*sh);
+ c+=f*edge*(.15+.73*key);
+ vec3 toned=c*(1.+.125*c)/(1.+c);
+ vec3 pixel=pow(max(toned,vec3(0)),vec3(1./2.2));
+
+ float inside=step(0.,st.x)*step(st.x,60.);
+ float border=15.-abs(st.y);
+ float mark=inside*max(hatch(st.x,.046,1.)*(1.-smoothstep(.5,1.,border)),
+                hatch(st.x,.093,5.)*(1.-smoothstep(1.1,1.5,border)));
+ float etched=inside*hatch(st.x,.112,15.)*(1.-smoothstep(1.8,2.6,border));
+ vec3 pigment=(material==2||material==3||material==5)?vec3(.89,.86,.79):vec3(.12,.088,.06);
+ pixel=mix(pixel,pigment,.47*mark);
+ pixel=mix(pixel,pigment,.78*etched);
+ outColor=vec4(pixel,1.);
+}
+void main(){
+ if(stretch<-.5){metalFace();return;}
+ vec3 V=normalize(vec3(0,0,19.23)-p),N=normalize(n);
+ N=dot(V,N)<0.?-N:N;
+ vec3 L=vec3(0,0,1)*lightView;
+ float sh=shade(N),ao=occlusion(N);
+ float key=max(0.,dot(N,L)),nv=max(0.,dot(V,N));
+ float grain=hash(floor(st*52.+stretch*3.34))-.5,soft=cloud(st*1.37)-.5;
+ float fibers=noise(vec2(st.x*3.6,st.y*57.36))-.5;
+ int paperInk=0;
+ vec3 cream=vec3(.956,.89,.746),gold=vec3(.938,.755,.43),ink=vec3(.081,.249,.254);
+ vec3 red=vec3(.904,.262,.128);
+ if(paperInk==1){
+   cream=vec3(.945,.889,.777);ink=vec3(.138,.171,.26);
+   red=vec3(.883,.329,.204);gold=vec3(1.,.842,.601);
+ }
+ if(paperInk==2){
+   ink=vec3(.349,.142,.116);cream=vec3(.97,.861,.69);red=vec3(.95,.494,.268);gold=vec3(.964,.831,.527);
+ }
+ if(paperInk==3){
+   cream=vec3(.87,.84,.73);ink=vec3(.58,.55,.46);red=vec3(.66,.23,.15);gold=cream;
+ }
+ float alt=mod(stretch,2.);
+ float edge=min(15.-abs(st.y),min(st.x+12.,81.-st.x));
+ float plain=mix(.83,1.,alt);
+ float press=0.;
+ vec3 page=cream*plain;
+ bool cover=m.x<.001||m.x>.999;
+ if(m.y<1.5){
+   vec2 xy=vec2(st.x+12.,st.y*1.7+25.5);
+   if(cover&&paperInk!=3){
+     bool light=paperInk==1;
+     vec3 base=light?cream:ink;
+     vec3 accent=light?ink:gold;
+     page=base;
+     // 套色山水。整个图案在原纸坐标中着色，后面的三条套准线也随纸移动。
+     float U=xy.x,Y=xy.y;
+     float sun=length((xy-vec2(62.,34.7))*vec2(1.51,.89));
+     float rim=line(sun-8.74,.09);
+     float fill=1.-smoothstep(7.64-.51*fwidth(sun),7.64+.51*fwidth(sun),sun);
+     page=mix(page,red,fill);
+     press=rim;
+     float drift=.86*sin(.13*U+1.8)+.33*sin(.55*U-.3)+.13*sin(.87*U);
+     float mountain=20.+7.8*sin(.074*U-.9)+3.7*cos(.104*U+1.58)+drift;
+     float mountain2=14.+5.4*cos(.082*U+1.3)-1.4*cos(.213*U-.54)+.5*drift;
+     float mountain3=7.75+4.1*sin(.091*U-1.7)+.9*sin(.255*U)+.21*drift;
+     float h1=Y-mountain,h2=Y-mountain2,h3=Y-mountain3;
+     float above=1.-smoothstep(-.16,.16,h1),middle=1.-smoothstep(-.16,.16,h2),near=1.-smoothstep(-.16,.16,h3);
+     float fog=clamp(.09+.31*(Y/32.),0.,1.);
+     vec3 farC=mix(base,accent,.33+.057*sin(h1*.51));
+     vec3 medC=mix(base,accent,.12);
+     vec3 foreC=mix(base,accent,.025);
+     float contour=hatch(h1*(.68+.29*sin(.12*U+.04*Y))+.17*drift,.065,.78);
+     page=mix(page,mix(farC,accent,.46*contour),above);
+     press=max(press*(1.-above),line(h1,.102));
+     float wave=hatch(h2*(.85+.12*cos(.123*U))+.26*sin(.4*U+.13*Y),.061,.69);
+     page=mix(page,mix(medC,accent,.54*wave),middle);
+     press=max(press*(1.-middle),line(h2,.127));
+     page=mix(page,foreC,near);
+     press=max(press*(1.-near),line(h3,.125));
+     press=max(press,.52*near*hatch(h3+.48*sin(.09*U+.22*Y),.071,1.15));
+     // 水平云痕与书脊。
+     for(int j=0;j<4;j++){
+       float a=float(j);
+       float x1=mod(14.4+a*39.3,71.)+4.;
+       float x2=x1+8.+2.*a;
+       float cloudY=40.3-2.5*a;
+       float y=abs(Y-cloudY)-.055;
+       float x=max(0.,max(x1-U,U-x2));
+       press=max(press,.65*max(line(y,.036),line(y-.76,.021)*.58)*(1.-smoothstep(.1,1.42,x)));
+     }
+     if(edge<2.2){page=base;press=0.;}
+     press=max(press,max(line(edge-2.2,.081),line(edge-2.68,.036)));
+     if(U<7.36){page=mix(base,vec3(.075,.097,.115),light?.91:.43);press=0.;}
+     press=max(press,max(line(U-7.39,.08),line(U-6.92,.048)));
+     float notch=abs(mod(Y+4.25,8.5)-4.25);
+     press=max(press,line(notch,.23)*(1.-smoothstep(4.08,4.31,U))*step(2.,min(51.-Y,Y)));
+     page=mix(page,accent,press);
+   }else{
+     page+=.053*(1.-m.x);
+     page=mix(page,ink,hatch(st.y,.036,3.5)*.18);
+     page=mix(page,ink,line(st.x-3.,.059)*.26);
+   }
+ }else{
+   page*=.86+.14*cos(m.z*3.3);
+   if(cover)page=mix(ink,cream,.21);
+   if(m.y>2.5)page*=1.045;
+ }
+ float yt=15.-abs(st.y);
+ float marks=max(max(line(st.x-15.,.223),line(st.x-30.,.244)),line(st.x-45.,.223));
+ float stamp=max(marks,line(st.x-60.,.125))*(1.-smoothstep(1.35,2.,yt));
+ if(m.y>1.5)stamp=marks;
+ float ticks=(1.-smoothstep(.45,.96,yt))*hatch(st.x,.045,1.);
+ float mid=step(0.,st.x)*step(st.x,60.);
+ page=mix(page,cover?cream:ink,.55*ticks*mid);
+ page=mix(page,red,stamp);
+ if(mode==1){
+   float a=1.-abs(m.x-.5)*2.;
+   vec3 tint=mix(mix(vec3(.79,.217,.09),vec3(.075,.331,.382),step(.5,m.x)),cream,a);
+   float full=max(max(line(st.x-15.,.28),line(st.x-30.,.32)),line(st.x-45.,.28));
+   page=mix(tint,vec3(.993,.958,.835),.94*full);
+   page*=.84+.16*plain;
+   press=0.;
+ }
+ vec3 col=page*(.744+.33*key*sh)*(.62+.38*ao);
+ col+=.026*nv+.042*pow(1.-nv,3.)+.013*max(0.,N.y);
+ col+=press*.17*pow(max(0.,dot(reflect(-V,N),L)),7.);
+ col+=.078*grain+.064*soft+.036*fibers;
+ outColor=vec4(col,1.);
+}`;
+const wallVS=`#version 300 es
+out vec2 uv;
+void main(){
+ uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
+ gl_Position=vec4(uv*2.-1.,0.,1.);
+}`;
+const wallFS=`#version 300 es
+precision highp float;
+uniform sampler2D mask;
+uniform vec2 size;
+in vec2 uv;
+out vec4 outColor;
+void main(){
+ vec3 bg=vec3(.961,.95,.922)-.097*length((uv-vec2(.32,.77))*vec2(.9,1.));
+ float occ=0.;
+ for(int i=0;i<12;i++){
+   float a=float(i)*2.4;
+   vec2 d=vec2(cos(a),sin(a))*sqrt(float(i)+.5);
+   vec2 st=uv-vec2(.006,-.017);
+   occ+=textureLod(mask,st+12.*d/size,4.7).x*.014;
+   occ+=textureLod(mask,st+.003+3.3*d/size,3.1).x*.01;
+ }
+ float speck=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+ outColor=vec4(bg*(1.-occ)+.013*(speck-.5),1);
+}`;
+
+function createRenderer(canvas){
+  const g=canvas.getContext('webgl2',{antialias:true,alpha:false});
+  if(!g)throw Error('请使用支持 WebGL2 的浏览器查看。');
+  const T=g.TEXTURE_2D,F=g.FRAMEBUFFER;
+  function program(vs,fs){
+    const pr=g.createProgram(),u={};
+    for(const [type,src] of [[g.VERTEX_SHADER,vs],[g.FRAGMENT_SHADER,fs]]){
+      const sh=g.createShader(type);g.shaderSource(sh,src);g.compileShader(sh);
+      if(!g.getShaderParameter(sh,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(sh));
+      g.attachShader(pr,sh);g.deleteShader(sh);
+    }
+    g.linkProgram(pr);
+    if(!g.getProgramParameter(pr,g.LINK_STATUS))throw Error(g.getProgramInfoLog(pr));
+    for(let i=0;i<g.getProgramParameter(pr,g.ACTIVE_UNIFORMS);i++){
+      const name=g.getActiveUniform(pr,i).name;
+      u[name]=g.getUniformLocation(pr,name);
+    }
+    return {pr,u};
+  }
+  function texture(){
+    const tex=g.createTexture();g.bindTexture(T,tex);
+    for(const p of [g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T])g.texParameteri(T,p,g.CLAMP_TO_EDGE);
+    return tex;
+  }
+  function target(w,h){
+    const fb=g.createFramebuffer();g.bindFramebuffer(F,fb);
+    const color=texture();
+    g.texParameteri(T,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);
+    g.texImage2D(T,0,g.RGBA,w,h,0,g.RGBA,g.UNSIGNED_BYTE,null);
+    g.framebufferTexture2D(F,g.COLOR_ATTACHMENT0,T,color,0);
+    const depth=texture();
+    g.texImage2D(T,0,g.DEPTH_COMPONENT24,w,h,0,g.DEPTH_COMPONENT,g.UNSIGNED_INT,null);
+    for(const p of [g.TEXTURE_MIN_FILTER,g.TEXTURE_MAG_FILTER])g.texParameteri(T,p,g.NEAREST);
+    g.framebufferTexture2D(F,g.DEPTH_ATTACHMENT,T,depth,0);
+    if(g.checkFramebufferStatus(F)!==g.FRAMEBUFFER_COMPLETE)throw Error('深度纹理不可用');
+    return {w,h,color,depth,fb};
+  }
+  const lit=program(sheetVS,sheetFS),depth=program(sheetVS,depthFS),wall=program(wallVS,wallFS);
+  const shadow=target(1024,1024);
+  let camera,shape;
+  const vao=g.createVertexArray(),vb=g.createBuffer(),ib=g.createBuffer();
+  g.bindVertexArray(vao);g.bindBuffer(g.ARRAY_BUFFER,vb);g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,ib);
+  [3,3,2,3].forEach((n,i)=>{
+    g.enableVertexAttribArray(i);
+    g.vertexAttribPointer(i,n,g.FLOAT,false,44,[0,12,24,32][i]);
+  });
+  const tension=g.createBuffer();
+  g.bindBuffer(g.ARRAY_BUFFER,tension);
+  g.enableVertexAttribArray(4);g.vertexAttribPointer(4,1,g.FLOAT,false,4,0);
+  function draw(state){
+    const {yaw,pitch,roll,mat,zoom,sheet}=state;
+    const rect=canvas.getBoundingClientRect(),W=rect.width,H=rect.height;
+    const resolution=min(max(1.12,devicePixelRatio),2,sqrt(2100000/(W*H)));
+    const w=max(1,Math.round(W*resolution)),h=max(1,Math.round(H*resolution));
+    if(!camera||w!==camera.w||h!==camera.h){
+      if(camera){g.deleteFramebuffer(camera.fb);g.deleteTexture(camera.color);g.deleteTexture(camera.depth);}
+      canvas.width=w;canvas.height=h;camera=target(w,h);
+    }
+    g.bindVertexArray(vao);
+    if(shape!==sheet){
+      shape=sheet;
+      g.bindBuffer(g.ARRAY_BUFFER,vb);
+      g.bufferData(g.ARRAY_BUFFER,shape.data,g.DYNAMIC_DRAW);
+      g.bufferData(g.ELEMENT_ARRAY_BUFFER,shape.index,g.STATIC_DRAW);
+      g.bindBuffer(g.ARRAY_BUFFER,tension);
+      g.bufferData(g.ARRAY_BUFFER,shape.levels,g.DYNAMIC_DRAW);
+    }
+    const offset=[0,0];
+    const rot=cameraRot(yaw,pitch,roll);
+    // 两件用同一尺，分别平移到上下半区。相机不参与力学计算。
+    const boxes=shape.ends.concat(shape.fixedView).map(d=>{
+      let l=100,r=-100,lo=100,hi=-100;
+      for(let i=0;i<d.length;i+=3){
+        const x=d[i],y=d[i+1],z=d[i+2],w=1-.052*(rot[2]*x+rot[5]*y+rot[8]*z);
+        const px=(rot[0]*x+rot[3]*y+rot[6]*z)/w,py=(rot[1]*x+rot[4]*y+rot[7]*z)/w;
+        l=min(l,px);r=max(r,px);lo=min(lo,py);hi=max(hi,py);
+      }
+      return {cx:.5*(l+r),cy:.5*(lo+hi),width:r-l,height:hi-lo};
+    });
+    const fit=min(.887*W/max(4.16,...boxes.map(o=>o.width)),(embed?.444:H<416?.342:.38)*H/max(1.56,...boxes.map(o=>o.height)))*zoom;
+    const scale=[2*fit/W,2*fit/H];
+    const rise=min(.241*H/fit,1.49),bias=embed?0:-min(.179,(H<416?.045:.035)*H/fit);
+    const lift=boxes.slice(0,2).flatMap((o,i)=>[-o.cx,(i?-rise:rise)-o.cy+bias]);
+    const light=[.824,.344,-.451,0,.795,.607,.567,-.501,.656];
+    function surfaces(program,pass){
+      const {pr,u}=program;
+      g.useProgram(pr);g.bindVertexArray(vao);g.enable(g.DEPTH_TEST);
+      g.uniformMatrix3fv(u.rot,false,rot);g.uniformMatrix3fv(u.lightView,false,light);
+      g.uniform4fv(u.lift,lift);g.uniform2fv(u.scale,scale);g.uniform2fv(u.offset,offset);g.uniform1i(u.pass,pass);
+      if(pass===0){
+        g.uniform1i(u.keyMap,0);g.uniform1i(u.viewMap,1);g.uniform2f(u.size,w,h);
+        g.uniform1i(u.mode,state.map?1:0);g.uniform1i(u.material,mat);
+      }
+      g.drawElements(g.TRIANGLES,shape.index.length,g.UNSIGNED_INT,0);
+    }
+    g.clearColor(0,0,0,0);
+    for(const pass of [1,2]){
+      const map=pass===1?shadow:camera;
+      g.bindFramebuffer(F,map.fb);g.viewport(0,0,map.w,map.h);
+      g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);surfaces(depth,pass);
+    }
+    g.bindFramebuffer(F,null);g.viewport(0,0,w,h);
+    g.clear(g.DEPTH_BUFFER_BIT);
+    g.disable(g.DEPTH_TEST);g.useProgram(wall.pr);g.bindVertexArray(null);
+    g.activeTexture(g.TEXTURE0);g.bindTexture(T,camera.color);g.generateMipmap(T);
+    g.uniform2f(wall.u.size,W,H);
+    g.drawArrays(g.TRIANGLES,0,3);
+    g.bindTexture(T,shadow.depth);g.activeTexture(g.TEXTURE1);g.bindTexture(T,camera.depth);
+    surfaces(lit,0);
+    return {W,H,fit,centers:[H*.5-(bias+rise)*fit,H*.5-(bias-rise)*fit]};
+  }
+  return {draw,error:()=>g.getError()};
+}
+
+
+
+const el=id=>document.getElementById(id);
+const qs=new URLSearchParams(location.search),embed=qs.get('embed')==='1';
+document.body.classList.toggle('embed',embed);
+const model=el('paper'),stage=el('stage'),dialog=el('info');
+const param=(k,v,l,h)=>qs.has(k)&&Number.isFinite(+qs.get(k))?clamp(+qs.get(k),l,h):v;
+const choice=(k,initial,list)=>list.includes(+qs.get(k))&&qs.has(k)?+qs.get(k):initial;
+const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const fmt=(a,n=1)=>abs(a)<.5*10**(-n)?(0).toFixed(n):(a<0?'−':'')+abs(a).toFixed(n);
+
+const counts=[2,4,8,12],gammas=[0,.3,1,3,5,9,16,30],peaks=[45,65,90,120,135],yields=[0,30,60,90];
+const home={yaw:.214,pitch:-.955,roll:-.062,zoom:1};
+const state={...home,bias:round(param('bias',0,0,2)),k:round(param('piece',0,0,2)),mode:round(param('mode',0,0,1)),n:choice('n',8,counts),h:.15,
+ gamma:choice('gamma',5,gammas),angle:choice('angle',90,peaks),yieldAngle:choice('yield',30,yields),
+ mat:round(param('mat',0,0,5)),plot:round(param('tab',0,0,2)),map:qs.has('spread'),t:0,playing:false};
+const ink='#2a3a36',warm='#aa4827',muted='#66685c',teal='#15616b',fine='#685b4d43';
+const steps=['起点','压弯','回平','卸力','撤模','减压'];
+const action=[['原片','弯曲','压回平面','撤总弯矩','撤去模具','松开纸叠'],['原片','弯曲','压回平面','一起松开','继续保持','松开纸叠']];
+let b,bar,limits,s,m,other,pathsAB,renderer,fit,sheet,revision=0,handle=0,last=0,held=0,lost=false,stop=5,dirty=true,redraw=true;
+const queue=()=>{redraw=true;if(!handle&&!lost)handle=requestAnimationFrame(tick)};
+function prepare(node){
+ const W=node.clientWidth,H=node.clientHeight,d=min(2.5,max(1.25,devicePixelRatio));
+ if(node.width!==round(d*W)||node.height!==round(d*H)){node.width=round(W*d);node.height=round(H*d)}
+ const g=node.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);
+ g.font=(W<220?'10':'11')+'px "Microsoft YaHei",sans-serif';g.textBaseline='middle';
+ const line=(x,y,u,v,color=fine,width=1)=>{
+   g.lineWidth=width;g.strokeStyle=color;g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke();
+ };
+ const label=(t,x,y,align='center',color=muted)=>{
+   g.fillStyle=color;g.textAlign=align;g.fillText(t,x,y);
+ };
+ const dot=(x,y,r,color)=>{g.fillStyle=color;g.beginPath();g.arc(x,y,r,0,PI*2);g.fill()};
+ return {W,H,g,line,label,dot};
+}
+
+function rebuild(){
+ const fine=state.n<=4&&state.gamma===.3;
+ b=book({...state,m:fine?64:32});bar=metal(b,state.yieldAngle);
+ const div=fine?96:48;
+ pathsAB=[b.sequence(div),b.sequence(div,1)];
+ // 留下成形前和峰值的包围盒。松手时两件试样使用同一把尺，减少镜头追随形变造成的误判。
+ limits=[false,true].map(map=>[0,1].flatMap(t=>pair(b,pathsAB[0].at(t),bar,bar.at(t),map).ends));
+ revision++;dirty=true;
+}
+function plot(){
+ const {g,W,H,label,line,dot}=prepare(el('plot'));
+ const {plot,mode,t}=state;
+ const left=W>275?41:29,right=W-11,top=22,bottom=H-20;
+
+ const margin=right-left;
+ const word=W>267;
+ const x=j=>left+margin*j;
+ function stroke(points,col,dash,width){
+   g.beginPath();for(const [a,c] of points)g.lineTo(a,c);
+   g.strokeStyle=col;g.lineWidth=width;g.lineJoin='round';g.setLineDash(dash?[4,3]:[]);g.stroke();g.setLineDash([]);
+ }
+ const name=(str,x,color,dash)=>{
+   stroke([[x,8],[x+(word?18:12),8]],color,dash,2);
+   label(str,x+(word?23:15),8,'left',color);
+ };
+ if(plot===0){
+   const peak=max(1,...pathsAB.flatMap(p=>p.frames.slice(2*p.div).map(z=>z.total/rad)));
+   const span=max(2,ceil(peak*1.10/2)*2),y=v=>bottom-(bottom-top)*v/span;
+   name(word?'分步撤模':'分步',2,teal,mode===1);
+   name(word?'直接松开':'直接',W*(word?.42:.44),warm,mode===0);
+   for(const i of [0,span/2,span]){
+     line(left,y(i),right,y(i));label(i+'°',left-6,y(i),'right');
+   }
+   const tags=mode?['回平','卸完','保持','减压']:['回平','卸力','撤模','减压'];
+   for(let j=0;j<=3;j++){
+     line(x(j/3),top,x(j/3),bottom);
+     label(tags[j],x(j/3),H-7);
+   }
+   const tx=x(max(t-2,0)/3);
+   if(t>=2)line(tx,top,tx,bottom,ink+'90');
+   for(const i of [1-mode,mode]){
+     const p=pathsAB[i],col=i?warm:teal;
+     const pts=p.frames.slice(2*p.div).map((r,j)=>[x(j/(3*p.div)),y(r.total/rad)]);
+     stroke(pts,col,i!==mode,i===mode?2.1:1.5);
+     if(t>=2)dot(tx,y((i===mode?s:other).total/rad),i===mode?3.3:2.7,col);
+   }
+   el('readout').textContent='纸叠卸载后的累计弯角。保留压力时，分步 '+fmt(pathsAB[0].milestones[4].total/rad,2)+'°，直接 '+fmt(pathsAB[1].milestones[4].total/rad,2)+'°。';
+ }else{
+   const key=plot===1?'M':'K',unit=plot===1?1:rad,txt=plot===1?'':'°';
+   const cap=max(.01,...s[key].map(abs),...other[key].map(abs))/unit;
+   const scale=max(1,ceil(1.04*cap)),y=v=>.5*(bottom+top)-(bottom-top)*.5*v/scale;
+   name(mode?'直接':'分步',2,teal,false);name(mode?'分步':'直接',W*(word?.42:.44),warm,true);
+   for(const i of [0,scale,-scale]){line(left,y(i),right,y(i),i?fine:'#2a3a3680');label(fmt(i,0)+txt,left-4,y(i),'right')}
+   for(const j of [0,.5,1]){line(x(j),top,x(j),bottom);label((j*60)+(j===1&&word?' mm':''),x(j)-(word&&j===1?5:0),H-7)}
+   for(const f of [other,s]){
+     const pts=[];
+     for(let j=0;j<b.m;j++){
+       const pos=y(f[key][j]/unit),a=x(j/b.m),c=x((j+1)/b.m);
+       if(f===s){g.fillStyle=pos>y(0)?'#aa48272f':'#15616b30';g.fillRect(a,y(0),c-a,pos-y(0))}
+       pts.push([a,pos],[c,pos]);
+     }
+     stroke(pts,f===s?teal:warm,f!==s,f===s?1.8:1.45);
+   }
+   const values=s[key];
+   el('readout').textContent=plot===1?'纸叠的局部弯矩从 '+fmt(min(...values),2)+' 到 '+fmt(max(...values),2)+'。整体为零时，局部仍可能受力。':'纸叠的曲率乘以弯区长，从 '+fmt(min(...values)/rad,1)+'° 到 '+fmt(max(...values)/rad,1)+'°。符号标出弯曲方向。';
+ }
+}
+function counter(){
+ return state.k===2&&state.n===4&&state.gamma===.3&&state.angle===135&&state.bias!==0;
+}
+function ui(){
+ const {t,n,gamma,angle,mode,map,yieldAngle}=state;
+ const stage=t<=0?0:ceil(t-1e-9);
+ const lines=[
+   '两件等长试样，左端纸边对齐。上方金属条，下方纸叠。',
+   '中间 60 毫米被模具弯起，两件的曲率相同。右边纸页可以滑动。',
+   '把两件都压回平面。此时维持平直需要多少弯矩？',
+   mode?'沿弯区把所有弯矩一起降到零，各段独立回弯。':'模具仍在，弯法不变。把控制整体弯角的弯矩逐渐撤到零。',
+   mode?'保持零弯矩。纸页仍有层间压力，观察它能保持多少弯曲。':'各段模具的弯矩也逐渐归零。观察弯曲如何沿着纸长重新分布。',
+   t>=5?'压力归零，页间可以自由滑动。金属条的形状取决于先前的塑性变形。':'保持零弯矩，逐渐松开纸叠。接近零压时观察纸页的回弹。'
+ ];
+ if(counter()&&t===4){
+   const gap=(pathsAB[0].at(4).total-pathsAB[1].at(4).total)/rad;
+   lines[4]=(state.bias===1?'左':'右')+'端重压，分步比直接松开'+(gap>0?'多':'少')+'弯 '+fmt(abs(gap),3)+'°。对调压力后再看。';
+ }
+ el('phase').textContent=action[mode][stage];el('story').textContent=lines[stage];
+ el('pages').textContent=n+' 页纸';
+ el('ma').textContent=fmt(m.total/rad,2)+'°';el('pa').textContent=fmt(s.total/rad,2)+'°';
+ el('maNote').textContent=yieldAngle?'初屈服 '+yieldAngle+'°':'纯弹性';
+ el('paNote').textContent=map?'放大层间距':gamma?'平均摩擦界 '+gamma:'无摩擦';
+ el('net').textContent=fmt(s.net/rad,1)+'°';el('reaction').textContent=fmt(s.R,2);el('peak').textContent=fmt(s.extreme,2);
+ el('time').value=round(t*1000);el('pressure').value=round(s.pressure*1000);
+ el('load').textContent=fmt(100*s.pressure,s.pressure===1?0:s.pressure<.01?2:1)+'%';
+ const {bias}=state;
+ el('counter').textContent=counter()?(bias===1?'换到右端':'换到左端'):'试试反例';
+ const factors=bias===0?[1,1,1,1]:bias===1?[2.5,.5,.5,.5]:[.5,.5,.5,2.5];
+ [...el('distribution').children].forEach((e,i)=>e.style.opacity=.09+.91*factors[i]*s.pressure/2.5);
+ el('capacity').textContent=bias?'左对齐，右端自由。压力比 '+(bias===1?'5 ∶ 1 ∶ 1 ∶ 1':'1 ∶ 1 ∶ 1 ∶ 5'):'摩擦上限 '+fmt(gamma*s.pressure,3)+'。拖动滑块看最后一步。';
+ el('play').textContent=state.playing?'暂停':t===5?'重播':'播放';
+ el('step').textContent=t===5?'回起点':'下一步';
+ [...el('markers').children].forEach((z,i)=>{
+    z.textContent=i===4&&mode?'保持':steps[i];z.classList.toggle('now',i===stage);
+ });
+ const graph=state.plot;
+ [...el('tabs').children].forEach((v,i)=>v.setAttribute('aria-pressed',i===graph));
+ el('spread').setAttribute('aria-pressed',map);el('spread').textContent=map?'合上纸页':'分层看';
+ el('mode').selectedIndex=mode;
+ el('plot').style.cursor=graph?'auto':'crosshair';
+ plot();
+}
+function draw(){
+ if(lost)return;
+ if(dirty){
+   s=pathsAB[state.mode].at(state.t);other=pathsAB[1-state.mode].at(state.t);m=bar.at(state.t);
+   sheet=pair(b,s,bar,m,state.map);sheet.fixedView=limits[+state.map];dirty=false;
+ }
+ fit=renderer.draw({...state,sheet});if(!embed)ui();redraw=false;
+}
+
+function reset(){Object.assign(state,home);queue()}
+function side(){Object.assign(state,{yaw:0,pitch:-1.527,roll:0,zoom:1});queue()}
+function seek(t){state.t=clamp(+t||0,0,5);state.playing=false;dirty=true;held=0;queue()}
+function play(on=!state.playing,single=false){
+ state.playing=!!on;last=0;held=0;
+ if(state.playing&&state.t>=5){state.t=0;dirty=true}
+ stop=single?floor(state.t)+1:5;
+ queue();
+}
+function spread(value){state.map=!!value;dirty=true;queue()}
+function tick(now){
+ handle=0;if(lost)return;
+ const dt=last?min(.13,(now-last)/1000):0;last=now;
+ if(state.playing&&dt){
+   if(held>0)held-=dt;
+   else{
+     const at=floor(state.t)+1;
+     state.t=min(at,state.t+dt/(at===5?5:3.2));dirty=true;
+     if(state.t===at){
+       held=1.24;
+       if(at>=stop)state.playing=false;
+     }
+   }
+ }
+ if(redraw||dirty)draw();
+ if(!handle&&state.playing)handle=requestAnimationFrame(tick);
+}
+
+const pointers=new Map();
+function pinch(){
+ const [a,b]=pointers.values();return a&&b?hypot(a[0]-b[0],a[1]-b[1]):0;
+}
+model.onpointerdown=e=>{
+ model.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);
+};
+model.onpointermove=e=>{
+ const p=pointers.get(e.pointerId);if(!p)return;
+ const prev=pinch();
+ pointers.set(e.pointerId,[e.clientX,e.clientY]);
+ if(pointers.size===1){
+   state.yaw+=(e.clientX-p[0])*.009;
+   state.pitch+=(e.clientY-p[1])*.009;
+ }else if(prev>3)state.zoom=clamp(state.zoom*pinch()/prev,.4,4);
+ queue();
+};
+model.onpointerup=e=>{
+ pointers.delete(e.pointerId);
+};
+model.onpointercancel=model.onlostpointercapture=e=>{pointers.delete(e.pointerId)};
+model.ondblclick=reset;
+model.onwheel=e=>{e.preventDefault();state.zoom=clamp(state.zoom*Math.exp(-.0013*e.deltaY),.4,4);queue()};
+
+let token=0;
+function update(){
+ const now=++token;el('activity').hidden=false;play(false);
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   if(now!==token)return;
+   rebuild();seek(state.t);el('activity').hidden=true;
+ }));
+}
+for(const [key,id,items,values] of [
+ ['bias','weight',['均匀','左端重压','右端重压'],[0,1,2]],['k','form',paths,[0,1,2]],['mode','mode',['分步撤模','直接松开'],[0,1]],
+ ['yieldAngle','yield',yields.map(n=>n?n+'°':'纯弹性'),yields],
+ ['n','count',counts.map(n=>n+' 页 · '+(n*.15).toFixed(1)+' mm'),counts],
+ ['angle','bend',peaks.map(n=>n+'°'),peaks],['gamma','friction',gammas.map(v=>v?String(v):'无摩擦'),gammas]
+]){
+ const node=el(id);node.replaceChildren(...items.map(s=>new Option(s)));
+ node.selectedIndex=values.indexOf(state[key]);
+ node.onchange=()=>{
+   state[key]=values[node.selectedIndex];
+   if(key==='mode')seek(state.t);
+   else if(key==='yieldAngle'){bar=metal(b,state.yieldAngle);seek(state.t)}
+   else update();
+ };
+}
+el('counter').onclick=()=>{
+ const bias=counter()&&state.bias===1?2:1;
+ Object.assign(state,{...home,k:2,n:4,gamma:.3,angle:135,mode:0,plot:0,bias,map:false,t:4,playing:false});
+ for(const [key,i] of [['weight',bias],['form',2],['count',counts.indexOf(4)],['friction',gammas.indexOf(.3)],['bend',peaks.indexOf(135)]])el(key).selectedIndex=i;
+ update();
+};
+steps.forEach((t,i)=>{
+ const btn=document.createElement('button');btn.textContent=t;btn.style.left=20*i+'%';btn.onclick=()=>seek(i);
+ el('markers').appendChild(btn);
+});
+el('time').oninput=e=>seek(e.target.value/1000);
+el('pressure').oninput=e=>seek(5-Math.cbrt(e.target.value/1000));
+el('play').onclick=()=>play();el('step').onclick=()=>state.t>=5?seek(0):play(true,true);
+el('finish').selectedIndex=state.mat;el('finish').onchange=e=>{state.mat=e.target.selectedIndex;queue()};
+el('spread').onclick=()=>spread(!state.map);
+el('reset').onclick=reset;el('side').onclick=side;
+[...el('tabs').children].forEach((z,i)=>z.onclick=()=>{state.plot=i;queue()});
+function locate(e){
+ if(state.plot!==0)return;
+ const rect=el('plot').getBoundingClientRect(),left=rect.width>275?41:29;
+ seek(clamp((e.clientX-rect.left-left)/(rect.width-11-left),0,1)*3+2);
+}
+el('plot').onpointerdown=e=>{if(!state.plot){el('plot').setPointerCapture(e.pointerId);locate(e)}};
+el('plot').onpointermove=e=>{if(el('plot').hasPointerCapture(e.pointerId))locate(e)};
+el('help').onclick=()=>{play(false);dialog.showModal()};el('close').onclick=()=>dialog.close();
+addEventListener('keydown',e=>{
+ if(dialog.open||e.ctrlKey||e.altKey||e.metaKey||e.target.matches('select,input'))return;
+ if(e.key===' '&&!e.target.matches('button')){e.preventDefault();play()}
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();seek(state.t+(e.key==='ArrowRight'?.025:-.025))}
+ if(e.key.toLowerCase()==='r')reset();if(e.key.toLowerCase()==='s')spread(!state.map);
+});
+
+try{
+ renderer=createRenderer(model);rebuild();
+ if(qs.has('side'))side();
+ seek(qs.has('end')?5:qs.has('t')?param('t',1,0,5):reduced?4:0);
+ draw();
+ if(!reduced&&!['t','paused','end','still'].some(k=>qs.has(k)))play(true);
+ const observer=new ResizeObserver(queue);observer.observe(stage);observer.observe(el('plotBox'));
+ addEventListener('resize',queue);
+ model.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;cancelAnimationFrame(handle);handle=0});
+ model.addEventListener('webglcontextrestored',()=>{renderer=createRenderer(model);lost=false;queue()});
+ window.__releasing={
+   get ready(){return !!fit&&!lost},seek,play,reset,side,spread,draw,
+   frame:t=>{seek(t);draw()},
+   state:()=>({...state,revision,triangles:sheet.index.length/3,gl:renderer.error(),paper:s.total/rad,metal:m.total/rad,
+      other:other.total/rad,pressure:s.pressure,edge:s.edge,M:s.extreme,R:s.R,net:s.net/rad,U:s.U,friction:s.friction,work:s.work})
+ };
+}catch(e){el('err').hidden=false;el('err').textContent=e.message;throw e}
+</script></body></html>
