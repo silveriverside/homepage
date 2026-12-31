@@ -142,10 +142,11 @@ function emulsion() {
   return material;
 }
 
-export function cinema(root,map,material,lit,story) {
+export function* cinema(root,map,material,lit,story) {
   const brass=0xd49459, dark=0x20151d;
   const props=new Batch();
   const sheets=[];
+  yield;
   const house=proscenium(root,map,material,lit,patina());
   const curtainCloth=clothMaterial();
   for(const side of [-1,1]) {
@@ -178,9 +179,12 @@ export function cinema(root,map,material,lit,story) {
   film.material.uniforms.ratio.value=4.53/2.72;
   film.position.set(0,2.89,-1.56);
   root.add(film);
+  yield;
   const display=tubes(root,map);
   let state={};
+  yield;
   const projectorBody=projector(root,map);
+  yield;
   const piano=pianoforte(root,material,lit);
   props.mesh(root,material,false);
   const bounce=new T.PointLight(0xff985c,2.38,7);

@@ -1,6 +1,7 @@
 // 近焦时先把背景画到带深度的底片，按视距取弥散圆。恢复深度再画绒丝，
 // 避免透明的细线因为后面的天空很远而跟着山谷一起模糊。
 import * as T from 'three';
+import { rehearse } from '../../shell/backstage.js';
 
 export function lens(renderer,camera,lite) {
   const tape=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)});
@@ -84,5 +85,10 @@ export function lens(renderer,camera,lite) {
       renderer.setRenderTarget(saved);renderer.autoClear=clear;
     }
   }
-  return {track,draw,restore:scene=>focusLayer(scene,false),dispose(){tape.dispose();plane.geometry.dispose();shader.dispose();}};
+  function prepare(ctx,scene,plant){
+    rehearse(ctx,scene,scene,{target:tape,shadow:false});
+    rehearse(ctx,plant,front,{shadow:false});
+    rehearse(ctx,screen);
+  }
+  return {prepare,track,draw,restore:scene=>focusLayer(scene,false),dispose(){tape.dispose();plane.geometry.dispose();shader.dispose();}};
 }

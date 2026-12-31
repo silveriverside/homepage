@@ -91,11 +91,29 @@ function wall(root,wood,metal) {
 }
 
 // 用原件的取景做圆形小像。龟甲的取样范围在原图输入栏上方，进场后保留完整控件。
-function glass(kind,radius,ready) {
+const pictures=new Map();
+function pictureOf(kind) {
+  if(pictures.has(kind))return pictures.get(kind);
   const warm=kind==='turtle';
   const picture=window.__CHENG_PLATES?.[kind] ??
     '../assets/'+(warm?'03-turtle-shell':'04-quantum-field')+'/preview.png';
-  const texture=new T.TextureLoader().load(picture,ready);
+  const texture=new T.Texture();
+  const ready=new Promise(resolve=>{
+    new T.ImageLoader().load(picture,image=>{
+      texture.image=image;texture.needsUpdate=true;
+      resolve();
+    },undefined,resolve);
+  });
+  const result={texture,ready};
+  pictures.set(kind,result);return result;
+}
+export function loadPlates(){
+  return Promise.all(['turtle','quantum'].map(k=>pictureOf(k).ready));
+}
+function glass(kind,radius,refresh) {
+  const warm=kind==='turtle';
+  const {texture,ready}=pictureOf(kind);
+  ready.then(refresh);
   texture.colorSpace=T.SRGBColorSpace;
   texture.anisotropy=4;
   // 采样只取相同比例的圆，无拉伸。页面没有在贴图里重画。

@@ -1,5 +1,6 @@
 // 窗内的第一眼。以原来那扇窗为局部原点，小屋里的墙、书架、台灯和纸页有真实厚度。
 // 把灯的距离、缝隙的暗部和纹理写进材质，不给整座建筑再加一轮点光源。
+import { dismantle } from '../../shell/backstage.js';
 import * as T from 'three';
 import { turned } from '../a1-flower/sill.js';
 import { Batch, V, lamp, random, smooth, TAU } from '../../lib/geometry.js';
@@ -488,10 +489,6 @@ export function createStudy(ctx, window) {
       dust.position.y=.07*Math.sin(elapsed*.63);
       dust.position.x=.051*Math.sin(elapsed*.4);
     },
-    dispose() {
-      scene.remove(room);
-      book.material.map.dispose();
-      room.traverse(o=>{o.material?.dispose();o.geometry?.dispose();});
-    },
+    dispose() { dismantle(ctx,room); },
   };
 }

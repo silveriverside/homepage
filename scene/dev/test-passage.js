@@ -154,6 +154,24 @@ async function main(){
       :{channel:'chromium',args:['--use-angle=d3d11','--ignore-gpu-blocklist','--enable-webgl']});
     console.log('Chromium',browser.version());
     {
+      const p=await open('at=12.3&tour=1&set=r2-study');
+      const lenses=await p.evaluate(()=>{
+        __stage.advance(0);
+        const copy=document.createElement('canvas');copy.width=160;copy.height=90;
+        const c=copy.getContext('2d');
+        c.drawImage(document.querySelector('#stage'),0,0,160,90);
+        const count=x=>{
+          const q=c.getImageData(x,36,17,14).data;
+          let n=0;
+          for(let i=0;i<q.length;i+=4)if(q[i]+q[i+1]+q[i+2]>240)n++;
+          return n;
+        };
+        return [count(48),count(96)];
+      });
+      check('定帧直达奇物柜，两片镜里都已出现原件',lenses[0]>50&&lenses[1]>50,lenses);
+      await finish(p);
+    }
+    {
       const p=await open('at=0');
       await listen(p);
       await at(p,14,false);
@@ -178,6 +196,14 @@ async function main(){
       await p.keyboard.press('Escape');
       const close=await at(p,.9);
       check('合起信，停在可以重读的这一页',!close.unfold&&close.place==='book'&&close.ready);
+      await p.mouse.move(704,287);
+      await p.mouse.down();
+      await p.mouse.move(521,287,{steps:5});
+      const wrong=await at(p,.23);
+      await p.mouse.up();
+      const stayed=await at(p,.45);
+      check('翻到头继续往左划，不倒翻也不误点进下一间',
+        !wrong.dragging&&wrong.turn===1&&stayed.place==='book'&&stayed.ready&&!stayed.reading);
       await enter(p,'crane');
       await p.mouse.click(640,256);
       const cabinet=await at(p,6.92);

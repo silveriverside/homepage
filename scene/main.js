@@ -75,6 +75,7 @@ async function start() {
         motion: ctx.motion,
         audio: ctx.audio.state(),
         sound: active?.sound?.() ?? null,
+        memory: { ...renderer.info.memory },
         calls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,
         state: active?.debug?.() ?? null,
@@ -274,12 +275,21 @@ async function start() {
   resize();
   const requested = SETS.find((s) => s.id === query.get('set')) ?? SETS[0];
   const startIndex = SETS.findIndex((s) => s.id === (requested.follows ?? requested.id));
+  // 定帧可一次跳过多间屋，等物镜取景先于同步 advance 到齐。
+  const pictures=(frozen||requested.id==='r2-study')?SETS.find(s=>s.id==='r2-study')?.module?.preload?.():null;
   await enter(startIndex);
+  if(pictures){
+    let timer;
+    await Promise.race([pictures,new Promise(resolve=>{timer=setTimeout(resolve,8000);})]);
+    clearTimeout(timer);
+  }
   if (requested.follows) {
     // 直接看片也从同一阵风取得位置与笔迹，避免另造一份初值。
     story.seeking=true;
     for (let k = 0; k < 180 * 30 && active.meta.id !== requested.id; k++) tick(1 / 30, false);
     story.seeking=false;
+    // 跳过的路程没有空闲帧。恢复当前场和下一场在 seek 期间搁下的准备工作。
+    active.resume?.();prepared?.resume?.();
     if (active.meta.id !== requested.id) throw Error('前一段尚未交接');
   }
   if (frozen) stage.advance(at);

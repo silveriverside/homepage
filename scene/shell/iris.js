@@ -41,7 +41,7 @@ export function iris(renderer,camera) {
   const mesh=new T.Mesh(new T.PlaneGeometry(2,2),mat);
   mesh.frustumCulled=false;
   scene.add(mesh);
-  return (amount,color=0x171522,red=-1)=>{
+  const draw=(amount,color=0x171522,red=-1)=>{
     if(amount<=0) return;
     uniforms.phase.value=Math.min(1,amount);
     uniforms.hue.value.set(color);
@@ -54,4 +54,6 @@ export function iris(renderer,camera) {
     renderer.render(scene,camera);
     renderer.autoClear=clear;
   };
+  draw.dispose=()=>{mesh.geometry.dispose();mat.dispose();};
+  return draw;
 }

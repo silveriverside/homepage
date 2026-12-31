@@ -215,6 +215,7 @@ export function create(ctx, prepared) {
       }
     },
     get done() { return open || ((ctx.story.tour || ctx.story.seeking) && landed>=1.35); },
+    release:()=>exit.finished,
     dispose() { study?.dispose(); },
     sound: () => ({place:'flight',progress:t}),
     debug() {

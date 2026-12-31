@@ -1,16 +1,17 @@
 import * as T from 'three';
-import { V, TAU, Batch, smooth, random, haloTexture, lamp } from '../../lib/geometry.js';
+import { backstage, rehearse, prepareImages, dismantle } from '../../shell/backstage.js';
+import { V, TAU, Batch, smooth } from '../../lib/geometry.js';
 import { openBook } from './leaf.js';
 import { roomActions } from './actions.js';
 import { cinema } from './cinema.js';
 import { iris } from '../../shell/iris.js';
-import { cabinet } from './cabinet.js';
+import { cabinet, loadPlates } from './cabinet.js';
 import { coins } from './coins.js';
 import { charStep, inscription } from './engraving.js';
 import { endTurn, startTurn, spinAt, impacts, ticks } from './toss.js';
 import { outlook } from './outlook.js';
 
-const brass=0xe4a84e, dark=0x20151d, oak=0x824426, edge=0xc08049, paper=0xfee5af;
+const brass=0xe4a84e, edge=0xc08049;
 const material=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide});
 material.onBeforeCompile=shader=>{
   shader.vertexShader='varying vec3 grain;\n'+shader.vertexShader.replace(
@@ -27,12 +28,18 @@ const lit=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
 const circle=(r,w)=>new T.TorusGeometry(r,w,8,64);
 
 
+export const preload=loadPlates;
 export const meta={id:'r2-study',title:'纸页的背面'};
 const length=[9.92,5.4,8.5,13.81];
 const names=['book','cabinet','film','coin'];
 const shades=[0x2e1a1a,0x1b1020,0x1b1a27,0x150f22];
 
-export function create(ctx) {
+// 上一段的 exit 是活的，只有在 enter 时才能取相机、种子与手势的最终位置。
+export function create(ctx,ready) {
+  return ready??prepare(ctx);
+}
+
+export function prepare(ctx,previous) {
   const {camera,canvas,renderer,story,map}=ctx;
   const exit={};
   const scene=new T.Scene();
@@ -49,8 +56,7 @@ export function create(ctx) {
   table.box(edge,0,.89,1.64,8,.22,.09);
   table.box(brass,0,.93,1.695,8,.026,.016);
   table.mesh(scene,material,false);
-  const object=coins(groups[3]);
-  const beyond=outlook(groups[3],map,material,lit);
+  let object,beyond,cabinetScene,film;
   const glow=new T.PointLight(0xffbd64,4.21,6);
   glow.position.set(1.68,2.43,1.11);
   groups[3].add(glow);
@@ -58,8 +64,44 @@ export function create(ctx) {
   for(const r of [1.12,1.14,1.32]) motifs.add(circle(r,.009),brass,V(0,1.033,.331),V(1,1,1),
     new T.Quaternion().setFromAxisAngle(V(1,0,0),Math.PI/2));
   motifs.mesh(groups[3],material,false);
-  const cabinetScene=cabinet(groups[1],map,material,lit,ctx.redraw);
-  const film=cinema(groups[2],map,material,lit,story);
+  loadPlates();
+  const queue=backstage(ctx);
+  const fetchBook=queue.add(function*(){
+    const leaf=yield* openBook(ctx,previous);
+    yield;
+    yield* prepareImages(ctx,previous.study.room);
+    rehearse(ctx,previous.study.room,ctx.scene);
+    return leaf;
+  });
+  // 每间房只按照自己有的灯具编译。编译时使用独立场景，避免隐藏灯或重复数到同一盏。
+  const prep=group=>{
+    const lights=new T.Scene();
+    lights.add(sun.clone(),ambient.clone());
+    const saved=group.visible;
+    group.visible=true;
+    try {rehearse(ctx,group,lights,{shadow:false});}
+    finally {group.visible=saved;}
+  };
+  const fetchCabinet=queue.add(function*(){
+    cabinetScene=cabinet(groups[1],map,material,lit,ctx.redraw);
+    yield;
+    yield* prepareImages(ctx,groups[1]);
+    prep(groups[1]);
+  });
+  const fetchFilm=queue.add(function*(){
+    film=yield* cinema(groups[2],map,material,lit,story);
+    yield;
+    yield* prepareImages(ctx,groups[2]);
+    prep(groups[2]);
+  });
+  const fetchCoins=queue.add(function*(){
+    object=yield* coins(groups[3]);
+    yield;
+    beyond=outlook(groups[3],map,material,lit);
+    yield;
+    yield* prepareImages(ctx,groups[3]);
+    prep(groups[3]);
+  });
   const prompt=document.querySelector('#prompt');
   const projected=V(),ray=new T.Raycaster(),mouse=new T.Vector2(),sight=new T.Vector2();
   let book,source,ui;
@@ -87,9 +129,10 @@ export function create(ctx) {
     const shift=(press.x-info.x)/span;
     if(!dragging&&Math.abs(shift)<.027) return;
     if(!dragging) {
-      ctx.audio?.action('leaf');
-      story.visited.add('turn');
-      press.base=press.start>2.68?2.82:.29+Math.min(2.39,press.start);
+      // 合拢的页只可向右折回。大幅越过端点时不把已打开的纸强行退回半程。
+      if(press.wasReady&&shift>0){press.swiped=true;return;}
+      ctx.audio?.action('leaf');story.visited.add('turn');
+      press.base=press.wasReady?2.65:press.start<.29?.29:Math.min(2.66,press.start);
       dragging=true;
     }
     const speed=(press.lastX-info.x)/span*1000/Math.max(16,info.now-press.lastTime);
@@ -149,9 +192,11 @@ export function create(ctx) {
     story.visited.add('letter');
     ctx.audio?.action('post');
   }
-  function enter(previous) {
-    source=previous;
-    book=openBook(ctx,previous);
+  function enter(from) {
+    queue.start();
+    source=previous=from;
+    book=fetchBook();
+    book.capture();
     Object.assign(exit,{lake:source.lake,stroke:source.stroke});
     ui=roomActions(ctx,advance,post,()=>read());
     canvas.classList.remove('reading');
@@ -291,7 +336,7 @@ export function create(ctx) {
     if(kind==='up' && press) {
       if(index===3 && press.coin && !look && !side) object.land(t);
       if(index===0) {
-        const visible=press.wasReady;
+        const visible=press.wasReady&&!press.swiped;
         const turned=releasePage();
         if(!turned && visible && ready) {
           const note=book.noteHit(ray.ray);
@@ -323,10 +368,14 @@ export function create(ctx) {
     if(index<3 && approach>=1-1e-6) {
       if(index===0) {
         source.study.hide();
+        source.finished=true;
         renderer.shadowMap.enabled=false;
       }
       index++;
       place=names[index];
+      if(index===1)fetchCabinet();
+      if(index===2)fetchFilm();
+      if(index===3)fetchCoins();
       age=t=0;
       approach=0;exitAt=null;press=null;
       label();
@@ -407,21 +456,23 @@ export function create(ctx) {
       }
     }
     if(ended) {
-      prompt.hidden=true;ui.dispose();
+      prompt.hidden=true;ui.dispose();queue.close();
     }
   }
   return {
-    acceptPage:pageDown,
+    resume:queue.start,acceptPage:pageDown,
+    release:()=>ended,
+    dispose(){fade.dispose();dismantle(ctx,scene);},
     pause(){if(press?.page)releasePage(true);putDown();mouse.set(0,0);},
     enter,update,pointer,key,exit,view:()=>index===0?ctx.scene:scene,
     overlay(){fade(opacity,shade);},
     get done(){return ended;},
-    sound:()=>({place,progress:t,auto:story.tour,side,landed:object.landed(),impacts,ticks,strikes:film.count(),pitch:film.pitch()}),
+    sound:()=>({place,progress:t,auto:story.tour,side,landed:object?.landed()??Infinity,...(index===3?{impacts,ticks}:{}),strikes:film?.count()??0,pitch:film?.pitch()??0}),
     debug:()=>({
-      place,t,age,ready,reading,unfold,seal,dragging,tension,turn:book.turned,approach,opacity,inspect,rotation,side,landed:object.landed(),
-      stroke:source.stroke.count(),world:story.world,seen:[...story.visited],strikes:film.count(),
+      place,t,age,ready,reading,unfold,seal,dragging,tension,turn:book.turned,approach,opacity,inspect,rotation,side,landed:object?.landed()??Infinity,
+      stroke:source.stroke.count(),world:story.world,seen:[...story.visited],strikes:film?.count()??0,
       ...(index===2?film.debug(camera):{}),
-      coin:projected.copy(object.center).project(camera).toArray(),poses:object.debug(),...beyond.state(),token,
+      ...(index===3?{coin:projected.copy(object.center).project(camera).toArray(),poses:object.debug(),...beyond.state()}:{}),token,
       base:source.study.rest.toArray()
     }),
   };

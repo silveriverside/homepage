@@ -5,7 +5,7 @@ import { V, random, smooth, TAU } from '../../lib/geometry.js';
 
 export const firstLine='别那么阴沉。';
 
-function paperMap(text){
+function* paperMap(text){
   const c=document.createElement('canvas');
   c.width=1152;c.height=554;
   const g=c.getContext('2d'),rng=random(961);
@@ -15,6 +15,7 @@ function paperMap(text){
   tint.addColorStop(1,text?'#ecc893':'#bd9360');
   g.fillStyle=tint;g.fillRect(0,0,1152,554);
   for(let i=0;i<33600;i++){
+    if(i%4096===0)yield;
     const x=rng()*1152,y=rng()*554;
     g.fillStyle=rng()>.41?'rgba(122,63,23,.077)':'rgba(255,253,222,.22)';
     g.save();g.translate(x,y);g.rotate(.12+rng()*.76);
@@ -105,9 +106,10 @@ function seal(root){
   root.add(mesh);return mesh;
 }
 
-export function envelope(ctx,room) {
+export function* envelope(ctx,room) {
   const holder=new T.Group(),sealPivot=new T.Group(),joint=new T.Group();
-  const paper=paperMap(),note=paperMap(firstLine);
+  const paper=yield* paperMap(),note=yield* paperMap(firstLine);
+  holder.visible=false;
   room.add(holder);holder.add(joint,sealPivot);
   const left=[-.5,.5,.0006],right=[.5,.5,.0006];
   folds(holder,[left,right,[.5,-.5,-.001],[-.5,-.5,-.001]],0x856447,paper);

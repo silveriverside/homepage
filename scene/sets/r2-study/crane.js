@@ -110,6 +110,7 @@ export function paperToken(room,sheet) {
   });
   const mark=new T.Mesh(geometry,mat);
   mark.frustumCulled=false;
+  mark.visible=false;
   pivot.add(mark);room.add(pivot);
   const shadow=document.createElement('canvas');shadow.width=320;shadow.height=400;
   const c=shadow.getContext('2d');

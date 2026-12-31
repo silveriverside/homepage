@@ -3,7 +3,7 @@ import { Batch, V, random, TAU, smooth } from '../../lib/geometry.js';
 
 // 谷口两边的台地来自同一套砂岩。每层保留相同的裂隙，只有冲蚀程度不同。
 // 湖边的家是唯一亮窗，大的负形留给日轮、飞絮和远去的水道。
-export function valley(scene,lite){
+export function* valley(scene,lite){
   const rng=random(829),rock=new Batch(true),garden=new Batch(true);
   const ink=[],strata=[],streams=new Batch();
   function pen(a,b,fine=false){
@@ -86,7 +86,7 @@ export function valley(scene,lite){
       [30,-28,15.84,8.3,16],[28,-35,20,2.21,41],[10.1,-38,4.92,2.24,14],
       [-22.9,-23,5.61,4.21,23],[-30,-29,10.63,7.7,46],[-26,-30,7.97,2.24,37],[-32,-39,4.2,9.4,73],[-18,-25,-.69,4.41,48],[-21,-23,-1.2,5.5,57],[17,-34,1.6,8.28,39],[31,-35,-.21,8.88,44],
       [-33.2,-25,16.3,3.92,44],[-30,-53,9.75,3.82,86],[-25,-52,7.3,1.47,75],
-      [-12,-59,5.25,3.6,21],[-7,-56,3.11,1.06,37],[24,-53,10.7,2.55,15]]) mesa(...m);
+      [-12,-59,5.25,3.6,21],[-7,-56,3.11,1.06,37],[24,-53,10.7,2.55,15]]) {mesa(...m);yield;}
   // 跨过断谷的渡槽。桥拱留空，顶面间断，断端仍不断有水落下。
   function aqueduct(from,to,n,depth){
     const point=(t,y,d=0)=>V(from.x+(to.x-from.x)*t,from.y+(to.y-from.y)*t+y,from.z+(to.z-from.z)*t+d);
@@ -167,7 +167,9 @@ export function valley(scene,lite){
     const r=.21+rng()*1.28,y=-3.56+1.5*Math.sin(.28*x)+.6*Math.sin(1.41*x);
     garden.rock(i%3 ? 0x328484 : 0x537891,x,y,z,r,r*1.7,r);
   }
+  yield;
   rock.mesh(scene,basic(),false);
+  yield;
   garden.mesh(scene,basic(),false);
   const water=basic(),clock={value:0};
   water.onBeforeCompile=s=>{

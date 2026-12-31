@@ -6,16 +6,18 @@ import { valley } from './valley.js';
 import { lens } from './focus.js';
 import { germination, terrain, bed } from './germination.js';
 import { nearGrass } from './edge-grass.js';
+import { rehearse } from '../../shell/backstage.js';
 import { daylight } from './daylight.js';
 
 // 近侧分瓣、露蕊，远侧用成片色带。花茎和草叶复用局部风场，避开落点。
-function wildflowers(bank,petals,surface,lite){
+function* wildflowers(bank,petals,surface,lite){
   const rand=random(3002);
   const beds=[
     [0x62457f,0xa780ce,0xe2b8e7],[0xb95480,0xeb8196,0xffd9b9],
     [0xd16c43,0xffbd67,0xffefbd],[0x7674aa,0xffeac3,0xfff9ed]
   ];
   for(let j=0;j<(lite ? 4600 : 7800);j++){
+    if(j%673===0)yield;
     const x=(rand()-.5)*15,z=-6.5+rand()*8.1;
     const distance=Math.hypot(x+.06,z*.49);
     if((Math.abs(x)<.32 && z> -3.4) || distance<.64 || (z>0 && Math.abs(x)<.52)) continue;
@@ -69,7 +71,7 @@ function wildflowers(bank,petals,surface,lite){
   }
 }
 
-function meadow(scene,lite) {
+function* meadow(scene,lite,land) {
   const rng=random(616),bank=new Batch(),petals=new Batch();
   const y=terrain;
   const surface=(x,z)=>V(x,y(x,z),z);
@@ -80,7 +82,9 @@ function meadow(scene,lite) {
       bank.face(0x385258,surface(x,z),surface(x+.33,z),surface(x+.33,z-.31),surface(x,z-.31));
     }
   }
+  yield;
   for(let i=0;i<35100;i++){
+    if(i%1320===0)yield;
     const x=(rng()-.5)*22,z=4-rng()*13;
     const v=surface(x,z);
     v.y-=.007;
@@ -112,10 +116,12 @@ function meadow(scene,lite) {
       }
     }
   }
-  wildflowers(bank,petals,surface,lite);
+  yield* wildflowers(bank,petals,surface,lite);
+  yield;
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
   const clock={value:0};
   const blades=nearGrass(scene,clock,lite);
+  yield;
   mat.onBeforeCompile=shader=>{
     shader.uniforms.clock=clock;
     shader.vertexShader='uniform float clock;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -155,15 +161,17 @@ function meadow(scene,lite) {
     `);
   };
   bank.mesh(scene,mat,false);
+  yield;
   const pigment=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
   pigment.onBeforeCompile=animate;
   petals.mesh(scene,pigment,false);
-  const distant=valley(scene,lite);
+  yield;
+  const distant=yield* valley(land,lite);
   return t=>{ clock.value=t;distant(t);blades.visible=t>12.33; };
 }
 
 // 以水位翻转相机，裁去湖底，让同一座屋及两岸的倒影随俯仰移动。
-function pool(scene,camera,renderer,lite){
+function pool(scene,camera,renderer,lite,near){
   const reflected=new T.WebGLRenderTarget(1,1);
   const twin=camera.clone(),size=new T.Vector2(),direction=V();
   const waterline=-3.53;
@@ -205,29 +213,57 @@ function pool(scene,camera,renderer,lite){
   lake.position.set(0,waterline,-38.4);
   scene.add(lake);
   const clip=new T.Plane(V(0,1,0),-waterline);
-  return t=>{
+  // 水池与镜头隔了一道山坎。镜面只照远山、屋、树和天。
+  // 前景的草、泥土与种子不能出现在远湖的倒影，也不重复提交给显卡。
+  function reflect(t,preview){
     lake.visible=false;
     if(t<12.6) return;
     uniforms.clock.value=t;
-    renderer.getDrawingBufferSize(size);
-    const scale=lite ? .34 : .55;
-    reflected.setSize(Math.ceil(size.x*scale),Math.ceil(size.y*scale));
-    twin.copy(camera);
-    twin.position.y=2*waterline-camera.position.y;
-    camera.getWorldDirection(direction);
+    const eye=preview||camera;
+    if(!preview){
+      renderer.getDrawingBufferSize(size);
+      const scale=lite ? .34 : .55;
+      reflected.setSize(Math.ceil(size.x*scale),Math.ceil(size.y*scale));
+    }
+    twin.copy(eye);
+    twin.position.y=2*waterline-eye.position.y;
+    eye.getWorldDirection(direction);
     direction.y*=-1;
     twin.lookAt(direction.add(twin.position));
+    const present=near.filter(o=>o.parent===scene&&o.visible);
+    for(const o of present)o.visible=false;
     const planes=renderer.clippingPlanes;
-    renderer.clippingPlanes=[clip];
-    renderer.setRenderTarget(reflected);
-    renderer.render(scene,twin);
-    renderer.setRenderTarget(null);
-    renderer.clippingPlanes=planes;
-    lake.visible=true;
+    const old=renderer.getRenderTarget();
+    try {
+      renderer.clippingPlanes=[clip];
+      renderer.setRenderTarget(reflected);
+      renderer.render(scene,twin);
+    } finally {
+      renderer.setRenderTarget(old);
+      renderer.clippingPlanes=planes;
+      lake.visible=true;
+      for(const o of present)o.visible=true;
+    }
+  }
+  reflect.prepare=function*(ctx){
+    if(!ctx.warming)return;
+    const ready=rehearse(ctx,scene,scene,{target:reflected,planes:[clip],shadow:false});
+    // 只有后台能等。直接跳转、追到当前镜头或显卡仍在忙时，正常绘制接管。
+    const start=performance.now();
+    while(ctx.warming&&!ready()&&performance.now()-start<3900)yield;
+    if(!ctx.warming||!ready())return;
+    // 提前实际画一次到 1×1。只编译着色器不会上传远景的顶点。
+    const eye=camera.clone(),saved=renderer.shadowMap.enabled;
+    eye.position.set(.62,1.59,5.49);
+    eye.fov=67;eye.lookAt(.6,1.66,-4);eye.updateProjectionMatrix();
+    renderer.shadowMap.enabled=false;
+    try {reflect(15,eye);} finally {renderer.shadowMap.enabled=saved;}
   };
+  reflect.dispose=()=>reflected.dispose();
+  return reflect;
 }
 
-export function hillside(scene,ctx,lake) {
+export function* hillside(scene,ctx,lake) {
   const {camera,renderer}=ctx;
   const {house,flower}=lake;
   const lite=ctx.quality.detail>0;
@@ -257,25 +293,40 @@ export function hillside(scene,ctx,lake) {
   scene.add(oldHome);
   const map=haloTexture();
   lamp(oldHome,map,V(-2.85,1.51,4.31),6.44,1,0xffaf59);
-  const window=new T.Mesh(new T.PlaneGeometry(.96,.89),new T.MeshBasicMaterial({color:0xffed84,fog:false}));
-  window.position.set(-2.85,1.51,4.08);
-  oldHome.add(window);
-  const reflect=pool(scene,camera,renderer,lite);
-  const wind=meadow(scene,lite);
+  const litWindow=new T.Mesh(new T.PlaneGeometry(.96,.89),new T.MeshBasicMaterial({color:0xffed84,fog:false}));
+  litWindow.position.set(-2.85,1.51,4.08);
+  oldHome.add(litWindow);
+  const foreground=new T.Group();
+  scene.add(foreground);
+  const near=[foreground,flower.group];
+  const reflect=pool(scene,camera,renderer,lite,near);
+  yield;
+  const wind=yield* meadow(foreground,lite,scene);
   const sun=V(.184,.286,-1).normalize();
   const sky=daylight(scene,camera,sun);
   // 无论走到哪条世界线，回到光里的是从窗台出发的原粒，完整保留果实的长度。
-  const sunlit=flower.sunlight(scene);
+  let sunlit;
+  yield;
   const newBloom=createFlower({...ctx,scene},V());
   newBloom.onSlope();
   const plant=newBloom.group;
   const fruit=V(),axis=V(),tilt=new T.Quaternion(),angles=new T.Euler(),swirl=V(),origin=V();
-  const sprout=germination(scene,lite);
+  yield;
+  near.push(plant);
+  const sprout=germination(foreground,lite);
   const glass=lens(renderer,camera,lite);
   for(const o of [flower.group,plant,hemi,key])glass.track(o);
   const bloom=V(),detail=V(),foot=V();
   let depth=0,sharp=1;
+  yield;
+  rehearse(ctx,scene,scene,{shadow:false});
+  yield;
+  yield* reflect.prepare(ctx);
+  yield;
+  glass.prepare(ctx,scene,plant);
   function frame(t,dt,draw,pointer,age){
+    // 书桌上、光里和花园中用同一粒。准备后山时绝不能提前把它从书页取走。
+    sunlit??=flower.sunlight(scene);
     wind(t);
     const arrival=smooth(9.89,13.35,t);
     const reveal=smooth(11.98,16.14,t),down=smooth(15.71,19.72,t);
@@ -360,6 +411,6 @@ export function hillside(scene,ctx,lake) {
       ground:ground.toArray(),stem:foot.add(plant.position).toArray()};
   }
   frame.draw=()=>glass.draw(scene,depth,sharp);
-  frame.cleanup=()=>{glass.restore(scene);glass.dispose();};
+  frame.cleanup=()=>{glass.restore(scene);glass.dispose();reflect.dispose();newBloom.dispose();};
   return frame;
 }

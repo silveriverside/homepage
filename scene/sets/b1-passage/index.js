@@ -4,6 +4,7 @@ import * as T from 'three';
 import { V, smooth } from '../../lib/geometry.js';
 import { returnLight } from './return.js';
 import { iris } from '../../shell/iris.js';
+import { backstage, dismantle } from '../../shell/backstage.js';
 import { chapel } from './chapel.js';
 import { hillside } from './hillside.js';
 
@@ -12,7 +13,8 @@ const HILL=9.32;
 const GATE=6.94;
 const RETURN=28.52,END=30.77;
 
-export function create(ctx) {
+export function create(ctx,ready){return ready??prepare(ctx);}
+export function prepare(ctx,source) {
   const {camera,renderer,story,canvas}=ctx;
   const hallScene=new T.Scene(),hillScene=new T.Scene();
   hallScene.background=new T.Color(0x090817);
@@ -24,9 +26,18 @@ export function create(ctx) {
   let glow=0,red=0,shade=1,state={},place='',still=0,early=false;
   const auto=()=>story.seeking||story.tour;
   const sg=()=>story.world==='sg';
-  function enter(source){
-    previous=source;
-    hall=chapel(hallScene,camera,renderer,source.stroke,story);
+  const queue=backstage(ctx);
+  const getHall=queue.add(function*(){
+    const floor=yield* chapel(hallScene,ctx,source.stroke);
+    return floor;
+  });
+  const getHill=queue.add(function*(){
+    return yield* hillside(hillScene,ctx,source.lake);
+  });
+  function enter(from){
+    previous=source=from;
+    hall=getHall();
+    queue.start();
     canvas.setAttribute('aria-label','按住或按空格往前，松手停下。向两侧看。到暗处点提灯或按 L');
     canvas.dataset.world=story.world;
     renderer.shadowMap.enabled=false;
@@ -72,6 +83,11 @@ export function create(ctx) {
     } else still+=dt;
     look.lerp(touch,1-Math.exp(-dt*4.2));
     const luminous=sg();
+    if(t>=HILL&&hall) {
+      hall.dispose();hall=null;
+      dismantle(ctx,hallScene);
+      fade.dispose();
+    }
     glow=luminous?smooth(7.54,9.13,t):smooth(8.21,8.65,t);
     red=luminous?0:1-smooth(8.57,9.25,t);
     shade=1-smooth(0,.83,age);
@@ -81,7 +97,7 @@ export function create(ctx) {
       canvas.dataset.echo=state.echo;
     } else if(t>=RETURN){
       place='garden';
-      hill??=hillside(hillScene,ctx,previous.lake);
+      if(!hill&&!released){hill=getHill();queue.close();}
       const elapsed=t-RETURN;
       if(!lastFrame)canvas.setAttribute('aria-label','湖边的蒲公英还在，碰一下花或湖面');
       // 两侧的风、水和草都在走。交界处重新取景，应对转屏，也允许审片跨过微距。
@@ -93,16 +109,17 @@ export function create(ctx) {
         } else if(!lastFrame) lastFrame=hill(RETURN,0,false,look,age);
         if(t>=END){
           plate?.dispose();plate=null;
-          hill.cleanup();
+          hill.cleanup();hill=null;
           released=true;
         }
       }
       const back=previous.lake.garden(elapsed,dt,look,env.draw,dip.z?dip:null);
+      if(released&&hillScene.children.length)dismantle(ctx,hillScene,ctx.scene);
       dip.z=0;
       state={...lastFrame,...back,priorHead:lastFrame.head,elapsed};
       glow=0;
     } else {
-      hill??=hillside(hillScene,ctx,previous.lake);
+      if(!hill){hill=getHill();queue.close();}
       place=t<15.1?'sun':t<19.87?'hill':t<25.78?'sprout':'return';
       state=hill(t,dt,env.draw,look,age);
       canvas.dataset.echo=0;
@@ -121,7 +138,7 @@ export function create(ctx) {
     }
   }
   return {
-    enter,update,pointer,key,
+    resume:queue.start,enter,update,pointer,key,
     render(){
       if(t<HILL) renderer.render(hallScene,camera);
       else if(t<RETURN) hill.draw();

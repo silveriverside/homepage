@@ -5,7 +5,7 @@ import { envelope } from './envelope.js';
 import { paperToken, pattern } from './crane.js';
 import { V, smooth, TAU, random } from '../../lib/geometry.js';
 
-function plate(bird) {
+function* plate(bird) {
   const canvas=document.createElement('canvas');
   canvas.width=864;canvas.height=1160;
   const c=canvas.getContext('2d'),rng=random(bird?795:496);
@@ -77,6 +77,7 @@ function plate(bird) {
     ring(x,140,23,indigo,2);ring(x,140,32,sienna);
   }
   for(let i=0;i<47200;i++){
+    if(i%4608===0)yield;
     const x=rng()*864,y=rng()*1160;
     line(x,y,x+rng()*5,y+(rng()-.5)*2,.6+rng()*1.5,i%3?'rgba(123,56,32,.088)':'rgba(255,249,221,.34)');
   }
@@ -85,7 +86,7 @@ function plate(bird) {
   return map;
 }
 
-export function openBook(ctx,previous) {
+export function* openBook(ctx,previous) {
   const {pose,lake,study,foot}=previous;
   const {book,sheet,room}=study;
   const {camera}=ctx;
@@ -104,8 +105,12 @@ export function openBook(ctx,previous) {
   under.computeVertexNormals();
   const turn={value:0},flap={value:0},bird={value:0};
   const clock={value:0};
-  const recto=book.material.map,verso=plate(true),next=plate(false);
-  const mark=paperToken(room,sheet),post=envelope(ctx,room);
+  const recto=book.material.map,verso=yield* plate(true);
+  yield;
+  const next=yield* plate(false);
+  yield;
+  const mark=paperToken(room,sheet),post=yield* envelope(ctx,room);
+  yield;
   const paper=(geometry,upper)=>{
     const surface=new T.ShaderMaterial({
       side:T.DoubleSide,
@@ -167,6 +172,7 @@ export function openBook(ctx,previous) {
     return mesh;
   };
   const turning=paper(leaf,true),table=paper(under,false);
+  turning.visible=table.visible=false;
   const p=leaf.attributes.position;
   const delta=.237/n;
   function fold(open,tension,corner) {
@@ -194,8 +200,8 @@ export function openBook(ctx,previous) {
     turn.value=open;p.needsUpdate=true;
     leaf.computeVertexNormals();
   }
-  const old=pose.rotation.clone(),last=pose.seed.clone();
-  const start=previous.eye.clone(),focus=previous.aim.clone(),fov=camera.fov;
+  const old=new T.Quaternion(),last=V(),start=V(),focus=V();
+  let fov;
   const target=V(),view=V(),tip=V(),step=V(),look=V();
   const tilt=new T.Quaternion().setFromEuler(new T.Euler(-.32,.72,-1.24));
   const position=(x,y,z)=>step.set(x,y,z).add(room.position);
@@ -205,6 +211,10 @@ export function openBook(ctx,previous) {
   const project=(u,v)=>visiblePoint.copy(sheet(u,v)).add(room.position).project(camera).toArray();
   return {
     project,
+    capture(){
+      old.copy(pose.rotation);last.copy(pose.seed);
+      start.copy(previous.eye);focus.copy(previous.aim);fov=camera.fov;
+    },
     get turned(){return turned;},
     seal:()=>post.project(camera),
     noteHit:ray=>post.hit(ray),

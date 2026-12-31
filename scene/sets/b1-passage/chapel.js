@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { rehearse, prepareImages } from '../../shell/backstage.js';
 import { TAU, V, Batch, smooth, random, lamp, haloTexture } from '../../lib/geometry.js';
 
 // 透过玻璃重见沿途的物件。各窗单独画，再由拱券、铅条和水面切开。
@@ -259,7 +260,8 @@ function watch(root,map) {
   };
 }
 
-export function chapel(scene,camera,renderer,echo,story) {
+export function* chapel(scene,ctx,echo) {
+  const {camera,renderer}=ctx;
   const map=haloTexture(), rng=random(77), masonry=new Batch(), gold=new Batch();
   const stone=0x665375, bronze=0xa46b41, dark=0x141127;
   const fog=new T.FogExp2(0x100b22,.046);
@@ -268,7 +270,11 @@ export function chapel(scene,camera,renderer,echo,story) {
   const key=new T.DirectionalLight(0xffc488,1.81);
   key.position.set(3,5,8);
   scene.add(ambient,key);
-  const panes=Array.from({length:6},(_,i)=>new T.MeshBasicMaterial({map:glass(i),side:T.DoubleSide}));
+  const panes=[];
+  for(let i=0;i<6;i++){
+    panes.push(new T.MeshBasicMaterial({map:glass(i),side:T.DoubleSide}));
+    yield;
+  }
   // 玻璃把侧光投到浮尘上。在门前收住，保留中间的透视线。
   const shafts=new Batch();
   for(let j=0;j<9;j++){
@@ -293,6 +299,7 @@ export function chapel(scene,camera,renderer,echo,story) {
   const glows=[];
   const pane=new T.PlaneGeometry(2.62,4.31);
   for(let j=0;j<12;j++) {
+    yield;
     const z=5-j*3.17;
     for(const s of [-1,1]) {
       const x=3.19*s;
@@ -424,8 +431,15 @@ export function chapel(scene,camera,renderer,echo,story) {
   const clock=watch(scene,map);
   const [clear,warm]=echo.bearings();
   const tint=warm<0 ? new T.Color(0x98baff):new T.Color(0xffd18d);
+  yield;
+  yield* prepareImages(ctx,scene);
+  rehearse(ctx,scene,scene,{shadow:false});yield;
+  rehearse(ctx,scene,scene,{shadow:false,target:mirror});yield;
+  lantern(0,0,0);
+  rehearse(ctx,scene,scene,{shadow:false});yield;
+  rehearse(ctx,scene,scene,{shadow:false,target:mirror});
   let torch=0;
-  return (t,dt,draw,sg,side,carry,age,look,motion)=>{
+  const walk=(t,dt,draw,sg,side,carry,age,look,motion)=>{
     const darken=sg ? 0 : smooth(3.13,7.1,t);
     const open=smooth(6.55,7.61,t);
     const mood=1-.978*darken;
@@ -492,4 +506,6 @@ export function chapel(scene,camera,renderer,echo,story) {
     floor.visible=true;
     return state;
   };
+  walk.dispose=()=>mirror.dispose();
+  return walk;
 }

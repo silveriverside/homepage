@@ -41,8 +41,12 @@ function piece(root,i) {
   return {mesh,r,contact:shade(root,r),penumbra:shade(root,r)};
 }
 
-export function coins(root) {
-  const stack=[0,1,2].map(i=>piece(root,i));
+export function* coins(root) {
+  const stack=[];
+  for(let i=0;i<3;i++){
+    stack.push(piece(root,i));
+    yield;
+  }
   const center=stack[1].mesh.position;
   const bounds=new T.Sphere(center,.455);
   let stop=null,angle=0;
