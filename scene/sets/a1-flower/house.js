@@ -243,7 +243,9 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
     if (distant) outside.push(root);
     wall = new Batch(lite); pane = new Batch(); roof = new Batch();
     build();
-    wall.mesh(root,stone);
+    // 先让近屋写入深度，遮挡后面的高廊。透明玻璃与灯在原来的顺序绘制。
+    const plaster=wall.mesh(root,stone);
+    if (!distant) plaster.renderOrder=-1;
     pane.mesh(root,glass,false);
     roof.mesh(root,tile);
     scene.add(root);

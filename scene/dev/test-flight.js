@@ -27,6 +27,27 @@ const delta = (a,b) => Math.hypot(...a.map((v,i) => v-b[i]));
 const onSheet = s => s.landed && s.contact && s.crossing && delta(s.foot,s.target) < .00001;
 const inView = s => s && s.projected[2] < 1 && Math.max(...s.projected.slice(0,2).map(Math.abs)) < .95;
 
+function readSheet() {
+  __stage.advance(0);
+  const thumb = document.createElement('canvas');
+  thumb.width=80; thumb.height=48;
+  const g=thumb.getContext('2d');
+  g.drawImage(document.getElementById('stage'),0,0,80,48);
+  const pixels = g.getImageData(0,0,80,48).data;
+  // 只作遮挡回归检查。落书之后，需要同时看见16:9 机位下的两张浅色纸和中间暗的装订线。
+  function strip(start,end) {
+    let light=0,warm=0,n=0;
+    for(let y=31;y<42;y++) for(let x=start;x<end;x++) {
+      const i=4*(y*80+x);
+      light+=pixels[i+1];
+      warm+=pixels[i]-pixels[i+2];
+      n++;
+    }
+    return [light/n,warm/n].map(Math.round);
+  }
+  return [strip(18,30),strip(37,39),strip(46,58)];
+}
+
 // 时间由 CDP 指定。渲染器再慢，也不应把快捋当成慢捋。
 async function gesture(page, n, duration) {
   const cdp = await page.context().newCDPSession(page);
@@ -227,6 +248,9 @@ async function main() {
       check('回水在入窗前安静下来', win.peak===0);
       check('窗扇已开，种子仍在画内', win.air > .83 && inView(win),win.flight);
       const at = await run(p,5.2,true);
+      const [l,mid,r]=await p.evaluate(readSheet);
+      check('落书后书页和装订线没有被背景误盖住',
+        Math.min(l[0],r[0])>mid[0]+25 && Math.min(l[1],r[1])>60, JSON.stringify([l,mid,r]));
       const more = await run(p,.67);
       check('落纸后停留，笔迹和果实触点不漂移', onSheet(at) && at.ink === water.stroke && delta(at.foot,more.foot) < 1e-7 && delta(at.eye,more.eye) < 1e-7);
       await finish(p);

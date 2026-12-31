@@ -44,15 +44,16 @@ export function createBackdrop(ctx) {
     fallback: { value: new T.Color(0x0c1718) },
   };
 
-  // 画板是最先画的不透明物体（renderOrder -10），不做深度测试：排在它后面的不透明物体（城堡）才能画在它上面
+  // 最后补齐仍露天的像素，避免进屋后在每块墙和书页背面都算一遍山岚。画板本身不写深度。
   const material = new T.ShaderMaterial({
-    transparent: false, depthWrite: false, depthTest: false, uniforms,
+    transparent: false, depthWrite: false, depthTest: true, uniforms,
     // 画板垫底，湖会覆盖水线下的部分。镜头升高时，不能拿真实的湖面截断镜像相机里的远山。
     vertexShader: `varying vec2 vUv;
       void main() {
         vUv = uv;
         vec4 mvPosition = modelViewMatrix * vec4(position, 1.);
         gl_Position = projectionMatrix * mvPosition;
+        gl_Position.z = gl_Position.w;
       }`,
     fragmentShader: `
       uniform sampler2D landscape, portrait;
@@ -80,7 +81,7 @@ export function createBackdrop(ctx) {
       }`,
   });
   const mesh = new T.Mesh(new T.PlaneGeometry(1, 1), material);
-  mesh.renderOrder = -10;
+  mesh.renderOrder = 10;
   mesh.frustumCulled = false;
   scene.add(mesh);
 

@@ -383,8 +383,9 @@ function atlas(room) {
     }
   }
   const coverMaterial=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
-  binding.mesh(room,coverMaterial);
-  pages.mesh(room,coverMaterial);
+  // 当纸页占满画幅，先让最上面一页挡住书口、窗台和墙，再给远处的书架着色。
+  binding.mesh(room,coverMaterial).renderOrder=-2;
+  pages.mesh(room,coverMaterial).renderOrder=-2;
   const geometry=new T.PlaneGeometry(.474,.322,72,12), p=geometry.attributes.position;
   for (let i=0;i<p.count;i++) {
     const at=sheet(p.getX(i)/.237,-p.getY(i)/.161);
@@ -393,6 +394,7 @@ function atlas(room) {
   geometry.computeVertexNormals();
   const {map,write}=endpaper();
   const book=new T.Mesh(geometry,new T.MeshBasicMaterial({map,side:T.DoubleSide}));
+  book.renderOrder=-3;
   room.add(book);
   // 把种子投影到纸页曲面上。投影来自灯的位置，纸页法线和装订线不会被透明平面切开。
   const heel={value:V()}, head={value:V()}, density={value:0}, curl={value:0};

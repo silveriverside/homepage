@@ -58,7 +58,7 @@ node scene/dev/profile.js 1280 720 1
 
 ## 4. 第一幕试片 · codex/cheng-lake
 
-试片从芒在 `bfb2333` 上的第一幕往前接。原始素材来自澄 `preview/cheng/` 的 `flower.js`、`geometry.js`、`house.js`、`waves.js`、`echo.js` 与 `lake.js` 的 `surgeAt`（`codex/cheng-tide` @ `c6e2a25`）。两张天空和远山画板沿用 12-29 调整后的版本，见 [画板来源](sets/a1-flower/plates/README.md)。画板跟着镜头平移，半径 150，先画远景再画前景。
+试片从芒在 `bfb2333` 上的第一幕往前接。原始素材来自澄 `preview/cheng/` 的 `flower.js`、`geometry.js`、`house.js`、`waves.js`、`echo.js` 与 `lake.js` 的 `surgeAt`（`codex/cheng-tide` @ `c6e2a25`）。两张天空和远山画板沿用 12-29 调整后的版本，见 [画板来源](sets/a1-flower/plates/README.md)。画板跟着镜头平移，半径 150。先画纸页、近墙等不透明物体，再在远裁剪面补上未被遮住的山雾。水面和玻璃仍在透明阶段绘制。
 
 ### A1–A5 与 A7 · 水边的绒球、合浪与湖下的窗
 
