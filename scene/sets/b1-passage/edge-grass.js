@@ -69,14 +69,20 @@ export function nearGrass(scene,clock,lite) {
       float gust=sin(dot(q,vec2(3.7,-1.7))-clock*2.7);
       vec2 direction=bend.xy*bend.w+vec2(.223+breeze+pass*(.3+.21*gust),.038);
       direction+=normalize(q+vec2(.0,.0001))*(reach*.51);
-      float tilt=reach*.18+.284*h*length(direction);
+      // 贴近土的最后一点下洗。逆光里两三簇细叶会挡住果实，压到地上再回弹。
+      float channel=abs(q.x-.13*q.y-.004);
+      float local=(1.-smoothstep(.028,.094,channel))*smoothstep(.004,.063,q.y)*(1.-smoothstep(.18,.34,q.y));
+      float arrive=smoothstep(19.17,19.78,clock)*(1.-smoothstep(21.48,22.96,clock));
+      float bendDown=local*arrive;
+      direction.x+=.82*bendDown*tanh(81.*(q.x-.13*q.y));
+      float tilt=reach*.18+.284*h*length(direction)+bendDown*.449*h;
       float breadth=shape.y*(1.-pow(h,1.46))*(.98+.17*sin(h*5.3));
       float curl=shape.z*1.6+bend.z+.51*h;
       vec2 normal=vec2(cos(curl),sin(curl));
       vec3 p=root+vec3(.0,shape.x*h*cos(tilt),.0);
       p.xz+=direction*shape.x*h*h*.52+side*normal*breadth;
       p.y-=abs(side)*shape.y*shape.w;
-      p.y-=shape.x*h*reach*.118;
+      p.y-=shape.x*h*(reach*.118+bendDown*.106);
       float back=.48+.52*max(0.,sin(curl-1.4));
       float light=(.25+.75*h)*(1.12+back*.53+.22*side+.15*side*sin(2.4*h));
       colour=pigment*light*vec3(1.08,1.19,1.09)+vec3(.008,.022,.023);

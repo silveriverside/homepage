@@ -401,7 +401,30 @@ export function createFlower(ctx, center) {
   });
   // 喙只补在导引粒上。原来那根细线远处够用，拉近时让沿途的天光照到杆身与种壳的接缝。
   const body = beak(axes[lead],radii[lead],lead);
-  const stalk = new T.Mesh(body, flyable(new T.MeshBasicMaterial({ vertexColors: true, transparent: true }), uniforms));
+  const coat=flyable(new T.MeshBasicMaterial({vertexColors:true,transparent:true}),uniforms);
+  const diffuse=coat.onBeforeCompile;
+  const edgeLight={value:0};
+  coat.onBeforeCompile=shader=>{
+    diffuse(shader);
+    shader.uniforms.coatLight=edgeLight;
+    shader.vertexShader='uniform float coatLight;varying vec2 husk;\n'+shader.vertexShader.replace(
+      '#include <project_vertex>',`
+      #include <project_vertex>
+      // 只把太阳下的棱角照亮。喙和冠毛不跟着种壳增亮。
+      float axial=dot(position,axis);
+      vec3 delta=position-axial*axis;
+      vec3 turned=delta+2.*cross(attitude.xyz,cross(attitude.xyz,delta)+attitude.w*delta);
+      vec3 n=normalize(mat3(modelViewMatrix)*turned+1e-7);
+      float rim=smoothstep(.041,.65,dot(n,normalize(vec3(.34,.83,-.16))));
+      husk=vec2(rim,coatLight*(1.-smoothstep(.16,.19,axial)));
+    `);
+    shader.fragmentShader='varying vec2 husk;\n'+shader.fragmentShader.replace(
+      '#include <opaque_fragment>',`
+      outgoingLight+=husk.y*pow(max(0.,husk.x),1.8)*vec3(.77,.383,.089);
+      #include <opaque_fragment>
+    `);
+  };
+  const stalk = new T.Mesh(body,coat);
   stalk.renderOrder = -.85;
   stalk.frustumCulled = false;
   stalk.visible = false;
@@ -587,6 +610,7 @@ export function createFlower(ctx, center) {
     },
     // 回看时才恢复开头那一支。保留原来的花心与 kept 那粒，只让少数绒丝偏一点。
     gather() {
+      edgeLight.value=0;
       scene.add(group,leadGlow);
       group.visible=stem.visible=lower.visible=core.visible=keptGlow.visible=true;
       leadGlow.visible=stalk.visible=false;
@@ -619,7 +643,8 @@ export function createFlower(ctx, center) {
         lines.material.color.setRGB(.17,.098,.076).lerp(sky,dawn*.87);
         lines.material.opacity=.97;
         tips.material.opacity=.29*dawn;
-        stalk.material.color.setRGB(.13,.067,.043).lerp(honey,dawn*.47);
+        edgeLight.value=dawn;
+        stalk.material.color.setRGB(.13,.067,.043).lerp(honey,dawn*.56);
         leadGlow.visible=false;
       };
     },
