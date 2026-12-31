@@ -64,9 +64,9 @@ function updateScale(){
 }
 function traceScreen(){
   if(!trace)return
-  const v=studio.fibers.onPath(active,position),z=v.z,[x,y]=studio.project(v)
+  const v=studio.fibers.onPath(active,position),block=studio.obstructed(v.x,v.y,v.z),[x,y]=studio.project(v)
   const dot=$('probe'),hit=studio.pick(x,y,0)
-  const blocked=(studio.ground?.visible&&z*studio.body.matrixWorld.elements[10]<-.025)||
+  const blocked=block||
     (hit&&(v.z-hit.depth)*(studio.camera.far-studio.camera.near)>.95*studio.unit)
   dot.classList.toggle('behind',!!blocked)
   dot.hidden=embed||x<0||y<0||x>studio.w||y>studio.h
@@ -109,6 +109,14 @@ function setProgress(t){
   fillRange($('progress'))
   studio.uniforms.trace.value=t;studio.dirty=true
 }
+function trimAfter(on){
+  const u=studio.uniforms.trimAfter
+  if(Boolean(u.value)!==on)studio.shadowsDirty=true
+  u.value=on?1:0
+  $('trim').setAttribute('aria-pressed',on)
+  if(on&&position>=1){setProgress(0);setPlay(!reduce)}
+  mark()
+}
 function setTrace(on,auto=false) {
   if(on&&lab.open)lab.toggle(false)
   trace=on;stage.classList.toggle('tracing',on)
@@ -121,7 +129,7 @@ function setTrace(on,auto=false) {
     lastCue='';setProgress(auto?0:1)
     setPlay(auto&&!reduce)
   } else {
-    studio.uniforms.strand.value=-1;setPlay(false)
+    trimAfter(false);studio.uniforms.strand.value=-1;setPlay(false)
   }
   mark()
 }
@@ -323,6 +331,7 @@ function bindControls() {
   $('cuePrev').onclick=()=>nextCue(-1);$('cueNext').onclick=()=>nextCue(1)
   $('ground').onclick=()=>setGround(!studio.ground?.visible)
   $('run').onclick=()=>setPlay(!play)
+  $('trim').onclick=()=>trimAfter(!studio.uniforms.trimAfter.value)
   $('strand').onchange=e=>{active=+e.target.value;setTrace(true,true)}
   $('progress').oninput=e=>{setPlay(false);setProgress(+e.target.value/1000);invalidate()}
   all('[data-look]').forEach(b=>b.onclick=()=>setLook(b.dataset.look))
@@ -346,6 +355,7 @@ function bindControls() {
       case 'arrowleft':trace?nextCue(-1):shift(-1);break
       case 'arrowright':trace?nextCue(1):shift(1);break
       case 'l':if(!embed)lab.toggle(!lab.open);break
+      case 'v':if(trace)trimAfter(!studio.uniforms.trimAfter.value);break
       case 'b':if(studio.ground)setGround(!studio.ground.visible);break
       case '+':case '=':zoomBy(1.22);break
       case '-':zoomBy(.82);break

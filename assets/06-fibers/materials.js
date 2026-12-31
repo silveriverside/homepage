@@ -3,7 +3,8 @@
 'use strict'
 const vertex = `
 uniform sampler2D frames;
-uniform float sceneUnit;
+uniform float sceneUnit, trace, strand, trimAfter;
+uniform vec3 lead;
 attribute vec3 tint;
 attribute vec4 spec;
 varying vec3 vColor, vN, vT, vB, vPos, vWorld;
@@ -76,6 +77,10 @@ void main(){
     pos+=T*sceneUnit*pow(uEnd,2.)*(variation*1.43-.17);
   }
   if(abs(tip)>.5)n=T*sign(tip);
+  // 将选中股未走到的截面收至当前端点。末圈补出锥形封口，深度与投影随之更新。
+  if(trimAfter>.5 && abs(id-strand)<.25 && t.w>trace){
+    pos=lead;n=T;t.w=trace;
+  }
   vec4 world=modelMatrix*vec4(pos,1.);
   vWorld=world.xyz;
   vec4 eye=viewMatrix*world;

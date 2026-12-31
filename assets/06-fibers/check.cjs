@@ -190,6 +190,27 @@ async function needle(p){
   })
   await p.waitForFunction(()=>document.getElementById('probe').classList.contains('behind'))
   await snap(p,'cross-face')
+  await p.click('#trim')
+  assert.equal(await p.evaluate(()=>__fibers.studio.uniforms.trimAfter.value),1)
+  await p.waitForFunction(()=>!__fibers.studio.dirty)
+  await snap(p,'cross-draw')
+  // 检查临时截断确实移除了右侧针脚的交互区域，求解器仍有整条线。
+  const visible=()=>p.evaluate(()=>{
+    const a=__fibers.studio,s=a.sim
+    let count=0
+    for(let i=0;i<s.n;i++){
+      if(s.p[i*3+2]<.06||s.p[i*3]<.5)continue
+      const [x,y]=a.project(new THREE.Vector3().fromArray(s.p,i*3))
+      if(a.pick(x,y,0))count++
+    }
+    return [count,s.n]
+  })
+  const before=await visible()
+  assert.equal(before[0],0)
+  await p.keyboard.press('v')
+  await p.waitForFunction(()=>!__fibers.studio.dirty)
+  const after=await visible()
+  assert.ok(after[0]>6&&after[1]===before[1])
   await p.click('#ground')
   assert.equal(await p.evaluate(()=>__fibers.studio.ground.visible),false)
   await snap(p,'cross-inside')
@@ -263,6 +284,8 @@ async function mobile(browser){
   await p.tap('#follow')
   await snap(p,'mobile-route')
   assert.ok(await p.locator('#traceBar').isVisible())
+  await p.tap('#trim');await p.tap('#cueNext')
+  await snap(p,'mobile-cut')
   await p.tap('#traceEnd')
   await p.tap('#labToggle')
   await p.tap('#pins')

@@ -242,7 +242,7 @@ class Studio {
     this.sun.updateMatrixWorld()
     this.uniforms={
       pass:{value:0},sceneUnit:{value:1},trace:{value:1},strand:{value:-1},diagram:{value:0},heat:{value:0},time:{value:0},
-      magnitude:{value:.001},lineCount:{value:1},shadowStep:{value:1/1024},lightDir:{value:this.light},lightVP:{value:new T.Matrix4()},
+      trimAfter:{value:0},lead:{value:new V()},magnitude:{value:.001},lineCount:{value:1},shadowStep:{value:1/1024},lightDir:{value:this.light},lightVP:{value:new T.Matrix4()},
       shadowMapLocal:{value:null}
     }
     this.blur=new T.ShaderMaterial({vertexShader:Sh.quad,fragmentShader:Sh.blur,depthTest:false,depthWrite:false,
@@ -275,7 +275,7 @@ class Studio {
     this.unit=this.sim.unit
     this.uniforms.sceneUnit.value=this.unit
     this.uniforms.lineCount.value=form.lines.length
-    this.uniforms.strand.value=-1;this.uniforms.trace.value=1
+    this.uniforms.strand.value=-1;this.uniforms.trace.value=1;this.uniforms.trimAfter.value=0
     this.fibers=new Fibers(this.sim,this.body,this.uniforms)
     for(const pole of form.poles){
       const {r,y,z,span,material}=pole
@@ -368,19 +368,41 @@ class Studio {
     this.shadowsDirty=true
     this.dirty=true
   }
+  // 正交相机朝向在模型局部坐标中的分量。拾取时跳过底布和横杆遮住的线段。
+  obstructed(x,y,z){
+    const a=this.body.matrixWorld.elements,dx=a[2],dy=a[6],dz=a[10]
+    const cloth=this.form.cloth
+    if(this.ground?.visible&&z*dz<-.006){
+      const t=-z/dz
+      if(Math.abs(x+t*dx)<cloth.w/2&&Math.abs(y+t*dy)<cloth.h/2)return true
+    }
+    for(const pole of this.form.poles){
+      const py=y-pole.y,pz=z-pole.z,h=pole.span*.5
+      let near=0,far=Infinity
+      if(Math.abs(dx)<1e-7){if(Math.abs(x)>h)continue}
+      else{
+        const t=(-h-x)/dx,u=(h-x)/dx
+        near=max(0,min(t,u));far=max(t,u)
+        if(far<near)continue
+      }
+      const t=min(far,max(near,-(py*dy+pz*dz)/(dy*dy+dz*dz+1e-14)))
+      if((py+t*dy)**2+(pz+t*dz)**2<pole.r*pole.r)return true
+    }
+    return false
+  }
   // 屏幕空间拾取考虑线径和遮挡。返回截面中心，方便保留触点深度。
   pick(x,y,margin=8) {
     const m=new T.Matrix4().multiplyMatrices(this.camera.projectionMatrix,this.camera.matrixWorldInverse).multiply(this.body.matrixWorld)
     const p=this.sim.p,r=this.sim.r
     const v=new V()
     let best=null,score=Infinity
-    const face=this.ground?.visible?this.body.matrixWorld.elements[10]:0
+    const u=this.uniforms,trim=u.trimAfter.value?this.fibers.lines[u.strand.value]:null
     for(let i=0;i<this.sim.n;i++){
-      if(face*p[3*i+2]<-.012)continue
+      if(trim&&i>=trim.l.start&&i<trim.l.stop&&trim.initialArc[i-trim.l.start]>u.trace.value*trim.total)continue
       v.fromArray(p,i*3).applyMatrix4(m)
       const dx=(v.x+1)*this.w*.5-x,dy=(1-v.y)*this.h*.5-y
       const d=hypot(dx,dy)
-      if(d>r[i]*this.pp+margin)continue
+      if(d>r[i]*this.pp+margin||this.obstructed(p[i*3],p[i*3+1],p[i*3+2]))continue
       const cost=max(0,d-r[i]*this.pp)+d*.12+v.z*this.pp*24
       if(cost<score){score=cost;best={i,depth:v.z,origin:[p[3*i],p[3*i+1],p[3*i+2]],x:x+dx,y:y+dy}}
     }
@@ -399,6 +421,10 @@ class Studio {
     if(update) {
       this.fibers.update();this.shadowsDirty=true
       if(this.sim.material.memory<.75&&!this.sim.grab&&this.zoom===1&&this.pan[0]===0&&this.pan[1]===0)this.setView(true)
+    }
+    if(u.trimAfter.value&&u.strand.value>=0){
+      u.lead.value.copy(this.fibers.onPath(u.strand.value,u.trace.value))
+      this.shadowsDirty=true
     }
     if(u.heat.value){
       this.peak=0

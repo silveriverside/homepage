@@ -355,3 +355,24 @@ figcaption,.caption,#byline{font-size:12px;color:#746d63;margin-top:8px;overflow
 #openAtlas svg{width:18px}
 .detail{line-height:1.75;font-size:14px;color:#5b605a}
 @media(max-width:610px){#openAtlas{font-size:0;gap:0;flex:none;width:30px}#openAtlas svg{width:20px}}
+
+#trim{border:1px solid #d5cdc0;border-radius:12px;padding:4px 9px;color:#595c53;font-size:12px;flex:none}
+#trim[aria-pressed=true]{border-color:var(--deep);background:var(--deep);color:var(--white)}
+@media(max-width:960px){
+ #traceBar{gap:9px}
+ #traceBar #strand{max-width:80px}
+}
+@media(max-width:700px) and (min-height:501px), (max-width:880px) and (orientation:portrait){
+ #traceBar{width:min(95vw,470px);gap:7px}
+ #traceBar #strand{max-width:21vw}
+ #traceBar #progress{flex:1;min-width:35px}
+ #traceBar #trim{width:auto;min-width:47px;padding:3px 6px;height:26px;font-size:11px}
+ #traceBar output{min-width:2.6em;font-size:12px}
+ #traceEnd{margin-left:-5px}
+}
+@media(max-width:640px) and (orientation:landscape) and (max-height:500px){
+ #traceBar{gap:6px}
+ #traceBar #strand{max-width:61px}
+ #traceBar #progress{width:13vw}
+ #trim{font-size:11px;padding:3px 6px}
+}
