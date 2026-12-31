@@ -27,6 +27,10 @@ try{
   return
 }
 const {st,lens}=graphics
+const article=document.querySelector('article')
+const rear=$('rear'),tips=$('tips').getContext('2d')
+let other=null,pair=flag('pair'),pairOffline=false
+const paired=()=>pair&&!trial
 let run,plan,item,extended=false
 let cursor=0,goal=0,phase=-1,until=null,playing=false,rate=1,repeat=flag('playlist')?2:flag('loop')||embed&&param.get('loop')!=='0'?1:0
 let trial=null,running=false,gravity=true
@@ -150,7 +154,33 @@ function layout(){
   if(x+10>finished.getBoundingClientRect().left)finished.classList.add('hide')
   keepInView()
 }
+function pairLayout(){
+  const show=paired()
+  if(show&&!other){
+    try{other=new TieCamera.Graphics(rear,.97)}
+    catch(e){pair=false;pairOffline=true;return pairLayout()}
+  }
+  if(show&&other.lens.plan!==plan)other.use(plan)
+  $('opposite').hidden=!show
+  $('duo').disabled=!!trial||pairOffline
+  if(pairOffline)$('duo').title='此设备暂时无法开启第二个 WebGL 画面'
+  press('duo',show)
+  article.classList.toggle('paired',show)
+  article.classList.toggle('labels',!solo&&!embed&&(marks||strain))
+  const bare=solo||embed
+  const ratio=(article.clientWidth-(bare?0:72))/max(50,article.clientHeight-(bare?0:105))
+  const tall=['figure-loop','cow','prusik','clove','constrictor'].includes(plan.id)
+  article.classList.toggle('stacked',show&&ratio<(tall?.73:1.36))
+}
+function pairToggle(){
+  if(trial||pairOffline)return
+  pair=!pair
+  cancelDrag();flip=null
+  lens.shift=[0,0];lens.zoom=1
+  measure();wake(true)
+}
 function measure(){
+  pairLayout()
   const w=$('space').clientWidth,h=$('space').clientHeight
   if(!(w&&h))return
   const d=min(2.1,window.devicePixelRatio||1)
@@ -159,6 +189,15 @@ function measure(){
     $('guide').width=round(w*d);$('guide').height=round(h*d)
     ctx.setTransform(d,0,0,d,0,0)
     dirty=true
+  }
+  if(paired()){
+    const w=$('opposite').clientWidth,h=$('opposite').clientHeight
+    if(w&&h&&(w!==other.st.w||h!==other.st.h||$('tips').width!==round(w*d))){
+      other.st.resize(w,h,d)
+      $('tips').width=round(w*d);$('tips').height=round(h*d)
+      tips.setTransform(d,0,0,d,0,0)
+      dirty=true
+    }
   }
   layout();wake()
 }
@@ -187,7 +226,7 @@ function controls(){
   $('lab').hidden=!trial
   document.body.classList.toggle('trial',!!trial)
   $('release').disabled=goal!==cursor
-  $('extract').disabled=false
+  pairLayout()
   paintRepeat()
 }
 function change(key,{play=autoplay,at=0,extract=false}={}){
@@ -309,9 +348,10 @@ function goldLabel(){
   if(item.id==='butterfly')return '跟随绳湾'
   return '跟随绳尾'
 }
-function markers(f){
+function markers(f,view,ctx){
+  const {st,lens}=view
   ctx.clearRect(0,0,st.w,st.h)
-  const gs=graphics.signals(f,trial)
+  const gs=view.signals(f,trial)
   const points=[],v=new THREE.Vector3(),p=f.p
   for(let j=0;j<gs.count;j++){
     const g=gs.all[j]
@@ -323,7 +363,7 @@ function markers(f){
     const h0=st.h<365?43:st.w<570?53:76
     const x0=rad+3,x1=st.w-(st.w<650?65:min(st.w*.09+36,149)),y0=h0+rad*.47,y1=st.h-(st.h<370?35:51)
     const out=px<x0||px>x1||py<y0||py>y1
-    if(out&&g.role===3&&!trial&&!lens.spin&&lens.zoom===1&&lens.shift.every(v=>!v)&&mode==='auto'){
+    if(!paired()&&out&&g.role===3&&!trial&&!lens.spin&&lens.zoom===1&&lens.shift.every(v=>!v)&&mode==='auto'){
       const cx=(x0+x1)*.5,cy=(y0+y1)*.5,dx=px-cx,dy=py-cy
       const t=min((x1-x0)*.5/(abs(dx)||.01),(y1-y0)*.5/(abs(dy)||.01))
       if(t<.97&&t>0&&(px<10||px>st.w-10||py<9||py>st.h-9||px>x1+rad)){
@@ -337,9 +377,11 @@ function markers(f){
   }
   const small=st.w<540,k=small?.82:1
   const gold=points.some(p=>p.role===3)
-  $('key').hidden=!gold&&!trial
-  say('marker',points.some(x=>x.arrow!==undefined)?'工作端在画外':goldLabel())
-  document.querySelector('#key i').style.background=gold?'#e89120':'#204d46'
+  if(view===graphics){
+    $('key').hidden=!gold&&!trial
+    say('marker',points.some(x=>x.arrow!==undefined)?'工作端在画外':goldLabel())
+    document.querySelector('#key i').style.background=gold?'#e89120':'#204d46'
+  }
   for(const {px,py,role,weight,hidden,arrow} of points.sort((a,b)=>a.role-b.role)){
     const color=role===3?'#f5a32a':role===0?'#287b77':'#174740'
     const size=role===3?6.6:role?5:3.6
@@ -389,11 +431,20 @@ function hud(f){
   say('length',percent(f.length/run.length-1,2,true))
   say('peak',percent(f.peak))
   if(strain)$('scale').querySelector('output').textContent='±'+percent(st.uniforms.magnitude.value,1)
-  markers(f)
+  markers(f,graphics,ctx)
+  if(paired())markers(f,other,tips)
 }
 function draw(){
   const f=snapshot(),bare=embed||solo||film
-  graphics.render(f,mode,{bare,reduced:reduced&&!flag('play'),trial})
+  const settings={bare:bare||paired(),reduced:reduced&&!flag('play'),trial}
+  graphics.render(f,mode,settings)
+  if(paired()){
+    const b=other.lens
+    b.zoom=lens.zoom;b.spin=lens.spin;b.keys=lens.keys
+    b.shift=[-lens.shift[0],lens.shift[1]]
+    other.st.uniforms.heat.value=st.uniforms.heat.value
+    other.render(f,mode,{...settings,rear:true})
+  }
   if(!bare)hud(f)
   dirty=false
   ready=goal===cursor
@@ -452,12 +503,14 @@ function tick(now){
     }
   }
   if(!trial&&cursor!==goal){
-    const start=performance.now()
+    const start=performance.now(),shown=cursor
     if(!busy)busy=start
-    while(run.sim.steps<goal&&performance.now()-start<13)run.step()
+    const budget=goal-run.sim.steps>60?24:13
+    while(run.sim.steps<goal&&performance.now()-start<budget)run.step()
     if(run.sim.steps>=goal||goal-cursor<38||playing&&goal-cursor<60)cursor=min(run.sim.steps,goal)
     if(cursor===goal)busy=0
-    dirty=true
+    // 跳转远处时，只有进度变化。等目标帧算完再上传绳身和阴影。
+    if(shown!==cursor)dirty=true
   }
   $('working').hidden=!busy||performance.now()-busy<180
   if(!$('working').hidden)say('working','计算到 '+time(goal,true)+'　'+round(100*run.sim.steps/goal)+'%')
@@ -489,17 +542,19 @@ function only(){
 }
 function cancelDrag(){
   trial?.drop();lens.lock=null
-  for(const i of pointers.keys())if(canvas.hasPointerCapture(i))canvas.releasePointerCapture(i)
+  for(const i of pointers.keys())for(const node of [canvas,rear])if(node.hasPointerCapture(i))node.releasePointerCapture(i)
   pointers.clear()
 }
 function position(e){
-  const box=canvas.getBoundingClientRect()
-  return [e.clientX-box.left,e.clientY-box.top]
+  const box=e.currentTarget.getBoundingClientRect()
+  const u=(e.clientX-box.left)/box.width
+  return [(e.currentTarget===rear?1-u:u)*st.w,(e.clientY-box.top)/box.height*st.h]
 }
-canvas.onpointerdown=e=>{
+for(const node of [canvas,rear]){
+node.onpointerdown=e=>{
   if(e.button!==0&&e.button!==1&&e.button!==2)return
   e.preventDefault()
-  canvas.setPointerCapture(e.pointerId)
+  node.setPointerCapture(e.pointerId)
   const [x,y]=position(e)
   const p={x,y,pan:e.shiftKey||e.button!==0}
   pointers.set(e.pointerId,p)
@@ -516,7 +571,7 @@ canvas.onpointerdown=e=>{
   }
   wake(true)
 }
-canvas.onpointermove=e=>{
+node.onpointermove=e=>{
   const p=pointers.get(e.pointerId)
   if(!p)return
   const [x,y]=position(e),dx=x-p.x,dy=y-p.y
@@ -530,25 +585,26 @@ canvas.onpointermove=e=>{
   }else if(p.pan||e.shiftKey){
     lens.shift[0]+=dx;lens.shift[1]+=dy
   }else{
-    const speed=3.7/min(st.w,st.h)
+    const speed=(node===rear?-3.7:3.7)/min(st.w,st.h)
     const [yaw,pitch]=lens.spin||[st.yaw,st.pitch]
     lens.spin=[yaw+speed*dx,pitch+speed*dy]
   }
   p.x=x;p.y=y;wake(true)
 }
-canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>{
+node.onlostpointercapture=node.onpointercancel=node.onpointerup=e=>{
   const p=pointers.get(e.pointerId)
   if(!p)return
   pointers.delete(e.pointerId)
   if(trial&&p.hold){trial.drop();lens.lock=null;trial.solver.input(trial.sim.steps);wake(true)}
-  if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId)
+  if(node.hasPointerCapture(e.pointerId))node.releasePointerCapture(e.pointerId)
 }
-canvas.ondblclick=()=>reset()
-canvas.oncontextmenu=e=>e.preventDefault()
-canvas.addEventListener('wheel',e=>{
+node.ondblclick=()=>reset()
+node.oncontextmenu=e=>e.preventDefault()
+node.addEventListener('wheel',e=>{
   e.preventDefault()
   zoomBy(Math.exp(-max(-240,min(240,e.deltaY*(e.deltaMode?16:1)))*.0013),...position(e))
 },{passive:false})
+}
 function help(id){
   open=$(id)
   open.showModal()
@@ -598,6 +654,7 @@ $('autoCam').onclick=()=>reset('auto')
 $('fullCam').onclick=()=>reset('all')
 $('reset').onclick=()=>reset()
 $('reverse').onclick=turn
+$('duo').onclick=pairToggle
 $('zoomIn').onclick=()=>zoomBy(1.25)
 $('zoomOut').onclick=()=>zoomBy(.8)
 $('marks').onclick=()=>{marks=!marks;controls();wake(true)}
@@ -644,6 +701,7 @@ function keydown(e){
   else if(key==='escape'&&trial)back()
   else if(key==='r')reset()
   else if(key==='f')turn()
+  else if(key==='b')pairToggle()
   else if(key==='m')only()
   else if(key==='g')$('marks').click()
   else if(key==='h')$('strain').click()
@@ -673,6 +731,14 @@ addEventListener('hashchange',()=>{
 })
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();$('failure').hidden=false})
 canvas.addEventListener('webglcontextrestored',()=>{$('failure').hidden=true;wake(true)})
+rear.addEventListener('webglcontextlost',e=>{
+  e.preventDefault()
+  pairOffline=true;pair=false;measure();wake(true)
+})
+rear.addEventListener('webglcontextrestored',()=>{
+  pairOffline=false;$('duo').title='同时观察正反面　B'
+  measure();wake(true)
+})
 new ResizeObserver(measure).observe($('space'))
 addEventListener('resize',measure)
 swatches()
@@ -694,6 +760,7 @@ window.__tying={
   get playing(){return trial?running:playing},
   get graphics(){return graphics},
   get studio(){return st},
+  get pair(){return paired()?other:null},
   get mode(){return mode},
   get repeat(){return repeat},
   get rate(){return rate},

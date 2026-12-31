@@ -75,14 +75,23 @@
     </div>
   </aside>
   <article>
+    <div id="windows">
     <div class="canvas" id="space">
       <canvas id="scene" tabindex="0" aria-label="打结三维仿真。拖动旋转，滚轮或双指缩放。"></canvas>
       <canvas id="guide" aria-hidden="true"></canvas>
+      <span class="hud faceLabel">当前视角</span>
+    </div>
+    <div class="canvas" id="opposite" hidden>
+      <canvas id="rear" tabindex="0" aria-label="背面同步视角。两幅画面可同时旋转、缩放。"></canvas>
+      <canvas id="tips" aria-hidden="true"></canvas>
+      <span class="hud faceLabel">相反视角</span>
+    </div>
     </div>
     <div class="hud tops">
       <div class="switch">
         <button id="autoCam" aria-pressed="true">跟随</button>
         <button id="fullCam" aria-pressed="false">全绳</button>
+        <button id="duo" aria-pressed="false" title="同时观察正反面　B">双面</button>
       </div>
       <div class="toolset">
         <button id="marks" aria-pressed="false" title="查看全部施力位置　G"><i></i>抓点</button>
@@ -156,7 +165,7 @@
   <div class="modalTitle"><h2 id="infoTitle">怎样看打结</h2><button aria-label="关闭"><svg><use href="#ic-close"/></svg></button></div>
   <div class="prose">
     <h3 id="helpName"></h3><p id="how"></p>
-    <h3>看穿孔</h3><p>金点标出此时的工作端或折回的绳湾。虚线空心圈表示它被遮住了。箭头表示工作端已拉出画面。点「抓点」可显示所有夹持和导向位置。点「全绳」查看未送入的余绳，拖动画面自由旋转，按住 Shift 拖动或双指移动可以平移。</p>
+    <h3>看穿孔</h3><p>金点标出此时的工作端或折回的绳湾。虚线空心圈表示它被遮住了。箭头表示工作端已拉出画面。点「抓点」可显示所有夹持和导向位置。点「全绳」查看未送入的余绳。点「双面」或按 B 从相反方向看同一时刻，观察绳尾在另一侧如何穿出。拖动画面自由旋转，按住 Shift 拖动或双指移动可以平移。</p>
     <h3>逐步看</h3><p>点步骤名称跳到这一步。单步播放会停在下一步开头。空格播放或暂停，方向键切换步骤，Shift 加方向键每次移动一个仿真步。Home 回到起点，End 看收口。循环键依次切换单结循环、二十结连播和播完停住。</p>
     <h3>松开辅助</h3><p>「松手试验」从当前的绳形和速度继续计算。除深色持点外，其余抓点全部松开。可以改摩擦、切换重力、拖动绳股。返回时还原进入试验前的演示帧。</p>
     <h3>怎样读数</h3><p>总长变化为总弧长相对初长的增减。段长偏差是此刻所有离散段的最大绝对应变。应变视图以蓝、红分别标出缩短和伸长，色标随每帧峰值变化。求解步长为 1/120 秒，慢设备会放慢播放。</p>

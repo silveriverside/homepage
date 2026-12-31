@@ -415,3 +415,57 @@ h2{font:600 26px var(--serif);letter-spacing:.04em}
   #grid{grid-template-columns:repeat(5,minmax(0,1fr))}
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition-duration:0s!important}}
+
+/* 正反面对照复用同一时间轴。两幅画面由位置相反的相机分别计算遮挡。 */
+#windows,#rear,#tips{position:absolute;inset:0}
+#rear,#tips{width:100%;height:100%;touch-action:none;outline-offset:-3px}
+#rear{cursor:grab}#rear:active{cursor:grabbing}
+#tips{pointer-events:none}
+.faceLabel{display:none}
+#duo{position:relative}
+#duo:disabled{opacity:.47;cursor:default}
+#duo[aria-pressed=true]{background:var(--deep);color:var(--soft)}
+.paired #windows{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);
+  left:clamp(13px,1.8vw,40px);right:calc(var(--pad) + 55px);top:clamp(82px,11.65vh,130px);
+  bottom:clamp(55px,8.3vh,106px);gap:22px
+}
+.paired.labels #windows{margin-top:24px}
+.paired #windows .canvas{position:relative;inset:auto;width:auto;height:auto;min-width:0;min-height:0}
+.paired #windows .faceLabel{
+  position:absolute;bottom:-15px;left:50%;display:block;transform:translateX(-50%);
+  color:var(--sub);font-size:12px;letter-spacing:.085em;white-space:nowrap;pointer-events:none
+}
+.paired:not(.stacked) #opposite::before,.paired.stacked #opposite::before{content:"";position:absolute;pointer-events:none}
+.paired:not(.stacked) #opposite::before{width:1px;left:-12px;top:1%;bottom:1%;background:linear-gradient(transparent,#c9c4b9 12%,#c9c4b9 88%,transparent)}
+.paired.stacked #windows{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:18px}
+.paired.stacked #opposite::before{left:0;right:0;top:-10px;height:1px;background:linear-gradient(90deg,transparent,#c9c4b9 12%,#c9c4b9 88%,transparent)}
+.paired.stacked #windows .faceLabel{top:3px;bottom:auto;right:auto;left:0;transform:none;padding:1px 4px;background:#f6f3ecc9;border-radius:5px}
+@media(max-width:1030px){
+  .paired #windows{left:12px;right:71px}
+  .switch button{padding:0 14px}
+}
+@media(max-height:640px) {
+  .paired #windows{top:56px;bottom:43px}
+}
+@media(max-width:760px){
+  .paired #windows{top:51px;bottom:42px;left:10px;right:50px}
+  .paired #windows .faceLabel{font-size:10px;bottom:-14px}
+  .paired.labels #windows{margin-top:18px}
+  .switch button{padding:0 10px}
+}
+@media(max-width:390px){
+  .switch button,.toolset button{padding:0 8px;letter-spacing:0}
+}
+@media(max-width:345px){
+  .switch button,.toolset button{padding:0 7px;gap:2px}
+  .toolset svg{width:13px}
+}
+@media(max-height:480px) and (orientation:landscape){
+  .paired #windows{top:39px;bottom:34px;left:9px;right:52px}
+  .paired.labels #windows{margin-top:12px}
+  .paired #windows .faceLabel{font-size:10px;bottom:-13px}
+  .switch button,.toolset button{padding:0 7px}
+}
+.embed .paired #windows,body.solo .paired #windows{inset:0;margin-top:0}
+.embed #tips,.solo #tips{display:none}

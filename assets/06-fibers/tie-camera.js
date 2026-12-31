@@ -159,6 +159,8 @@ class Lens{
     if(this.spin)[yaw,pitch]=this.spin
     st.yaw=yaw;st.pitch=pitch
     st.orbit.rotation.set(pitch,yaw,0,this.plan.model.poles.length?'YXZ':'XYZ')
+    // 绕屏幕竖轴转半圈。与简单翻转图像不同，深度及遮挡都反向。
+    if(settings.rear)st.orbit.rotateOnWorldAxis(new V(0,1,0),PI)
     st.body.position.set(0,0,0)
     st.orbit.updateMatrixWorld(true)
     const mat=st.body.matrixWorld

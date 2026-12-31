@@ -191,6 +191,75 @@ async function release(p){
   assert.deepEqual(await take(),before)
   console.log('试拉、重力与摩擦、返回缓存通过')
 }
+async function pair(p){
+  await p.setViewportSize({width:1334,height:793})
+  await open(p,'?pair=1&paused=1&t=5.1')
+  const inspect=()=>p.evaluate(()=>{
+    const a=__tying,f=a.current,A=a.studio,B=a.pair.st
+    const v=new THREE.Vector3()
+    let maxError=0,hidden=0
+    for(let i=0;i<A.sim.n;i++){
+      const x=f.p[3*i],y=f.p[3*i+1],z=f.p[3*i+2]
+      v.set(x,y,z)
+      const q=A.project(v.clone()),r=B.project(v.clone())
+      const z0=v.clone().applyMatrix4(A.body.matrixWorld).z
+      const z1=v.clone().applyMatrix4(B.body.matrixWorld).z
+      maxError=Math.max(maxError,Math.abs(q[0]+r[0]-A.w),Math.abs(q[1]-r[1]),Math.abs(z0+z1))
+      if(TieCamera.occluded(A,x,y,z,{i},f)!==TieCamera.occluded(B,x,y,z,{i},f))hidden++
+    }
+    return {maxError,hidden,same:f.p.every((v,i)=>v===A.sim.p[i]&&v===B.sim.p[i]),
+      w:A.w,h:A.h,sameCamera:a.graphics.lens.keys===a.pair.lens.keys}
+  })
+  let maxError=0,hidden=0
+  async function compare(){
+    await ready(p)
+    const q=await inspect()
+    assert.ok(q.same&&q.sameCamera&&q.w>80&&q.h>65&&q.maxError<.005,JSON.stringify(q))
+    maxError=Math.max(maxError,q.maxError);hidden+=q.hidden
+  }
+  await compare()
+  await shot(p,'duo')
+  const rear=await p.locator('#rear').boundingBox()
+  const x=rear.x+.5*rear.width,y=rear.y+.5*rear.height
+  const yaw=await p.evaluate(()=>__tying.studio.yaw)
+  await p.mouse.move(x,y);await p.mouse.down()
+  await p.mouse.move(x+48,y+20,{steps:4});await p.mouse.up()
+  await p.mouse.wheel(0,-180)
+  await p.waitForFunction(yaw=>__tying.studio.yaw>yaw+.1&&__tying.graphics.lens.zoom>1.15,yaw)
+  await p.keyboard.down('Shift');await p.mouse.down()
+  await p.mouse.move(x+18,y-13,{steps:3});await p.mouse.up()
+  await p.keyboard.up('Shift')
+  await p.waitForFunction(()=>__tying.graphics.lens.shift[0]>20)
+  await compare()
+  await p.click('#release')
+  await p.waitForFunction(()=>__tying.trial?.sim.steps>3&&!__tying.pair)
+  await p.click('#return')
+  await p.waitForFunction(()=>__tying.ready&&__tying.pair&&__tying.frame===612)
+  await compare()
+  await p.click('#fullCam');await compare()
+  await p.click('#autoCam')
+  for(let j=0;j<ids.length;j++){
+    if(j===4)await p.setViewportSize({width:390,height:844})
+    if(j===14)await p.setViewportSize({width:844,height:390})
+    if(j===18)await p.setViewportSize({width:320,height:568})
+    await p.evaluate(id=>{__tying.select(id);__tying.seek(Math.round(__tying.run.total*.56))},ids[j])
+    await compare()
+    if([6,16,18].includes(j))await shot(p,'duo-'+ids[j])
+    if(ids[j]==='slip'){
+      await p.evaluate(()=>{__tying.extract();__tying.seek(2760)})
+      await compare()
+    }
+  }
+  assert.ok(hidden>40)
+  await p.keyboard.press('b')
+  await p.waitForFunction(()=>__tying.ready&&!__tying.pair)
+  await p.setViewportSize({width:831,height:570})
+  await open(p,'?paused=1&pair=1&embed=1&t=16.4#prusik')
+  await compare()
+  assert.equal(await p.locator('.hud:visible').count(),0)
+  await shot(p,'duo-embed')
+  console.log('双面 20 结、抽脱、拖动、试拉往返、嵌入通过。最大投影及深度误差',maxError,'遮挡不同节点数',hidden)
+}
 async function other(p){
   await p.setViewportSize({width:758,height:480})
   await open(p,'?embed=1&paused=1&t=11.45#monkey')
@@ -235,7 +304,7 @@ async function other(p){
     const context=await b.newContext({offline:true,viewport:{width:974,height:653},acceptDownloads:true})
     const p=await context.newPage();listen(p)
     const parts=process.argv.filter(a=>!a.startsWith('--')).slice(2)
-    const tests={book:checkBook,ui:interaction,trial:release,other}
+    const tests={book:checkBook,ui:interaction,trial:release,other,pair}
     for(const k of (parts.length?parts:Object.keys(tests)))await tests[k](p)
     assert.deepEqual(errors,[])
     console.log('离线通过，没有运行错误或联网请求')
