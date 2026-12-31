@@ -104,6 +104,22 @@ export function create(ctx, prepared) {
     }
   }
 
+  // 首窗四周的实墙、窗台和室内背墙挡住湖面时，不再画整座楼的倒影。
+  // 用当前相机的四条角射线求它们与外墙的交点，包含转向、画幅和系统动态偏好。
+  const corner = V();
+  function behindWall() {
+    const d = eye.z - (aperture.z - .06);
+    if (d <= camera.near) return true;
+    for (let x=-1; x<=1; x+=2) for (let y=-1; y<=1; y+=2) {
+      corner.set(x,y,.5).unproject(camera).sub(eye);
+      if (corner.z >= 0) return false;
+      const travel = -d / corner.z;
+      if (Math.abs(eye.x + corner.x * travel - aperture.x) > 1.18 ||
+          Math.abs(eye.y + corner.y * travel - aperture.y) > .69) return false;
+    }
+    return true;
+  }
+
   function update(dt, env) {
     if (!active || !env.active) return;
     elapsed += dt;
@@ -144,9 +160,8 @@ export function create(ctx, prepared) {
     pose.light = 1 - .52 * smooth(2.,6.,t) - .45 * smooth(13.5,16.1,t);
     pose.others = 1 - smooth(1.3,4.35,t);
     pose.air = smooth(12.1,14.27,t);
-    // 镜头越过窗台的外沿，墙体已经挡住外景，才停止绘制远楼和水。
+    // 进入房间后再收去窗外的楼和花盆，防止镜头经过窗沿时它们突然消失。
     pose.inside = t > 15.68;
-    pose.water = !pose.inside;
     const rest = smooth(16.3, CONTACT, t);
     const tip = smooth(CONTACT, DOWN - .16, t);
     const settle = (t-CONTACT) * 13;
@@ -166,8 +181,11 @@ export function create(ctx, prepared) {
     camera.updateProjectionMatrix();
     camera.lookAt(aim);
     camera.updateMatrixWorld();
-    study.update(t, foot, pose.seed, elapsed);
+    pose.water = !pose.inside && (t < 13 || !behindWall());
+    // 低处的镜像相机只看见窗台的外沿，屋里的书架、书和灯由主镜头绘制。
+    if (env.draw && pose.water) study.hide();
     lake.carry(dt, env.draw, pose);
+    study.update(t, foot, pose.seed, elapsed);
     if (dt > 0) {
       altitude = (pose.seed.y - last.y) / dt;
       last.copy(pose.seed);
@@ -182,7 +200,7 @@ export function create(ctx, prepared) {
       const point = pose.seed;
       return { castle: lake.castle, emergence: lake.emergence, peak: lake.peak, flight: +t.toFixed(3), elapsed, speed, air: pose.air, scale: pose.scale, steer: steer.toArray(),
         lead: point.toArray(), projected: projected.copy(point).project(camera).toArray(), eye: camera.position.toArray(),
-        visibleHouse: lake.visible(), crossing: point.z < aperture.z, rising: altitude, stroke: exit.stroke.count(), ink: study.ink,
+        visibleHouse: lake.visible(), water: pose.water, crossing: point.z < aperture.z, rising: altitude, stroke: exit.stroke.count(), ink: study.ink,
         target: study.rest.toArray(), foot: foot.toArray(), contact: t >= CONTACT, landed: t >= DOWN, done: t >= DOWN };
     },
   };

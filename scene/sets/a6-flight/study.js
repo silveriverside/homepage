@@ -472,6 +472,7 @@ export function createStudy(ctx, window) {
   room.add(dust);
   return {
     book, rest, ink:0,
+    hide() { room.visible=false; },
     write(trace) {
       this.ink=trace.length;
       write(trace);

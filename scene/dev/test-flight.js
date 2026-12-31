@@ -277,6 +277,25 @@ async function main() {
       await finish(p);
     }
     {
+      // 距窗台一样远时，桌面机位已被外墙包住，竖屏的下沿还可能露出水。
+      const p = await open(http + '?set=a6-flight&at=0&q=low',size);
+      const s = await p.evaluate(()=>{
+        for (let i=0;i<600 && __stage.info().state.flight < 14.89;i++) __stage.advance(1/30,{fps:60,draw:false});
+        __stage.advance(0);
+        return __stage.info();
+      });
+      await p.setViewportSize(phone);
+      await p.waitForFunction(n=>__stage.frames>n,s.frames);
+      const narrow = await info(p);
+      await p.setViewportSize(size);
+      await p.waitForFunction(n=>__stage.frames>n,narrow.frames);
+      const back = await info(p);
+      check('贴窗时随画幅重判倒影，机位和时钟不跳',
+        !s.state.water && narrow.state.water && !back.state.water && s.time===back.time &&
+        delta(s.state.lead,back.state.lead)<1e-6 && inView(narrow.state), [s.state.water,narrow.state.water,back.state.water]);
+      await finish(p);
+    }
+    {
       const p = await open(http + '?set=a6-flight&at=4.027&q=low',wide);
       const orig = await info(p);
       const last = await run(p,.013,true);
