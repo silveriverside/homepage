@@ -158,7 +158,7 @@ export function create(ctx) {
     canvas.setAttribute('aria-label',[
       '横拖纸角翻页，向左键重读，向右键翻开，按 E 查看夹信。左页打开折纸台，右页前往奇物柜',
       '两面镜子里有龟甲和量子场，按空格去放映室',
-      '碰幕布起风，轻弹琴键，看海面。点数字给湖边的自己寄一句话',
+      '幕布可开合。触海起风，轻弹琴键，碰落茶花。点放映机或按 P 停片，点数字给湖边的自己寄一句话',
       '碰正在旋转的硬币让它落定，拿住并横拖看边铭，也可以等它悬在原处'
     ][index]);
     canvas.dataset.view=place;
@@ -192,8 +192,11 @@ export function create(ctx) {
         releasePage(true);leafDirection=1;drawBack=false;return true;
       }
     }
+    if(index===2&&e.code==='KeyP'){
+      film.switchOn();story.visited.add('projector');return true;
+    }
     if(index===2 && /^Digit[1-9]$/.test(e.code)) {
-      film.key(2*(Number(e.code.slice(-1))-1));return true;
+      film.key(2*(Number(e.code.slice(-1))-1));story.visited.add('key');return true;
     }
     if(['Space','Enter','ArrowRight'].includes(e.code)){
       advance();return true;
@@ -310,7 +313,7 @@ export function create(ctx) {
         if(t>=2.18 && !film.count()) film.key(6);
         if(t>=2.77 && film.count()===1) film.key(15);
       }
-      film.update(t,camera,age,ctx.motion);
+      film.update(t,camera,age,ctx.motion,dt,env.draw);
     } else {
       const bearing=source.stroke.bearings();
       inspect=T.MathUtils.damp(inspect,look?1:0,5.6,dt);
@@ -362,7 +365,7 @@ export function create(ctx) {
     debug:()=>({
       place,t,age,ready,reading,unfold,seal,dragging,tension,turn:book.turned,approach,opacity,inspect,rotation,side,landed:object.landed(),
       stroke:source.stroke.count(),world:story.world,seen:[...story.visited],strikes:film.count(),
-      key:projected.set(.84,1.21,.42).project(camera).toArray(),
+      ...(index===2?film.debug(camera):{}),
       coin:projected.set(0,1.426,.5).project(camera).toArray(),token,
       base:source.study.rest.toArray()
     }),

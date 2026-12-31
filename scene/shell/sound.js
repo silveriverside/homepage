@@ -64,7 +64,7 @@ export function soundscape(context) {
       swish(t,3590,.09,.12);
     } else if(what==='key') {
       // 只响访客按下的一颗键。音量随弦上各分音的衰退而变。
-      const hz=164.81*2**(pitch/12);
+      const hz=130.8128*2**(pitch/12);
       tone(t,hz,2.35,.072);tone(t,hz*2.003,1.65,.027);tone(t,hz*3.009,.83,.009);
       swish(t,361,.138,.14);
     } else if(what==='leaf'){

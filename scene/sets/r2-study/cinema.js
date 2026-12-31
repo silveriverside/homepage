@@ -1,17 +1,20 @@
 // 放映室。银幕里是一片会被琴键扰动的海，浪头把斑光送回缎幕和木器。
 import * as T from 'three';
-import { V, TAU, Batch, smooth, random, lamp } from '../../lib/geometry.js';
+import { projector, patina } from './projector.js';
+import { pianoforte } from './piano.js';
+import { V, TAU, Batch, smooth } from '../../lib/geometry.js';
 
-const numbers={alpha:'0.571024',beta:'1.143688',sg:'1.048596'};
+import { tubes } from './nixie.js';
+import { proscenium, clothMaterial } from './theatre.js';
 
 function emulsion() {
   const impulses=Array.from({length:8},()=>new T.Vector2(0,-50));
   const material=new T.ShaderMaterial({
-    uniforms:{time:{value:0},impulses:{value:impulses},wind:{value:0},ratio:{value:1}},
+    uniforms:{time:{value:0},impulses:{value:impulses},wind:{value:0},ratio:{value:1},beam:{value:1}},
     vertexShader:`varying vec2 p;
       void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 p;
-    uniform float time,wind,ratio;
+    uniform float time,wind,ratio,beam;
     uniform vec2 impulses[8];
     float H(vec2 p) {
       vec3 b=fract(p.xyx*vec3(.117,.149,.189));
@@ -55,86 +58,98 @@ function emulsion() {
         c=mix(c,mix(vec3(.65,.262,.171),vec3(.046,.093,.146),.32+.28*k),1.-smoothstep(h-.014*k,h-.014*k+.002,y));
       }
       float storm=wind*wind;
-      float depth=-y+.031;
+      float depth=max(.0,-y);
       float pulse=0.,crest=0.;
       for(int i=0;i<8;i++){
         float age=max(.0,time-impulses[i].y);
-        float r=length(vec2((p.x-impulses[i].x)*.8,(depth-.162)*1.9));
-        float ripple=exp(-165.*pow(abs(r-.42*age),2.))*exp(-2.1*age);
-        pulse+=ripple*sin((r-.5*age)*105.);crest+=ripple;
+        if(age>2.13)continue;
+        float r=length(vec2((p.x-impulses[i].x)*1.54,(depth-.186)*2.97));
+        float radius=r-.51*age;
+        float ripple=exp(-446.*radius*radius-1.81*age);
+        pulse+=ripple*sin(radius*102.);crest+=ripple;
       }
-      float wave=hill(vec2(q.x*4.-t*1.42,q.y*25.+t*2.2));
-      float flow=hill(vec2(q.x*11.+t*.68,q.y*63.+wave*2.82-t*.39));
-      float ridge=.031*wind*sin(q.x*12.-time*3.)-.046*storm*(wave-.5)+pulse*.018;
-      if(y<ridge) {
-        float edge=wave+flow*.36;
-        vec3 glitter=vec3(1.,.67,.31)*exp(-abs(sun.x-.34*(wave-.49))*11.);
-        vec3 sea=mix(vec3(.007,.029,.062),vec3(.04,.328,.379),smoothstep(.29,.76,edge+.16*pulse));
-        sea+=vec3(.13,.38,.43)*smoothstep(.68,.695,edge+.21*pulse)*wind;
-        sea+=glitter*(.15+1.51*smoothstep(.59,.769,edge));
-        sea+=vec3(1.,.92,.68)*smoothstep(.79,.806,edge+.26*pulse+.078*storm);
+      // 每一层涌浪由同一固定的视线截取。随接近地平线缩短波距，窄亮边只在波峰出现。
+      float ridge=(.004+.014*wind)*sin(q.x*8.3-time*1.61)+
+         (.002+.007*wind)*sin(q.x*22.+time*2.12)+.009*(n-.5);
+      if(y<ridge){
+        // 天际线的起伏只影响最远的小片水。把同一个位移铺满全屏会让海变成交错的丝带。
+        float near=smoothstep(.0,.114,depth);
+        float chop=(.011+.031*storm)*(noise(vec2(8.1*q.x-time*.83,q.y*9.+time*.32))-.5);
+        float d=max(.008,-y+ridge*(1.-.916*near)+chop*near);
+        float forward=1./(.087+d);
+        float l=clamp(2.291*d,0.,1.);
+        float x=q.x;
+        vec2 water=vec2(x*2.9,-1.72)*forward;
+        water.y+=.68*wind*sin(4.32*x+19.*d-time*1.44)+.21*cos(14.01*x-22.*d+time*.85);
+        float details=noise(water*vec2(.72,2.1)+t);
+        float offset=.41*wind*sin(6.4*x+time*2.33)+details*.57;
+        float a=cos(water.y*2.87-water.x*.17-3.12*time+offset);
+        float b=sin(water.y*4.14+water.x*.74-4.31*time+1.33*details);
+        float e=sin(water.y*7.87-water.x*1.37-6.2*time);
+        float swell=.39*a+.21*b+.099*e+.38*(details-.5);
+        float roll=hill(vec2(water.x*.79-t*.8,water.y*2.+3.*swell-4.*t));
+        float jot=noise(vec2(water.x*4.4+roll*3.,water.y*21.-time*2.4+offset));
+        float flow=noise(vec2(water.x*2.25+details*.51,water.y*8.-time*3.+swell*2.1));
+        float foam=.53*roll+.21*jot+.37*flow+.38*swell+.32*pulse;
+        float ledge=smoothstep(.77-.064*wind,.83,foam);
+        float froth=smoothstep(.806,.853,foam+.052*e+.03*wind);
+        float lace=(1.-smoothstep(.015,.064,abs(.795-foam)))*smoothstep(.41,.84,flow);
+        vec3 deep=mix(vec3(.036,.163,.192),vec3(.007,.019,.051),l);
+        vec3 sea=mix(deep,vec3(.018,.279,.284),smoothstep(.25,.76,foam));
+        sea+=vec3(.047,.227,.19)*smoothstep(.39,.67,roll+.36*swell)*(.4+.6*l);
+        sea+=vec3(.024,.041,.086)*sin(12.*x+4.*d);
+        sea=mix(sea,vec3(.12,.393,.45),ledge*.76);
+        sea=mix(sea,vec3(.51,.73,.69),(.79*froth+.21*lace)*clamp(.4+wind+.13*jot,0.,1.));
+        float u=abs(sun.x-.126*swell-.11*(roll-.5));
+        float light=exp(-u*(17.-4.*l));
+        float horizon=1.-smoothstep(.0,.068,d);
+        float shine=clamp(.76*flow+.4*roll+.41*swell+.37*jot,0.,1.);
+        float spots=smoothstep(.62,.91,shine+.26*light+.08*ledge);
+        sea+=vec3(1.,.45,.13)*(horizon*.23+.096)*exp(-u*4.);
+        sea+=vec3(1.,.74,.38)*light*(.27+1.46*spots);
+        sea+=vec3(.83,.81,.62)*smoothstep(.92,.98,foam+.12*spots);
+        sea+=vec3(.201,.16,.081)*smoothstep(.61,.81,jot)*horizon;
+        sea+=vec3(.44,.61,.59)*lace*storm;
         c=sea;
       }
-      c+=crest*vec3(.86,.65,.39);
+      c+=crest*vec3(.7,.53,.31);
+      c+=vec3(.87,.73,.41)*smoothstep(.62,.86,pulse);
+      // 雨只在风力最强的几秒显现。
+      vec2 rain=vec2(q.x*181.-q.y*46.+time*.61,q.y*8.+time*15.4);
+      float streaks=(1.-smoothstep(.005,.098,abs(fract(rain.x)-.5)))*step(.82,H(floor(rain)));
+      c+=vec3(.31,.39,.44)*streaks*.18*storm*(1.-smoothstep(.13,.36,depth));
+      c=mix(c,c*vec3(.52,.76,1.16),.71*storm);
+      // 带一点桅杆的暗影，让观众有参照来读浪的大小。
+      float boatX=-.355+.055*sin(time*.313);
+      float hull=(.004+.014*wind)*sin(boatX*8.3-time*1.61)+
+        (.002+.007*wind)*sin(boatX*22.+time*2.12);
+      vec2 boat=q-vec2(boatX,-.092+hull);
+      float roll=.113+.21*wind*sin(time*2.31);
+      boat=mat2(cos(roll),sin(roll),-sin(roll),cos(roll))*boat;
+      float deck=step(abs(boat.x),.038+.91*boat.y)*step(-.012,boat.y)*step(boat.y,.0018);
+      float mast=(1.-smoothstep(.00056,.00149,abs(boat.x+.001)))*step(0.,boat.y)*step(boat.y,.064);
+      float sail=step(boat.x,.0)*step(-boat.x,.034-.49*boat.y)*step(.007,boat.y)*step(boat.y,.061);
+      c=mix(c,vec3(.76,.369,.17),sail*.78);
+      c=mix(c,vec3(.078,.054,.08),max(deck,mast)*.96);
+      c+=vec3(.98,.53,.19)*exp(-length(boat-vec2(0,.061))*383.);
       // 放映机的遮幅、银盐颗粒和片门晃动。按下时投影偏亮。
       c*=.65+.35*smoothstep(.0,.158,min(1.-abs(q.x)*2./ratio,1.-abs(q.y)*2.));
       c*=.95+.083*H(floor(gl_FragCoord.xy)+floor(19.*time))+.014*cos(time*76.);
-      gl_FragColor=vec4(c,1.);
+      gl_FragColor=vec4(c*(.24+.76*beam),1.);
       #include <colorspace_fragment>
     }`
   });
   return material;
 }
 
-function tubes(root,brass,light) {
-  const display=document.createElement('canvas');
-  display.width=1024;display.height=192;
-  const g=display.getContext('2d'),map=new T.CanvasTexture(display);
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
-  const digits=new T.Mesh(new T.PlaneGeometry(1.34,.257),new T.MeshBasicMaterial({map}));
-  root.add(digits);
-  digits.position.set(-.04,1.63,.32);
-  const bezel=new Batch();
-  bezel.box(0x402527,-.04,1.63,.21,1.53,.36,.21);
-  for(const s of [-1,1]) {
-    bezel.box(0xc7955c,-.04,1.63+s*.154,.308,1.47,.012,.033);
-    bezel.rock(0xc28d5d,-.04+s*.719,1.63,.317,.016,.016,.014);
-    for(const y of [1.53,1.73])bezelDot(bezel,s,y);
-  }
-  bezel.mesh(root,brass,false);
-  let was='';
-  return (world,time)=>{
-    const copy=numbers[world];
-    if(was===copy) return;
-    was=copy;
-    const lamp=world==='sg'?'#ffd984':world==='beta'?'#a6d9f4':'#ff994a';
-    g.fillStyle='#160e12';g.fillRect(0,0,1024,192);
-    for(const [i,d] of [...copy].entries()){
-      const x=64+i*128;
-      g.shadowBlur=0;
-      g.fillStyle='#321c16';g.fillRect(x-52,14,104,164);
-      g.fillStyle='#4d3025';g.fillRect(x-49,16,3,141);
-      for(let t=0;t<16;t++){g.fillStyle='#3d271e';g.fillRect(x-52,20+t*10,103,2);}
-      g.textAlign='center';g.textBaseline='middle';
-      g.font='140px Consolas,monospace';
-      g.fillStyle='#503123';g.fillText('8',x,103);
-      g.shadowColor=lamp;g.shadowBlur=24;
-      g.fillStyle=lamp;g.fillText(d,x,103);g.fillText(d,x,103);
-    }
-    map.needsUpdate=true;
-  };
-}
-function bezelDot(b,s,y){b.rock(0xf7cd8d,-.04+s*.718,y,.316,.009,.009,.011);}
-
 export function cinema(root,map,material,lit,story) {
-  const rng=random(141);
-  const brass=0xe4a84e, dark=0x20151d, oak=0x824426, edge=0xc08049, paper=0xfee5af;
-  const circle=(r,w)=>new T.TorusGeometry(r,w,8,64);
-  const props=new Batch(),bulbs=new Batch();
+  const brass=0xd49459, dark=0x20151d;
+  const props=new Batch();
   const sheets=[];
+  const house=proscenium(root,map,material,lit,patina());
+  const curtainCloth=clothMaterial();
   for(const side of [-1,1]) {
-    const cloth=new T.Mesh(new T.PlaneGeometry(1,1,96,32),new T.MeshStandardMaterial({
-      color:0x732739,roughness:.72,side:T.DoubleSide}));
+    const cloth=new T.Mesh(new T.PlaneGeometry(1,1,96,32),curtainCloth);
     root.add(cloth);
     const pos=cloth.geometry.attributes.position;
     cloth.frustumCulled=false;
@@ -149,15 +164,13 @@ export function cinema(root,map,material,lit,story) {
           const swell=Math.sin(t*3.4+u*3.1+v*4.1)*wind;
           const flutter=.16*v*v*(.45+.55*Math.cos(u*11.+side))*swell;
           const x=side*(start+u*(5.-start)+flutter);
-          const y=5.4-4.41*v+.078*Math.sin(phase)*v*v+.062*flutter;
+          const y=10.32-9.33*v+.078*Math.sin(phase)*v*v+.062*flutter;
           const z=-1.32+.12*Math.sin(phase)+.036*Math.cos(2.*phase)+.75*flutter+.31*v*v*wind;
           pos.setXYZ(j*97+i,x,y,z);
         }
       }
       pos.needsUpdate=true;cloth.geometry.computeVertexNormals();
     });
-    for(let j=0;j<12;j++)bulbs.rock(0xffbe5b,side*2.26,1.17+j*.283,-1.024,.029,.029,.033);
-    props.beam(0x533333,V(side*2.26,1,-1.06),V(side*2.26,4.69,-1.06),.056);
   }
   props.box(dark,0,2.49,-2.14,10,5,.28);
   props.box(brass,0,2.89,-1.66,4.61,2.78,.12);
@@ -165,121 +178,72 @@ export function cinema(root,map,material,lit,story) {
   film.material.uniforms.ratio.value=4.53/2.72;
   film.position.set(0,2.89,-1.56);
   root.add(film);
-  const display=tubes(root,material);
-  const reels=[];
-  for(let i=0;i<2;i++){
-    const r=new T.Group(),spokes=new Batch();
-    for(const radius of [.09,.33,.364]) spokes.add(circle(radius,.022),brass,V(),V(1,1,1));
-    for(let j=0;j<6;j++){
-      const a=TAU*j/6;
-      spokes.beam(edge,V(),V(.34*Math.cos(a),.34*Math.sin(a),0),.037);
-    }
-    spokes.mesh(r,material,false);
-    r.position.set(-1.98+i*.78,2.09,.2);
-    root.add(r);
-    reels.push(r);
-  }
-  props.box(dark,-1.56,1.48,.2,1.12,.74,.73);
-  props.box(oak,-1.56,1.49,.55,.92,.53,.061);
-  props.beam(brass,V(-1.16,1.54,.25),V(-.71,1.54,.25),.23);
-  bulbs.rock(0xffeaa1,-.71,1.54,.25,.068,.16,.16);
-  lamp(root,map,V(-.66,1.54,.27),1.91,.74);
-  const glow=new T.PointLight(0xffa955,3.4,4.5);
-  glow.position.set(-.63,1.63,.92);
-  root.add(glow);
-
-  const ivory=new T.MeshStandardMaterial({color:paper,roughness:.31});
-  const ebony=new T.MeshStandardMaterial({color:dark,roughness:.28});
-  const keys=[],hammers=[];
-  const length=1.85;
-  const stops=new T.Group();
-  stops.position.set(.84,1.21,.421);
-  root.add(stops);
-  for(let i=0;i<21;i++) {
-    const step=length/21,x=-length*.5+step*(i+.5);
-    const key=new T.Mesh(new T.BoxGeometry(step*.958,.087,.582),ivory);
-    key.position.set(x,0,0);stops.add(key);
-    keys.push(key);hammers.push(-10);
-    if(![2,6].includes(i%7)) {
-      const sharp=new T.Mesh(new T.BoxGeometry(.043,.057,.31),ebony);
-      sharp.position.set(x+step*.5,.075,-.13);stops.add(sharp);
-    }
-  }
-  props.box(0x241722,.84,1.107,.37,2.08,.14,.78);
-  props.box(brass,.84,1.127,.766,2.095,.014,.019);
-  props.box(dark,.84,1.333,.04,2.09,.334,.18);
-  for(const s of [-1,1]) {
-    props.box(0x452334,.84+s*.973,1.205,.36,.089,.24,.76);
-    props.box(brass,.84+s*.973,1.327,.36,.071,.008,.712);
-  }
-  const petals=[];
-  const velvet=new T.MeshStandardMaterial({color:0xa82841,roughness:.64,side:T.DoubleSide});
-  for(let i=0;i<28;i++){
-    const a=2.4*i,r=.011+.117*Math.sqrt(i/27);
-    const m=new T.Mesh(new T.SphereGeometry(.076,10,7,0,TAU,0,1.86),velvet);
-    m.scale.set(.97,.39,1.22);
-    m.position.set(1.605+r*Math.cos(a),1.615-.017*i/10,.052+r*Math.sin(a));
-    m.rotation.set(.17*Math.sin(a),-a,-.84+.5*i/27);
-    petals.push([m,m.position.clone()]);root.add(m);
-  }
+  const display=tubes(root,map);
+  let state={};
+  const projectorBody=projector(root,map);
+  const piano=pianoforte(root,material,lit);
   props.mesh(root,material,false);
-  bulbs.mesh(root,lit,false);
   const bounce=new T.PointLight(0xff985c,2.38,7);
   bounce.position.set(.54,2.74,-.73);root.add(bounce);
-  const cursor=new T.Vector2();
-  let last=-12,count=0,dropped=-1,age=0,burst=-30,hold=false,lastKey=-1;
-  const p=V(),world=new T.Vector3();
-  function knock(i) {
-    if(i===lastKey&&age-last<.18) return;
-    last=age;lastKey=i;
-    hammers[i]=age;
-    const point=film.material.uniforms.impulses.value[count%8];
-    point.set((i+.5)/21,age);
-    count++;
+  let age=0,run=0,pause=false,burst=-26,last=-15,open=true,curtain=0,projected=1;
+  const readout=new T.Box3(V(-.794,1.49,-.033),V(.74,1.95,.302));
+  const cursor=V(),motor=V(-1.57,1.523,.523),message=V(-.04,1.761,.248);
+  piano.bind(i=>{
+    if(pause)return;
+    last=run;
+    const point=film.material.uniforms.impulses.value[(piano.count()-1)%8];
+    point.set((i+.5)/21,run);
+  });
+  function switchOn(){
+    pause=!pause;
   }
   function touch(ray,drag) {
-    const button=ray.intersectObjects(keys,false)[0];
-    if(button) {knock(keys.indexOf(button.object));return 'key';}
-    if(drag) return;
-    if(ray.ray.intersectsSphere(new T.Sphere(V(1.63,1.59,.05),.24))) {dropped=age;return 'flower';}
-    if(ray.ray.intersectsBox(new T.Box3(V(-.8,1.44,.1),V(.72,1.82,.36)))) return 'letter';
-    burst=age;return 'storm';
+    const key=piano.hit(ray,drag);
+    if(key)return key;
+    if(drag)return;
+    if(projectorBody.hit(ray.ray)){switchOn();return 'projector';}
+    if(ray.ray.intersectsBox(readout))return 'letter';
+    const u=ray.ray;
+    if(u.direction.z<0){
+      const p=u.at((-1.21-u.origin.z)/u.direction.z,cursor);
+      if(p.y>1.07&&(Math.abs(p.x)>1.93||!open)){open=!open;return 'curtain';}
+    }
+    if(!pause&&u.direction.z<0&&ray.intersectObject(film,false).length){burst=run;return 'storm';}
   }
   return {
-    touch,
-    count:()=>count,pitch:()=>lastKey,
-    key:knock,
-    update(t,camera,elapsed,motion){
+    touch,key:piano.play,switchOn,
+    count:piano.count,pitch:piano.pitch,
+    debug:camera=>({
+      ...piano.state(camera),...state,running:!pause,filmTime:run,curtain,
+      projector:cursor.copy(motor).project(camera).toArray(),clock:cursor.copy(message).project(camera).toArray()
+    }),
+    update(t,camera,elapsed,motion,dt,draw=true) {
       age=elapsed;
+      if(!pause)run+=dt;
+      if(story.tour&&t>=4.99&&!story.visited.has('flower')){piano.drop();story.visited.add('flower');}
       const portrait=1-smooth(.46,1.29,camera.aspect);
       const push=smooth(0,4,t);
-      const wind=Math.max(smooth(.97,2.9,t)*(1-smooth(3.67,5.69,t)),
-        Math.exp(-.74*Math.max(0,age-last)),smooth(0,.52,age-burst)*(1-smooth(2.4,4.49,age-burst)));
-      for(const change of sheets) change(elapsed,smooth(.12,1.98,t),wind*motion);
-      for(const reel of reels) reel.rotation.z=elapsed*1.18;
-      display(story.world,elapsed);
-      const swell=Math.sin(age*2.12)*wind*motion;
-      stops.rotation.z=.023*swell;
-      bounce.intensity=3.8+3.11*wind+Math.sin(elapsed*2)*.6;
-      glow.intensity=2.91+1.19*swell;
-      for(const [i,[m,start]] of petals.entries()){
-        if(dropped<0||i%4!==0) continue;
-        const u=smooth(0,1.44,age-dropped-i*.033);
-        m.position.copy(start);m.position.y-=.518*u*u;
-        m.position.x+=u*.37+.117*Math.sin(7*u+i)*u;
-        m.position.z+=u*(.42+.28*Math.sin(i*14));m.rotation.y=6*u+i;
-      }
-      for(const [i,key] of keys.entries()) {
-        const x=age-hammers[i];
-        const tilt=.088*smooth(0,.064,x)*(1-smooth(.071,.34,x));
-        key.rotation.x=tilt;key.position.y=-.22*tilt;
-      }
-      film.material.uniforms.time.value=elapsed;
-      film.material.uniforms.wind.value=wind;
-      camera.position.set(-.29+.16*push,2.33+.32*push,4.35-.59*push+2.43*portrait);
-      camera.lookAt(.19*push,1.994+.049*swell,.01);
-      camera.rotateZ(.018*swell);
-      camera.fov=48+23*portrait;
+      const wind=Math.max(smooth(.97,2.9,run)*(1-smooth(3.67,5.69,run)),
+        Math.exp(-.74*Math.max(0,run-last)),smooth(0,.52,run-burst)*(1-smooth(2.4,4.49,run-burst)));
+      const past=smooth(.12,1.98,t);
+      curtain=T.MathUtils.damp(curtain,open?past:0,4.6,dt);
+      projected=T.MathUtils.damp(projected,pause?.13:1,8.15,dt);
+      // 快进仍逐步走钟和推进幕布，最后一帧再缝合可见褶皱、重算法线。
+      if(draw)for(const change of sheets)change(elapsed,curtain,wind*motion);
+      state=display(story.world,elapsed);
+      house(elapsed,projected);
+      const swell=Math.sin(run*2.12)*wind*motion;
+      projectorBody.update(age,run,projected);
+      piano.update(age,wind,swell);
+      bounce.intensity=(2.62+3.11*wind+Math.sin(run*2)*.6)*projected;
+      film.material.uniforms.time.value=run;
+      if(!pause)film.material.uniforms.wind.value=wind;
+      film.material.uniforms.beam.value=projected;
+      camera.position.set(-.31+.16*push,2.54+.19*push+.61*portrait,4.99-.64*push+2.02*portrait);
+      const margin=T.MathUtils.radToDeg(2*Math.atan(2.51/((camera.position.z-.46)*camera.aspect)));
+      camera.lookAt(.015*push-.09*portrait,2.246+.042*swell+.08*portrait,-.21);
+      camera.rotateZ(.016*swell);
+      camera.fov=Math.max(45.8+portrait*17,margin);
     }
   };
 }
