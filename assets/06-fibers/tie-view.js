@@ -309,23 +309,6 @@ function goldLabel(){
   if(item.id==='butterfly')return '跟随绳湾'
   return '跟随绳尾'
 }
-function occluded(x,y,z,g,f){
-  if(st.obstructed(x,y,z))return true
-  const m=st.body.matrixWorld.elements,dirX=m[2],dirY=m[6],dirZ=m[10]
-  const {p}=f,s=st.sim
-  for(let i=0;i<s.n;i++){
-    if(!s.len[i]||abs(i-g.i)<=2)continue
-    const j=3*i,r=s.r[i]
-    const ax=p[j]-x,ay=p[j+1]-y,az=p[j+2]-z
-    const ex=p[j+3]-p[j],ey=p[j+4]-p[j+1],ez=p[j+5]-p[j+2]
-    const dz=dirX*ex+dirY*ey+dirZ*ez,az0=dirX*ax+dirY*ay+dirZ*az
-    if(az0+max(0,dz)<r)continue
-    const k=clamp((az0*dz-ax*ex-ay*ey-az*ez)/max(.0000001,ex*ex+ey*ey+ez*ez-dz*dz))
-    const d=az0+k*dz
-    if(d>r&&(ax+k*ex)**2+(ay+k*ey)**2+(az+k*ez)**2-d*d<r*r*.936)return true
-  }
-  return false
-}
 function markers(f){
   ctx.clearRect(0,0,st.w,st.h)
   const gs=graphics.signals(f,trial)
@@ -350,7 +333,7 @@ function markers(f){
     }
     if(px<-18||px>st.w+18||py<-18||py>st.h+18)continue
     if(points.some(pt=>pt.role===role&&hypot(px-pt.px,py-pt.py)<2.2))continue
-    points.push({px,py,role,weight:g.weight,hidden:occluded(x,y,z,g,f)})
+    points.push({px,py,role,weight:g.weight,hidden:TieCamera.occluded(st,x,y,z,g,f)})
   }
   const small=st.w<540,k=small?.82:1
   const gold=points.some(p=>p.role===3)

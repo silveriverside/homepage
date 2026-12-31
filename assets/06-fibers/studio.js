@@ -133,7 +133,7 @@ class Fibers {
     this.update()
   }
   update(){
-    const {p,r,heat}=this.sim,data=this.data
+    const {p,r,heat,sweep}=this.sim,data=this.data
     for(const strand of this.lines){
       const {l,sub,cnt,offset,initialArc,total}=strand
       let ex=0,ey=0,ez=0
@@ -145,7 +145,13 @@ class Fibers {
         const u=i/sub-j,u2=u*u,u3=u2*u
         const t=3*u2-2*u3, h=.5*(u-2*u2+u3),k=.5*(u3-u2)
         const f=(i+offset)*16
-        for(let m=0;m<3;m++){
+        const station=l.start*sub+i
+        if(sweep){
+          for(let m=0;m<3;m++){
+            data[f+m]=sweep.pos[station*3+m]
+            data[f+12+m]=sweep.tangent[station*3+m]
+          }
+        }else for(let m=0;m<3;m++){
           const p0=p[a+m],p1=p[b+m],p2=p[c+m],p3=p[d+m]
           data[f+m]=p1+t*(p2-p1)+h*(p2-p0)+k*(p3-p1)
           data[f+12+m]=6*(u-u2)*(p2-p1)+.5*(1-4*u+3*u2)*(p2-p0)+.5*(3*u2-2*u)*(p3-p1)
@@ -165,7 +171,7 @@ class Fibers {
           ex-=u*(tx+ax);ey-=u*(ty+ay);ez-=u*(tz+az)
         }
         const m=1/(hypot(ex,ey,ez)+1e-14);ex*=m;ey*=m;ez*=m
-        data[f+3]=r[i1]*(1-u)+r[i1+1]*u
+        data[f+3]=sweep?sweep.r[station]:r[i1]*(1-u)+r[i1+1]*u
         data[f+4]=ex;data[f+5]=ey;data[f+6]=ez
         data[f+7]=heat[i1]*(1-u)+heat[i1+1]*u
         data[f+8]=ty*ez-tz*ey;data[f+9]=tz*ex-tx*ez;data[f+10]=tx*ey-ty*ex

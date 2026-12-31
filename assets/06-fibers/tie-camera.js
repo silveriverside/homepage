@@ -1,4 +1,4 @@
-/* global THREE,FiberStudio,FiberDynamics,TiePhysics */
+/* global THREE,FiberStudio,FiberDynamics,TiePhysics,TieSurface */
 (function(root){
 'use strict'
 const {motion,mix,clamp,span,STEP,GripSet}=TiePhysics
@@ -208,6 +208,7 @@ class Lens{
 function picture(st,frame){
   const s=st.sim,p=s.p
   p.set(frame.p)
+  s.sweep.update()
   for(let i=0;i<s.n;i++){
     const b=3*i
     s.heat[i]=s.len[i]?hypot(p[b+3]-p[b],p[b+4]-p[b+1],p[b+5]-p[b+2])/s.len[i]-1:s.heat[i-1]
@@ -223,6 +224,7 @@ class Graphics{
     const s=new FiberDynamics.Simulation(plan.model,{dress:false})
     // 回放与积分使用不同的浮点数组，倒退观察时不改求解器状态。
     this.st.use(plan.id,s)
+    s.sweep=new TieSurface.Sweep(s)
     this.lens.use(plan)
     this.grips=new GripSet(s)
     // 雀头结的起始切线会在 1.23 秒左右掠过局部 z 轴。
@@ -254,5 +256,22 @@ class Graphics{
     return g
   }
 }
-root.TieCamera={Graphics,shots}
+function occluded(st,x,y,z,g,f){
+  if(st.obstructed(x,y,z))return true
+  const m=st.body.matrixWorld.elements,dirX=m[2],dirY=m[6],dirZ=m[10]
+  const {p}=f,s=st.sim
+  for(let i=0;i<s.n;i++){
+    if(!s.len[i]||abs(i-g.i)<=2)continue
+    const j=3*i,r=s.r[i]
+    const ax=p[j]-x,ay=p[j+1]-y,az=p[j+2]-z
+    const ex=p[j+3]-p[j],ey=p[j+4]-p[j+1],ez=p[j+5]-p[j+2]
+    const dz=dirX*ex+dirY*ey+dirZ*ez,az0=dirX*ax+dirY*ay+dirZ*az
+    if(az0+max(0,dz)<r)continue
+    const k=clamp((az0*dz-ax*ex-ay*ey-az*ez)/max(.0000001,ex*ex+ey*ey+ez*ez-dz*dz))
+    const d=az0+k*dz
+    if(d>r&&(ax+k*ex)**2+(ay+k*ey)**2+(az+k*ez)**2-d*d<r*r*.936)return true
+  }
+  return false
+}
+root.TieCamera={Graphics,shots,occluded}
 })(globalThis)

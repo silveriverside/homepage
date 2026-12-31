@@ -63,12 +63,12 @@ class Survey{
         this.strain=max(this.strain,abs(d/s.len[i]-1))
         const back=i===l.start?(l.closed?3*(l.stop-2):v):v-3
         const fwd=i===l.stop-2?(l.closed?3*(l.start+1):v+3):v+6
-        // 三次 Hermite 曲线偏离本段线性插值的两项之和不超过
-        // 1/8 乘以前后两对相邻边向量差模的较大值。包括开口和闭环边界。
+        // 护套的三次 Hermite 圆整权重在 0 与 1/6 之间，开口使用单侧导数。
+        // 两个二阶差分系数的绝对值和至多为 t(1−t)/2 + (t³+(1−t)³)/6 = 1/6。
         for(const j of [back,fwd]){
           const g=j===back?v:v+3,u=j===back?1:-1
           const X=dx-u*(p[g]-p[j]),Y=dy-u*(p[g+1]-p[j+1]),Z=dz-u*(p[g+2]-p[j+2])
-          this.offset=max(this.offset,.125*sqrt(X*X+Y*Y+Z*Z)/r[i])
+          this.offset=max(this.offset,sqrt(X*X+Y*Y+Z*Z)/(6*r[i]))
         }
         if(i>l.start||l.closed){
           const x=p[v]-p[back],y=p[v+1]-p[back+1],z=p[v+2]-p[back+2]
@@ -285,4 +285,4 @@ function run(){
   console.log('核对通过',summary.length-1,'组，其中包括活结抽脱续算。')
 }
 if(require.main===module)run()
-module.exports={Survey,inspect,structure,slipTrial,cylinder,rod,seamUnit}
+module.exports={Survey,inspect,structure,slipTrial,cylinder,rod,seamUnit,segmentTo,pointTo}
