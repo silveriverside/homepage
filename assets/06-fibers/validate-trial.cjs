@@ -6,7 +6,9 @@ const {minRatio}=require('./validate-physics.cjs')
 const assert=require('node:assert/strict')
 const {max,min,sin,PI}=Math
 function check(id,levels){
-  const p=make(id),r=new Tying(p)
+  const p=make(id)
+  p.weighted=process.argv.includes('--weight')
+  const r=new Tying(p)
   const end=r.seek(r.total).p.slice()
   const row={id,peak:0,speed:0,gap:1,move:Infinity,contact:0}
   for(const v of levels){

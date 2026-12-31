@@ -191,6 +191,133 @@ async function release(p){
   assert.deepEqual(await take(),before)
   console.log('试拉、重力与摩擦、返回缓存通过')
 }
+async function touch(page){
+  const b=page.context().browser()
+  const p=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,
+    deviceScaleFactor:1.5,offline:true,reducedMotion:'reduce'})
+  listen(p)
+  const session=await p.context().newCDPSession(p)
+  async function finger(type,pts=[]){
+    await session.send('Input.dispatchTouchEvent',{type:'touch'+type,touchPoints:pts.map(([x,y],id)=>({x,y,id}))})
+  }
+  try{
+    await open(p,'?paused=1&t=4.92#overhand')
+    await p.tap('#duo')
+    await p.tap('#weight')
+    await p.waitForFunction(()=>__tying.ready&&__tying.weighted&&__tying.pair)
+    const r=await p.locator('#rear').boundingBox(),x=r.x+r.width*.5,y=r.y+r.height*.5
+    await finger('Start',[[x-23,y],[x+23,y]])
+    for(let j=1;j<=5;j++)await finger('Move',[[x-23-6*j,y+2*j],[x+23+6*j,y+2*j]])
+    await finger('End')
+    await p.waitForFunction(()=>__tying.graphics.lens.zoom>1.8&&__tying.pair.lens.zoom===__tying.graphics.lens.zoom)
+    await p.tap('#reset')
+    await p.tap('#duo')
+    await ready(p)
+    const a=await p.locator('.bar').boundingBox()
+    const pt=u=>[a.x+u*a.width,a.y+.5*a.height]
+    await finger('Start',[pt(.42)])
+    for(let j=1;j<=6;j++)await finger('Move',[pt(.42+j*.04)])
+    await finger('End')
+    await p.waitForFunction(()=>__tying.ready&&Math.abs(__tying.frame-950)<36)
+    const orig=await p.evaluate(()=>__tying.frame)
+    await p.tap('#release')
+    await p.waitForFunction(()=>__tying.trial?.sim.steps>7)
+    await p.tap('#hold');await p.tap('#gravity')
+    const [tx,ty]=await p.evaluate(()=>{
+      const st=__tying.studio,s=st.sim,box=st.canvas.getBoundingClientRect()
+      for(let i=2;i<s.n-1;i++){
+        const [x,y]=st.project(new THREE.Vector3(...s.p.slice(3*i,3*i+3)))
+        if(x>52&&x<st.w-85&&y>98&&y<st.h-100&&st.pick(x,y,18)?.i>1)return [box.x+x,box.y+y]
+      }
+      throw Error('未找到持点外的可拖动位置')
+    })
+    await finger('Start',[[tx,ty]])
+    await p.waitForFunction(()=>__tying.trial.hold!=null)
+    for(let i=1;i<=8;i++)await finger('Move',[[tx+4*i,ty+3*i]])
+    await finger('End')
+    await p.waitForFunction(()=>!__tying.trial.hold)
+    await shot(p,'touch-trial')
+    await p.tap('#return')
+    await p.waitForFunction(orig=>__tying.ready&&__tying.frame===orig,orig)
+    await p.tap('#catalog')
+    await p.tap('#grid button[data-id=slip]')
+    await ready(p)
+    await p.tap('#outline')
+    await p.locator('#menu button').nth(2).tap()
+    await p.waitForFunction(()=>__tying.ready&&__tying.frame===498)
+    await shot(p,'touch-step')
+    await p.tap('#one')
+    await p.waitForFunction(()=>!__tying.playing&&__tying.frame===680)
+    await p.tap('#extract')
+    await p.waitForFunction(()=>__tying.frame>1440)
+    await p.tap('#play')
+    await p.setViewportSize({width:844,height:390})
+    await p.tap('#duo')
+    await p.waitForFunction(()=>__tying.ready&&__tying.pair&&__tying.studio.h<330)
+    await shot(p,'touch-landscape')
+    console.log('模拟触屏通过。双指缩放、时间条、拖绳、换结、单步、抽脱与横竖屏')
+  }finally{await p.close()}
+}
+async function weight(p){
+  await p.setViewportSize({width:1330,height:796})
+  await open(p,'?weight=1&pair=1&paused=1&t=11.6#figure-eight')
+  const state=()=>p.evaluate(()=>{
+    const a=__tying
+    return {frame:a.frame,g:a.run.sim.gravity,on:a.weighted,v:Array.from(a.current.p),pair:!!a.pair,
+      pressed:document.querySelector('#weight').getAttribute('aria-pressed'),lens:a.graphics.lens.zoom,
+      link:decodeURIComponent(document.querySelector('#checks').getAttribute('href'))}
+  })
+  const a=await state()
+  assert.ok(a.g>0&&a.on&&a.pair&&a.pressed==='true'&&a.link==='自重数据.csv')
+  await shot(p,'weight')
+  await p.click('#weight')
+  await ready(p)
+  const b=await state()
+  assert.ok(b.g===0&&!b.on&&b.pair&&b.frame===a.frame&&b.link==='打结数据.csv')
+  const maxDelta=Math.max(...a.v.map((v,i)=>Math.abs(v-b.v[i])))
+  assert.ok(maxDelta>.1)
+  await p.keyboard.press('w');await ready(p)
+  assert.deepEqual(await state(),a)
+  await p.click('#release')
+  await p.waitForFunction(()=>__tying.trial?.sim.steps>1)
+  assert.equal(await p.locator('#weight').isVisible(),false)
+  await p.click('#return');await ready(p)
+  assert.deepEqual(await state(),a)
+  await p.click('#duo')
+  const check=await p.evaluate(()=>{
+    __tying.select(7,{extract:true});__tying.seek(3000)
+    const q=__tying
+    return [q.weighted,q.frame,q.current.peak,q.run.sim.gravity]
+  })
+  assert.ok(check[0]&&check[1]===3000&&check[2]<.01&&check[3]>0)
+  await p.click('#about')
+  const [download]=await Promise.all([p.waitForEvent('download'),p.click('#download')])
+  assert.ok(download.suggestedFilename().includes('自重'))
+  const lines=fs.readFileSync(await download.path(),'utf8').trimEnd().split(/\r?\n/)
+  assert.equal(lines.length,3002)
+  assert.ok(lines.every((l,i)=>!i||Math.abs(+l.split(',').at(-1)-check[3])<.000001))
+  await p.keyboard.press('Escape')
+  await p.keyboard.press('w');await ready(p)
+  await p.keyboard.press('w');await ready(p)
+  assert.equal((await state()).frame,3000)
+  let err=0
+  for(const id of ids){
+    const q=make(id)
+    q.weighted=true
+    const ref=new Tying(q),f=ref.seek(ref.total)
+    const g=await p.evaluate(id=>{
+      const t=__tying
+      t.select(id)
+      const a=t.seek(t.run.total)
+      return {weighted:t.weighted,g:t.run.sim.gravity,p:Array.from(a.p)}
+    },id)
+    assert.ok(g.weighted&&g.g===ref.sim.gravity&&g.p.length===f.p.length)
+    g.p.forEach((x,j)=>{err=Math.max(err,Math.abs(x-f.p[j]))})
+    assert.ok(err<.005,id+' 自重位置 '+err)
+  }
+  console.log('20 个结加自重，浏览器和 Node 末帧最大差',err)
+  console.log('重算、返回、松手、抽脱、CSV 通过。八字结切换时最大坐标差',maxDelta)
+}
 async function pair(p){
   await p.setViewportSize({width:1334,height:793})
   await open(p,'?pair=1&paused=1&t=5.1')
@@ -281,9 +408,11 @@ async function other(p){
     await shot(p,'width-'+width)
     const sizes=await p.evaluate(()=>{
       const canvas=document.querySelector('#scene').getBoundingClientRect()
-      return [document.body.scrollWidth,document.body.scrollHeight,canvas.width,canvas.height]
+      const view=document.querySelector('.switch').getBoundingClientRect()
+      const tools=document.querySelector('.toolset').getBoundingClientRect()
+      return [document.body.scrollWidth,document.body.scrollHeight,canvas.width,canvas.height,tools.left-view.right,tools.right]
     })
-    assert.ok(sizes[0]<=width+2&&sizes[1]<=height+2&&sizes[2]>150&&sizes[3]>100,width+' 尺寸 '+sizes)
+    assert.ok(sizes[0]<=width+2&&sizes[1]<=height+2&&sizes[2]>150&&sizes[3]>100&&sizes[4]>=3&&sizes[5]<width,width+' 尺寸 '+sizes)
     await p.click('#release');await ready(p)
     await shot(p,'trial-'+width)
     const reach=await p.locator('#return').boundingBox()
@@ -304,7 +433,7 @@ async function other(p){
     const context=await b.newContext({offline:true,viewport:{width:974,height:653},acceptDownloads:true})
     const p=await context.newPage();listen(p)
     const parts=process.argv.filter(a=>!a.startsWith('--')).slice(2)
-    const tests={book:checkBook,ui:interaction,trial:release,other,pair}
+    const tests={book:checkBook,ui:interaction,trial:release,other,pair,weight,touch}
     for(const k of (parts.length?parts:Object.keys(tests)))await tests[k](p)
     assert.deepEqual(errors,[])
     console.log('离线通过，没有运行错误或联网请求')

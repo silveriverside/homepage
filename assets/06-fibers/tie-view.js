@@ -11,6 +11,8 @@ const icon=(id,name,tip)=>{
   el.querySelector('use').setAttribute('href','#ic-'+name)
   el.title=tip;el.setAttribute('aria-label',tip)
 }
+const asset=name=>window.FiberPocket?.files[name]??name
+const thumb=id=>asset('thumbs/'+id+'.webp')
 const param=new URLSearchParams(location.search),flag=k=>param.get(k)==='1'
 const embed=flag('embed'),reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
 const autoplay=flag('play')||(!flag('paused')&&!flag('still')&&!reduced&&param.get('play')!=='0')
@@ -33,7 +35,7 @@ let other=null,pair=flag('pair'),pairOffline=false
 const paired=()=>pair&&!trial
 let run,plan,item,extended=false
 let cursor=0,goal=0,phase=-1,until=null,playing=false,rate=1,repeat=flag('playlist')?2:flag('loop')||embed&&param.get('loop')!=='0'?1:0
-let trial=null,running=false,gravity=true
+let trial=null,running=false,gravity=true,weighted=flag('weight')
 let mode=flag('all')?'all':'auto',marks=flag('marks'),strain=flag('strain'),solo=false
 let animation=0,last=0,carry=0,endTime=0,busy=0,dirty=true,ready=false,flip=null,hidden=!document.hasFocus()&&document.hidden
 let film=false,open=null,scrub=false
@@ -88,7 +90,7 @@ function swatches(){
     const m=FiberBook.find(id)
     const btn=document.createElement('button')
     btn.className='swatch';btn.dataset.id=id
-    btn.innerHTML='<small>'+m.num+'</small><img alt="" src="thumbs/'+id+'.webp"><span>'+m.name+'</span>'
+    btn.innerHTML='<small>'+m.num+'</small><img alt="" src="'+thumb(id)+'"><span>'+m.name+'</span>'
     btn.onclick=()=>{$('picker').close();choose(id)}
     $('grid').append(btn)
   }
@@ -221,6 +223,14 @@ function controls(){
   $('gripLegend').hidden=!marks
   $('scale').hidden=!strain
   press('gravity',gravity)
+  press('weight',weighted)
+  $('weight').hidden=!!trial
+  const file=weighted?'自重数据.csv':'打结数据.csv'
+  if($('checks').download!==file){
+    $('checks').href=asset(file)
+    $('checks').download=file
+  }
+  say('checks',weighted?'自重检查数据 ↓':'20 结检查数据 ↓')
   press('marks',marks);press('strain',strain)
   st.uniforms.heat.value=+strain
   $('lab').hidden=!trial
@@ -236,6 +246,7 @@ function change(key,{play=autoplay,at=0,extract=false}={}){
   item=FiberBook.find(id)
   extended=id==='slip'&&extract
   plan=TiePlans.make(id)
+  plan.weighted=weighted
   if(extended)TiePlans.slipTrial(plan)
   run=new Tying(plan)
   graphics.use(plan)
@@ -248,11 +259,20 @@ function change(key,{play=autoplay,at=0,extract=false}={}){
   say('name',item.name);say('english',item.en);say('number',item.num);say('type',item.type)
   $('model').href='index.html#'+id
   for(const a of ['source','finished','atlas','fallback'])$(a).href='atlas.html#'+id
-  $('finished').querySelector('img').src='thumbs/'+id+'.webp'
+  $('finished').querySelector('img').src=thumb(id)
   clockList()
   notice(phaseAt(goal))
   controls();details();measure()
   wake()
+}
+function weightToggle(){
+  if(trial)return
+  const camera={zoom:lens.zoom,spin:lens.spin,shift:lens.shift.slice()},stop=until
+  weighted=!weighted
+  change(item.id,{play:playing,at:goal,extract:extended})
+  Object.assign(lens,camera)
+  until=stop
+  controls();wake(true)
 }
 function updateHash(id,replace=false){
   if(location.hash==='#'+id)return
@@ -621,8 +641,12 @@ document.querySelectorAll('dialog').forEach(d=>{
   }
   d.onclose=()=>{if(open===d)open=null;last=0;wake(true)}
 })
+window.FiberPocket?.bind(()=>{
+  if(open)open.close()
+  help('plates')
+})
 $('download').onclick=()=>{
-  const r=run,name=item.num+'-'+item.name,phases=plan.phases.slice()
+  const r=run,name=item.num+'-'+item.name+(weighted?'-自重':''),phases=plan.phases.slice()
   $('download').disabled=true
   function save(){
     const start=performance.now()
@@ -631,11 +655,11 @@ $('download').onclick=()=>{
       say('download','计算中 '+round(100*r.sim.steps/r.total)+'%')
       return requestAnimationFrame(save)
     }
-    const rows=['步,时间（秒）,动作,总长（场景单位）,总长变化（%）,段长最大绝对偏差（%）,最大单步位移（直径）,抓点数']
+    const rows=['步,时间（秒）,动作,总长（场景单位）,总长变化（%）,段长最大绝对偏差（%）,最大单步位移（直径）,抓点数,向下加速度（场景单位每平方秒）']
     let i=0
     for(const f of r.frames){
       if(phases[i+1]?.frame<=f.step)i++
-      rows.push([f.step,(f.step*STEP).toFixed(6),phases[i].label,f.length.toFixed(7),((f.length/r.length-1)*100).toFixed(7),(f.peak*100).toFixed(7),f.shift.toFixed(6),f.count].join(','))
+      rows.push([f.step,(f.step*STEP).toFixed(6),phases[i].label,f.length.toFixed(7),((f.length/r.length-1)*100).toFixed(7),(f.peak*100).toFixed(7),f.shift.toFixed(6),f.count,r.sim.gravity.toFixed(7)].join(','))
     }
     const link=document.createElement('a')
     const url=URL.createObjectURL(new Blob(['\uFEFF'+rows.join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'}))
@@ -655,6 +679,7 @@ $('fullCam').onclick=()=>reset('all')
 $('reset').onclick=()=>reset()
 $('reverse').onclick=turn
 $('duo').onclick=pairToggle
+$('weight').onclick=weightToggle
 $('zoomIn').onclick=()=>zoomBy(1.25)
 $('zoomOut').onclick=()=>zoomBy(.8)
 $('marks').onclick=()=>{marks=!marks;controls();wake(true)}
@@ -702,6 +727,7 @@ function keydown(e){
   else if(key==='r')reset()
   else if(key==='f')turn()
   else if(key==='b')pairToggle()
+  else if(key==='w')weightToggle()
   else if(key==='m')only()
   else if(key==='g')$('marks').click()
   else if(key==='h')$('strain').click()
@@ -761,6 +787,7 @@ window.__tying={
   get graphics(){return graphics},
   get studio(){return st},
   get pair(){return paired()?other:null},
+  get weighted(){return weighted},
   get mode(){return mode},
   get repeat(){return repeat},
   get rate(){return rate},
