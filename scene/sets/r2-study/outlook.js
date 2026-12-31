@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { silvered } from './silver.js';
 import { V, TAU, Batch, smooth, random, lamp } from '../../lib/geometry.js';
 
 // 窗外与日光下的花谷共用细长山体和高架桥的轮廓。分层放置，穿窗时近塔先让开。
@@ -167,8 +168,14 @@ export function outlook(root,map,wood,lit) {
   const z=-2.14,cy=2.48,w=1.37;
   root.add(outside);
   const stars=night(outside,map);
+  // 竖屏的广角会掠到桌下和窗楣之上，在墙板后封住天光。
+  frame.box(black,0,-5.268,z,42,12.9,.22);
+  frame.box(black,0,10.28,z,42,12.9,.22);
+  frame.box(blue,0,-.53,1.579,9.1,2.96,.17);
+  frame.box(bronze,0,.793,1.681,9.1,.026,.034);
+  for(let j=0;j<32;j++) frame.box(j%3?0x382532:0x553229,(j-15.5)*.243,.22,1.68,.229,1.1,.024);
   for(const s of [-1,1]){
-    frame.box(black,s*(w+3),cy,z,6,10,.28);
+    frame.box(black,s*(w+9),cy,z,18,24,.28);
     for(let j=0;j<11;j++){
       const x=s*(w+j*.24+.08);
       frame.box(j%3 ? blue : 0x39304a,x,cy,z+.19,.218,6,.12);
@@ -180,7 +187,8 @@ export function outlook(root,map,wood,lit) {
     root.add(sash);
     sash.position.set(s*w,cy,z+.02);
     slab.box(blue,-s*w*.5,0,0,w,2.64,.096);
-    for(const dx of [.045,w-.04]) slab.box(bronze,-s*dx,0,.059,.043,2.59,.024);
+    slab.box(bronze,-s*.045,0,.059,.043,2.59,.024);
+    for(const j of [-1,1])slab.box(bronze,-s*(w-.04),j*1.172,.059,.043,.246,.024);
     for(const y of [-1.23,-1.185,1.185,1.23]) slab.box(bronze,-s*w*.5,y,.064,w,.022,.032);
     for(let i=0;i<34;i++){
       const a=-Math.PI/2+i*Math.PI/34;
@@ -215,60 +223,18 @@ export function outlook(root,map,wood,lit) {
     }
   }
   frame.mesh(root,wood,false);gilt.mesh(root,lit,false);
-  const reflection=new T.Group();
-  root.add(reflection);
-  reflection.position.set(0,cy,z+.135);
-  function ellipse(c,z,opacity){
-    const m=new T.Mesh(new T.CircleGeometry(1,96),new T.MeshBasicMaterial({
-      color:c,transparent:true,opacity,depthWrite:false}));
-    m.scale.set(.758,1.026,1);
-    m.position.z=z;
-    reflection.add(m);
-    return m;
-  }
-  const silver=ellipse(0x080c22,0,1);
-  silver.material.transparent=false;
-  silver.material.depthWrite=true;
-  // 关上窗，玻璃中的人随观看者的偏移慢半拍。脸部不规定性别、年龄。
-  const glass=ellipse(0x6bd9ed,.002,.1);
-  glass.renderOrder=4;
-  // 玻璃氧化与斜向冷光随接近改变，先露出身形轮廓，最后只留下镜后的光。
-  glass.material=new T.ShaderMaterial({
-    transparent:true,depthWrite:false,depthTest:false,uniforms:{t:{value:0},sight:{value:new T.Vector2()}},
-    vertexShader:`varying vec2 p;
-      void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec2 p;uniform float t;uniform vec2 sight;
-      void main(){
-        float g=fract(sin(dot(floor(p*320.),vec2(7.1,167.9)))*354.18);
-        float a=p.x-p.y*.52+.8-t*1.54;
-        float rim=pow(length(p),7.);
-        float strip=exp(-a*a*44.)+.39*exp(-pow(abs(a-.21),2.)*380.);
-        vec2 u=p-sight*vec2(.16,.08);
-        vec2 h=(u-vec2(0.,.041))/vec2(.251,.294);
-        float head=length(h)-1.+.07*sin(6.*h.y);
-        float neck=abs(u.x)-.139-.32*max(-.24-u.y,0.)-.04*sin(16.*u.y);
-        float shoulders=length((u+vec2(.014,1.18))/vec2(.91,.772))-1.;
-        float figure=min(head,min(shoulders,max(u.y+.09,neck)));
-        float edge=smoothstep(-.016,.043,figure);
-        vec3 sea=mix(vec3(.052,.13,.23),vec3(.59,.58,.55),.5+.5*p.y);
-        sea+=vec3(.71,.54,.3)*exp(-17.*dot(u+vec2(.24,-.23),u+vec2(.24,-.23)));
-        vec3 tint=mix(vec3(.018,.025,.052)+.047*g,sea,edge);
-        tint+=.071*rim+.026*g+.126*strip;
-        gl_FragColor=vec4(mix(vec3(.038,.063,.122),tint,smoothstep(.055,.43,t)),1.);
-        #include <colorspace_fragment>
-      }`
-  });
+  const mirror=silvered(leaves,w);
   const beam=new T.PointLight(0x71bfff,1.2,8);
   beam.position.set(-.45,cy+.32,-.82);
   root.add(beam);
   const flecks=new Batch(true),rng=random(634);
   for(let i=0;i<270;i++){
     const x=rng()-.5,y=rng()*1.64;
-    const r=.0009+.0021*rng();
+    const r=.00063+.00137*rng();
     flecks.rock(i%3 ? 0xc2a67a : 0xeaffff,x*3,y+1.04,rng()*1.8-.6,r,r*1.18,r);
   }
   const dust=flecks.mesh(root,lit,false);
-  return (t,camera,side,[phase,wind],sight)=>{
+  function update(t,camera,side,[phase,wind],sight,dt,age){
     const world=side<0,self=side>0;
     const lift=smooth(6.44,9.27,t),k=smooth(8,10.03,t);
     const drift=smooth(9.06,13.56,t),dark=self ? k : 0;
@@ -277,9 +243,7 @@ export function outlook(root,map,wood,lit) {
     for(const {s,sash} of leaves) sash.rotation.y=-s*opening;
     outside.visible=opening>.002;
     if(outside.visible) stars(t,phase,wind);
-    reflection.visible=self && k>=.999;
-    glass.material.uniforms.sight.value.copy(sight);
-    glass.material.uniforms.t.value=drift;
+    mirror.update(age,self?smooth(9.52,12.45,t):0,opening,sight,dt);
     dust.position.x=.16*wind*Math.sin(t*.89);
     dust.position.y=.083*Math.cos(t*.84);
     dust.visible=!self || k<.94;
@@ -287,7 +251,7 @@ export function outlook(root,map,wood,lit) {
     const focus=V(0,1.54-.31*smooth(1.33,4.17,t),.5);
     if(world || self){
       camera.position.lerp(V(-.19,cy-.27,1.52),lift)
-        .lerp(world ? V(.26,cy+.22,-4.33) : V(.044,cy,-.61),drift);
+        .lerp(world ? V(.26,cy+.22,-4.33) : V(.12,cy+.07,-.46),drift);
       focus.lerp(V(0,cy,z),lift).lerp(world ? V(0,cy+.34,-12) : V(0,cy,z+.18),drift);
       camera.fov+=lift*(world ? 16 : 3);
     } else {
@@ -299,5 +263,6 @@ export function outlook(root,map,wood,lit) {
     }
     camera.lookAt(focus);
     return 1-dark*.913;
-  };
+  }
+  return {...mirror,update};
 }

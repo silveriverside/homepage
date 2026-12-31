@@ -273,6 +273,53 @@ async function main(){
       check('窄屏手指能触及主币',Math.abs(landed.side)===1);
       await finish(p);
     }
+    {
+      const p=await open('at=0&set=r2-study&tour=1&pick=self');
+      await at(p,23.87,false);
+      const physics=await p.evaluate(()=>{
+        let lowest=Infinity,error=0,atRest=0,contacts=0;
+        const strikes=__stage.info().sound.impacts.map(c=>c[0]);
+        const marks=[];
+        for(let j=0;j<=312;j++)marks.push(j/120);
+        for(const t of [...new Set([...marks,...strikes])].sort((a,b)=>a-b)){
+          const before=__stage.info().state.t;
+          __stage.advance(Math.max(0,t-before),{fps:120,draw:false});
+          const current=__stage.info();
+          for(const [j,a] of current.state.poses.entries()){
+            lowest=Math.min(lowest,a.lowest);
+            error=Math.max(error,Math.abs(a.lowest-a.clearance));
+            if(a.locked)atRest=Math.max(atRest,Math.abs(a.lowest));
+            for(const [time,i] of current.sound.impacts)if(i===j&&time===t&&Math.abs(a.lowest)<.00001)contacts++;
+          }
+        }
+        return {lowest,error,atRest,contacts,count:strikes.length};
+      });
+      check('用渲染四元数重算三枚币的最低点，与 15 次落桌的声音同刻',physics.lowest>=-.00001&&physics.error<.00001&&
+        physics.atRest<.00001&&physics.contacts===15,physics);
+      await at(p,0);
+      await p.keyboard.press('e');
+      const start=await at(p,.85);
+      const end=await at(p,2.46,false);
+      check('按 E 慢读边铭不会偷偷替访客定局',end.inspect>.99&&end.t===start.t&&!end.side&&
+        start.rotation-end.rotation>.51&&end.poses[1].lowest>.32);
+      await p.keyboard.press('ArrowLeft');
+      const back=await at(p,.42);
+      check('向左键能逐字回看',back.rotation>end.rotation+.19&&!back.side);
+      await p.keyboard.press('Escape');
+      const spin=await at(p,.87);
+      check('收手后仍然立转，两枚小币已经平躺',spin.inspect<.002&&spin.poses.every((a,i)=>i===1?Math.abs(a.normal)<.27:Math.abs(a.normal)>.999));
+      const final=await jump(p,6.358);
+      check('「我」朝上，三枚都静止',final.side===1&&final.poses[1].normal<-.999&&final.poses.every(a=>a.locked));
+      const before=await jump(p,9.32);
+      const after=await jump(p,12.49);
+      check('镜中人要等到窗扇合拢才现身',before.mirror===0&&after.mirror===1);
+      await p.mouse.move(363,239);
+      await p.mouse.down();const touch=await at(p,.27);
+      await p.mouse.up();const fade=await at(p,.4);
+      check('轻拭时遗留的雾痕慢慢收回',touch.hand>.85&&touch.seen.includes('mirror')&&
+        fade.hand<touch.hand*.45&&fade.face[0]<-.08,[touch.hand,fade.hand,fade.face[0]]);
+      await finish(p);
+    }
     for(const [world,pick,side,mobile,offline] of [['alpha','',0,false,true],['beta','world',-1,true,false],['sg','self',1,false,false]]) {
       const p=await open('at=0&tour=1&set=b1-passage&pick='+pick+'&note='+(world==='alpha'?'':world),mobile,offline);
       const start=await jump(p,1.1);

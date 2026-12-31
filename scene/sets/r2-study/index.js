@@ -6,6 +6,8 @@ import { cinema } from './cinema.js';
 import { iris } from '../../shell/iris.js';
 import { cabinet } from './cabinet.js';
 import { coins } from './coins.js';
+import { charStep, inscription } from './engraving.js';
+import { endTurn, startTurn, spinAt, impacts, ticks } from './toss.js';
 import { outlook } from './outlook.js';
 
 const brass=0xe4a84e, dark=0x20151d, oak=0x824426, edge=0xc08049, paper=0xfee5af;
@@ -63,6 +65,7 @@ export function create(ctx) {
   let book,source,ui;
   let index=0,t=0,age=0,exitAt=null,ended=false,press=null;
   let opacity=0,shade=0,inspect=0,rotation=0,look=false,side=0,place='book',notice='';
+  let anchor=0,aim=0,revolveAfter=0,keyInspect=false;
   let ready=false,token=[],approach=0;
   let reading=false,unfold=0,seal=[];
   function read(open=!reading) {
@@ -159,15 +162,35 @@ export function create(ctx) {
       '横拖纸角翻页，向左键重读，向右键翻开，按 E 查看夹信。左页打开折纸台，右页前往奇物柜',
       '两面镜子里有龟甲和量子场，按空格去放映室',
       '幕布可开合。触海起风，轻弹琴键，碰落茶花。点放映机或按 P 停片，点数字给湖边的自己寄一句话',
-      '碰正在旋转的硬币让它落定，拿住并横拖看边铭，也可以等它悬在原处'
+      '轻点落定，按住转动。按 E 读边铭，用左右键转，按 Esc 放下。也可以等它一直旋转'
     ][index]);
     canvas.dataset.view=place;
+  }
+  function canHold(){
+    return index===3&&t>=startTurn&&t<endTurn&&!side;
+  }
+  function pickUp(){
+    if(look)return;
+    const first=-(camera.aspect<.81?5.27:6.78)*charStep;
+    if(inspect<.2) rotation=aim=first;
+    anchor=TAU*Math.round((object.angle()-rotation)/TAU);
+    revolveAfter=age+1.16;
+    look=true;story.visited.add('edge');
+    canvas.setAttribute('aria-label',inscription+' 再按 E 或 Esc 放下。');
+  }
+  function putDown(){
+    if(press?.glass)beyond.release();
+    if(look) {
+      anchor=TAU*Math.round((object.angle()-rotation)/TAU);
+      label();
+    }
+    press=null;look=false;keyInspect=false;
   }
   function advance() {
     if(!ready || exitAt!==null) return;
     if(index===0&&(reading||unfold>0)){read(false);return;}
     if(index===3) {
-      if(t>=1.68 && t<6.38 && !side) object.land(t);
+      if(canHold()&&!look&&!press?.coin)object.land(t);
       return;
     }
     exitAt=age;
@@ -177,6 +200,21 @@ export function create(ctx) {
   }
   function key(e) {
     if(e.type!=='keydown') return;
+    if(canHold()){
+      if(!e.repeat && e.code==='KeyE'){
+        if(look)putDown();
+        else if(!press){pickUp();keyInspect=true;ctx.audio?.action('bronze');}
+        return true;
+      }
+      if(look){
+        if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
+          aim+=(e.code==='ArrowLeft'?1:-1)*charStep*(e.repeat?1:2);
+          revolveAfter=age+3.6;
+          return true;
+        }
+        if(['Space','Escape','Enter'].includes(e.code)){putDown();return true;}
+      }
+    }
     if(e.repeat) return false;
     if(index===0 && exitAt===null){
       if(e.code==='KeyE'&&ready){read();return true;}
@@ -211,7 +249,7 @@ export function create(ctx) {
     if(!info) return;
     if(kind==='leave'||kind==='cancel'){
       releasePage(true);
-      mouse.set(0,0);press=null;look=false;return;
+      mouse.set(0,0);if(!keyInspect)putDown();return;
     }
     const beam=cast(info);
     if(exitAt!==null) return;
@@ -220,9 +258,14 @@ export function create(ctx) {
         if(reading||unfold>.1){read(false);return;}
         pageDown(info);return;
       }
-      press={x:info.x,y:info.y,stamp:age,spin:rotation,coin:false};
-      if(index===3 && t>1.68 && t<6.38 && !side){
-        press.coin=beam.intersectsSphere(new T.Sphere(V(0,1.426,.5),.462));
+      if(keyInspect){putDown();return;}
+      press={x:info.x,y:info.y,stamp:age,coin:false};
+      if(index===3&&side>0&&t>=9.93){
+        press.glass=beyond.hold(ray);
+        if(press.glass)story.visited.add('mirror');
+      }
+      if(canHold()){
+        press.coin=object.hit(beam);
         if(press.coin) ctx.audio?.action('bronze');
       }
       if(index===2 && t>.4){
@@ -233,11 +276,16 @@ export function create(ctx) {
     }
     if(kind==='move'&&press) {
       if(press.page){guidePage(info);return;}
+      if(press.glass){beyond.hold(ray);return;}
       if(index===2 && film.touch(ray,true)==='key') story.visited.add('key');
       if(index===3 && press.coin) {
         const dx=(info.x-press.x)/info.w;
-        if(Math.abs(dx)>.028) look=true;
-        rotation=press.spin+TAU*1.65*dx;
+        if(Math.abs(dx)>.025)pickUp();
+        if(look&&Math.abs(dx)>.002){
+          aim+=TAU*1.34*dx;
+          press.x=info.x;
+          revolveAfter=age+2.4;
+        }
       }
     }
     if(kind==='up' && press) {
@@ -257,20 +305,19 @@ export function create(ctx) {
         const item=cabinetScene.hit(beam);
         if(item) ui.open(item.slice(6));
       }
-      press=null;look=false;
+      putDown();
     }
   }
 
   function update(dt,env) {
     if(!env.active) return;
     const auto=story.tour||story.seeking;
-    if(press?.coin && age-press.stamp>.32) look=true;
+    if(press?.coin && age-press.stamp>.29)pickUp();
     age+=dt;
     if(index===0)pageStep(dt);
-    else if(!press?.coin)t+=dt;
+    else if(!press?.coin&&!keyInspect)t+=dt;
     if(index===3 && !side && t>=6.4) press=null;
     if(exitAt===null && index<3 && auto && t>length[index]-(index===0?1.16:.56)) exitAt=age;
-    if(index===3 && age<.05) rotation=Math.PI;
     if(index===3 && t>=length[3]) ended=true;
     approach=exitAt===null?0:Math.min(1,(age-exitAt)/(index===0?1.16:.56));
     if(index<3 && approach>=1-1e-6) {
@@ -284,7 +331,7 @@ export function create(ctx) {
       approach=0;exitAt=null;press=null;
       label();
     }
-    ready=exitAt===null && t>=[3.14,2.18,1.61,1.68][index] && (index!==0||!dragging&&!drawBack);
+    ready=exitAt===null && t>=[3.14,2.18,1.61,startTurn][index] && (index!==0||!dragging&&!drawBack);
     opacity=index>0 ? 1-smooth(0,.54,t) : 0;
     shade=shades[Math.max(0,index-1)];
     if(approach>0) {opacity=smooth(.38,1,approach);shade=shades[index];}
@@ -316,25 +363,33 @@ export function create(ctx) {
       film.update(t,camera,age,ctx.motion,dt,env.draw);
     } else {
       const bearing=source.stroke.bearings();
-      inspect=T.MathUtils.damp(inspect,look?1:0,5.6,dt);
-      if(!side && auto && story.pick && t>=4.21) {
-        const spin=object.angle();
-        if(story.pick==='world'?Math.cos(spin)>.92:story.pick==='self'&&Math.cos(spin)<-.92) object.land(t);
+      if(look){
+        if(age>revolveAfter)aim-=charStep*3.9*dt*smooth(revolveAfter,revolveAfter+.51,age);
+        rotation=T.MathUtils.damp(rotation,aim,23,dt);
       }
-      side=object.update(t,bearing,null,inspect,rotation);
+      inspect=T.MathUtils.damp(inspect,look?1:0,look?6.2:9.79,dt);
+      if(canHold()&&!look&&!press?.coin&&auto&&story.pick&&t>=4.21) {
+        const spin=spinAt(t);
+        if(story.pick==='world'?Math.cos(spin)>.92:story.pick==='self'&&Math.cos(spin)<-.92) object.land(t,spin);
+      }
+      side=object.update(t,bearing,inspect,rotation,anchor);
       story.side=side;
       const k=smooth(1.33,4.17,t);
       camera.position.set(0,2.23,3.64).lerp(V(.08,2.41,2.51),k);
       camera.fov=42;
-      const intensity=beyond(t,camera,side,bearing,sight);
+      const intensity=beyond.update(t,camera,side,bearing,sight,dt,age);
       const narrow=1-smooth(.36,1.3,camera.aspect);
       camera.fov+=narrow*(35-19*smooth(6.43,9.72,t));
+      // 三枚都留在窄屏上。腾空时抬眼，落地后再贴近桌面。
+      const lift=smooth(.17,.59,t)*(1-smooth(.6,1.27,t));
+      camera.fov=Math.max(camera.fov+3*lift,(1-smooth(6.47,8.91,t))*T.MathUtils.radToDeg(
+        2*Math.atan(1.188/(Math.max(1.94,camera.position.z-.566)*camera.aspect))));
       if(inspect>.001){
         const q=camera.quaternion.clone();
-        camera.position.lerp(V(0,1.477,1.185),inspect);
-        camera.lookAt(0,1.435,.5);
+        camera.position.lerp(V(0,1.563,1.341),inspect);
+        camera.lookAt(0,1.515,.886);
         camera.quaternion.slerp(q,1-inspect);
-        camera.fov=T.MathUtils.lerp(camera.fov,17+11*narrow,inspect);
+        camera.fov=T.MathUtils.lerp(camera.fov,28+31*narrow,inspect);
       }
       glow.intensity=4.21*intensity;
       ambient.intensity*=intensity;
@@ -357,16 +412,16 @@ export function create(ctx) {
   }
   return {
     acceptPage:pageDown,
-    pause(){if(press?.page)releasePage(true);press=null;look=false;mouse.set(0,0);},
+    pause(){if(press?.page)releasePage(true);putDown();mouse.set(0,0);},
     enter,update,pointer,key,exit,view:()=>index===0?ctx.scene:scene,
     overlay(){fade(opacity,shade);},
     get done(){return ended;},
-    sound:()=>({place,progress:t,auto:story.tour,side,landed:object.landed(),strikes:film.count(),pitch:film.pitch()}),
+    sound:()=>({place,progress:t,auto:story.tour,side,landed:object.landed(),impacts,ticks,strikes:film.count(),pitch:film.pitch()}),
     debug:()=>({
       place,t,age,ready,reading,unfold,seal,dragging,tension,turn:book.turned,approach,opacity,inspect,rotation,side,landed:object.landed(),
       stroke:source.stroke.count(),world:story.world,seen:[...story.visited],strikes:film.count(),
       ...(index===2?film.debug(camera):{}),
-      coin:projected.set(0,1.426,.5).project(camera).toArray(),token,
+      coin:projected.copy(object.center).project(camera).toArray(),poses:object.debug(),...beyond.state(),token,
       base:source.study.rest.toArray()
     }),
   };

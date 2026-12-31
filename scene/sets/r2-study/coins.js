@@ -1,161 +1,93 @@
 import * as T from 'three';
-import { V, TAU, smooth } from '../../lib/geometry.js';
+import { smooth } from '../../lib/geometry.js';
+import { die, edgeLetter } from './engraving.js';
+import { tableY, halfWidth, spinAt, orientation, startTurn, endTurn } from './toss.js';
 
-// 铜币的两面。只在主币上刻「世界 / 我」，其余两枚留作有方向的纹样。
-function die(face,main) {
-  const canvas=document.createElement('canvas');
-  canvas.width=canvas.height=384;
-  const ctx=canvas.getContext('2d');
-  ctx.translate(192,192);
-  const glow=ctx.createRadialGradient(-48,-83,6,0,0,220);
-  glow.addColorStop(0,'#ffe59c');
-  glow.addColorStop(.4,'#ce8641');
-  glow.addColorStop(.74,'#996133');
-  glow.addColorStop(1,'#f7ba5e');
-  ctx.fillStyle=glow;ctx.fillRect(-192,-192,384,384);
-  for(const r of [137,143,176,186]){
-    ctx.beginPath();ctx.arc(0,0,r,0,TAU);
-    ctx.strokeStyle='#683e22';ctx.lineWidth=3;ctx.stroke();
-  }
-  for(let k=0;k<60;k++){
-    ctx.beginPath();ctx.moveTo(0,-151);ctx.lineTo(0,-167);
-    ctx.strokeStyle='#744121';ctx.lineWidth=k%5 ? 3 : 6;ctx.stroke();
-    ctx.rotate(TAU/60);
-  }
-  if(main) {
-    ctx.rotate(-Math.PI/2);
-    ctx.font='bold 95px SimSun,serif';
-    ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillStyle='#ffe499';ctx.fillText(face,0,6);
-    ctx.fillStyle='#553422';ctx.fillText(face,0,1);
-  } else if(face==='月'){
-    ctx.fillStyle='#543324';
-    ctx.beginPath();ctx.arc(0,0,111,0,TAU);ctx.fill();
-    ctx.fillStyle='#ffe2a0';
-    ctx.beginPath();ctx.arc(0,0,96,0,TAU);ctx.fill();
-    ctx.fillStyle='#543324';
-    ctx.beginPath();ctx.arc(22,-15,76,0,TAU);ctx.fill();
-    for(let i=0;i<8;i++){
-      ctx.fillStyle='#ffe2a0';ctx.fillRect(-5,-44,10,27);ctx.rotate(TAU/8);
-    }
-  } else {
-    for(let i=0;i<8;i++){
-      ctx.fillStyle='#eed17f';
-      ctx.fillRect(-21,-118,42,7);
-      ctx.fillRect(-19,-100,15,5);
-      ctx.fillRect(4,-100,15,5);
-      ctx.rotate(TAU/8);
-    }
-    ctx.fillStyle='#39261e';
-    ctx.fillRect(-44,-44,88,88);
-    ctx.strokeStyle='#d9bb66';ctx.lineWidth=4;ctx.strokeRect(-47,-47,94,94);
-  }
-  const texture=new T.CanvasTexture(canvas);
-  texture.colorSpace=T.SRGBColorSpace;
-  return new T.MeshStandardMaterial({map:texture,metalness:.26,roughness:.5,emissive:0x653715,emissiveIntensity:.28});
+function shade(root,r) {
+  const plane=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+    transparent:true,depthWrite:false,uniforms:{strength:{value:.61},soft:{value:.5}},
+    vertexShader:`varying vec2 p;
+      void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 p;uniform float strength,soft;
+      void main(){
+        float d=length(p);
+        float a=1.-smoothstep(.67-.61*soft,.89+.11*soft,d);
+        gl_FragColor=vec4(.019,.006,.012,strength*a);
+      }`
+  }));
+  plane.rotation.x=-Math.PI/2;
+  root.add(plane);
+  return (x,z,yaw,span,depth,density,soft)=>{
+    plane.position.set(x,tableY+.002,z);
+    plane.rotation.z=yaw;
+    plane.scale.set(r*span,r*depth,1);
+    plane.material.uniforms.strength.value=density;
+    plane.material.uniforms.soft.value=soft;
+  };
 }
 
-// 用离散碰撞解算升降。首次掷起后，两枚先落定，主币靠边缘支撑，直到被触碰或留下悬念。
-function toss(v) {
-  const dt=1/180, heights=[];
-  let y=0;
-  for(let i=0;i<720;i++){
-    heights.push(y);
-    v-=9.81*dt;
-    y+=v*dt;
-    if(y<0){ y=0;v=Math.abs(v)<.28 ? 0 : -v*.42; }
+function piece(root,i) {
+  const large=i===1,r=orientation(0,i,0).r,depth=halfWidth*2;
+  const bronze=new T.MeshStandardMaterial({color:large?0xe3b769:0xb8905e,roughness:.34,metalness:.43});
+  const mats=[large?edgeLetter():bronze,die(i,false),die(i,true)];
+  const mesh=new T.Mesh(new T.CylinderGeometry(r,r,depth,large?172:88),mats);
+  root.add(mesh);
+  for(const sign of [-1,1]) {
+    const lip=new T.Mesh(new T.TorusGeometry(r-.0038,.0038,7,large?136:80),bronze);
+    lip.rotation.x=Math.PI/2;
+    lip.position.y=sign*(halfWidth-.0038);
+    mesh.add(lip);
   }
-  return t=>heights[Math.min(heights.length-1,Math.max(0,Math.floor(t/dt)))];
-}
-
-// 只有拿住币、把它转向侧面，才能读到主人自己的话。
-function edgeLetter() {
-  const text='　我可能不像科学史或者教科书里写的科学家那样想推动人类的进步，我只是想满足自己的好奇和解决自己的困扰。　';
-  const canvas=document.createElement('canvas');
-  canvas.width=4096;canvas.height=128;
-  const g=canvas.getContext('2d');
-  g.fillStyle='#d69952';g.fillRect(0,0,4096,128);
-  for(const i of [0,9,117,125]) {
-    g.fillStyle=i%3?'#fff1a2':'#573628';g.fillRect(0,i,4096,3);
-  }
-  g.font='bold 65px KaiTi,STKaiti,serif';
-  g.textAlign='center';g.textBaseline='middle';
-  [...text].forEach((char,i)=>{
-    const x=4096*(i+.5)/text.length;
-    g.fillStyle='#ffde8c';g.fillText(char,x,70);
-    g.fillStyle='#41221a';g.fillText(char,x,66);
-  });
-  const map=new T.CanvasTexture(canvas);
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
-  return new T.MeshStandardMaterial({map,roughness:.49,metalness:.15});
+  return {mesh,r,contact:shade(root,r),penumbra:shade(root,r)};
 }
 
 export function coins(root) {
-  const symbols=die('',false),lunar=die('月',false);
-  const bronze=new T.MeshStandardMaterial({color:0xbe8145,roughness:.47,metalness:.31});
-  const main=[edgeLetter(),die('世界',true),die('我',true)];
-  const stack=[-1,0,1].map((s,i)=>{
-    const radius=s ? .25 : .39;
-    const mesh=new T.Mesh(new T.CylinderGeometry(radius,radius,.056,64),s ? [bronze,symbols,lunar] : main);
-    if(!s) {
-      for(const sign of [-1,1]) {
-        const lip=new T.Mesh(new T.TorusGeometry(.388,.0043,6,96),bronze);
-        lip.rotation.x=Math.PI/2;
-        lip.position.y=sign*.027;
-        mesh.add(lip);
-      }
-    }
-    const shadow=new T.Mesh(new T.CircleGeometry(radius,32),new T.MeshBasicMaterial({
-      color:0x160e15,transparent:true,opacity:.62,depthWrite:false}));
-    shadow.rotation.x=-Math.PI/2;
-    root.add(mesh,shadow);
-    return {mesh,shadow,radius,s,arc:toss(3.54+i*.28)};
-  });
-  let stop=null, angle=0;
-  function touch(t,ray) {
-    if(t<1.68 || t>6.38 || stop) return false;
-    // 用币缘包围球作容差，侧面对着镜头时也能接住它。
-    if(!ray.intersectsSphere(new T.Sphere(stack[1].mesh.position,.39))) return false;
-    land(t);
-    return true;
-  }
+  const stack=[0,1,2].map(i=>piece(root,i));
+  const center=stack[1].mesh.position;
+  const bounds=new T.Sphere(center,.455);
+  let stop=null,angle=0;
+  const state=[];
   function land(t,spin=angle){
-    // 铜币顶面是「世界」，随镜头看向左墙，底面为「我」，看向右墙。
+    if(stop||t<startTurn||t>=endTurn)return false;
     const side=Math.cos(spin)<0 ? 1 : -1;
     stop={side,time:t,spin};
+    return true;
   }
-  function update(t,[phase,wind],pick,inspect=0,turn=0) {
-    // 审片时复用正常触碰的时刻与落定过程。
-    const at=pick==='world' ? 4.1 : pick==='self' ? 4.63 : Infinity;
-    if(!stop && t>=at) land(at,6.14*at);
-    if(!stop) angle=6.14*t;
-    for(const {mesh,shadow,radius,s,arc} of stack){
-      const age=Math.max(0,t-(s+1)*.091);
-      const settle=smooth(.68,1.57,age);
-      let roll=(1-settle)*(age*TAU*2.6);
-      let yaw=(1-settle)*age*6.14;
-      const landing=stop ? smooth(stop.time,stop.time+.77,t) : 0;
-      if(s) {
-        const flip=s<0 ? phase : Number(wind<0);
-        roll+=flip*Math.PI*settle;
-        yaw+=s*.33*settle;
-      } else {
-        const tilt=Math.PI*.5+.15*Math.sin(t*11.6);
-        roll+=settle*T.MathUtils.lerp(tilt,stop?.side===1?Math.PI:0,landing);
-        const resting=stop && stop.side===1 ? Math.PI : 0;
-        yaw=stop ? T.MathUtils.lerp(stop.spin,resting+TAU*Math.round((stop.spin-resting)/TAU),landing) : angle;
-        roll*=1-inspect;
-        yaw+=inspect*(-angle+turn);
-      }
-      const height=radius*Math.abs(Math.sin(roll))+.028*Math.abs(Math.cos(roll));
+  function update(t,[phase,wind],inspect,turn,anchor) {
+    angle=spinAt(t);
+    for(const [i,item] of stack.entries()){
+      const {mesh,contact,penumbra}=item;
+      const onHand=i===1?inspect:0;
+      const pose=orientation(t,i,i===0?phase:Number(wind<0),stop);
+      const {x,z,h,c,flat,clearance,twist}=pose;
+      const roll=pose.roll*(1-onHand);
+      // 取最近一圈，不让指尖按下的瞬间突然多转几圈。
+      const yaw=pose.yaw+onHand*(turn+anchor-pose.yaw);
+      const above=T.MathUtils.lerp(h,.494,onHand);
+      mesh.position.set(x*(1-onHand),tableY+above,z+(.5-z)*onHand);
+      // 自转必须绕已经倾斜的币面法线。用局部 Z 会二次倾斜，落地后把半枚币切进桌子。
       mesh.rotation.set(roll,yaw,0,'YXZ');
-      mesh.position.set(s*(.48+.38*settle),1.035+height+arc(age),.5+Math.abs(s)*.14);
-      if(!s) mesh.position.y+=inspect*.4;
-      shadow.position.set(mesh.position.x,1.036,mesh.position.z);
-      shadow.scale.set(1,.27+Math.abs(Math.cos(roll))*.69,1);
-      shadow.material.opacity=.57*(1-.75*arc(age))*(s?1:1-.86*inspect);
+      mesh.rotateY(twist);
+      const a=clearance+onHand*.67, intensity=Math.exp(-2.1*a);
+      const px=x+c*Math.sin(yaw),pz=z+c*Math.cos(yaw);
+      const soft=smooth(.015,.35,a);
+      const flatness=smooth(.78,.9999,flat);
+      contact(px,pz,yaw,.42+.78*flatness,.099+1.12*flatness,
+        .68*Math.exp(-42*a),.31+.42*(1-flatness));
+      const push=(h-halfWidth)*.32;
+      penumbra(x-push,z-.65*push,yaw,1.63+soft,.61+.95*flat+soft,
+        .69*intensity,.96);
+      const m=mesh.quaternion;
+      const normal=1-2*(m.x*m.x+m.z*m.z);
+      const lowest=above-item.r*Math.sqrt(Math.max(0,1-normal*normal))-halfWidth*Math.abs(normal);
+      state[i]={...pose,lowest,normal};
     }
-    return stop?.side ?? 0;
+    return stop?.side??0;
   }
-  return {touch,update,angle:()=>angle,land,landed:()=>stop?.time ?? Infinity,reset:()=>{stop=null;}};
+  return {
+    land,update,center,
+    hit:ray=>ray.intersectsSphere(bounds),
+    angle:()=>angle,landed:()=>stop?.time??Infinity,
+    debug:()=>state.map(({h,clearance,locked,lowest,normal})=>({h,clearance,locked,lowest,normal}))
+  };
 }

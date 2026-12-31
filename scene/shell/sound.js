@@ -113,11 +113,13 @@ export function soundscape(context) {
       if(here(1.21))swish(t,525,4.48,.31);
       if(s.strikes>hits){hits=s.strikes;action('key',t,s.pitch);}
     } else if(place==='coin'){
-      for(let j=0;j<3;j++) if(here(.721+j*.127)){
-        tone(t,875+j*162,.728,.056,.85,.53*(j-1));
-        swish(t,2280,.204,.18);
+      for(const [at,j,k] of s.impacts) if(here(at)){
+        tone(t,875+j*162+k*96,.52/(1+k*.48),.057*.46**k,.85,.53*(j-1));
+        if(!k)swish(t,2280,.204,.18);
       }
-      for(const d of [.21,.41,.54,.63,.69,.73]) if(here(s.landed+d))tone(t,1128+d*614,.14,.068*(1-d),.82);
+      for(const [k,d] of s.ticks.entries()) if(here(s.landed+d)){
+        tone(t,1178+d*673,.16/(1+.21*k),.057*.72**k,.82);
+      }
       if(here(8.12))swish(t,side<0?620:190,2.3,.19);
     } else if(hall){
       if(pace>steps&&progress<6.89) {
