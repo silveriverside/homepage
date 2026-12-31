@@ -458,8 +458,11 @@ class Simulation {
           p[q]+=dx*g;p[q+1]+=dy*g;p[q+2]+=dz*g
         }
       }
-      if(memory>0)this.curve((this.stitch?.42:this.hair?.19:.27)*memory*sqrt(bend))
-      this.constraints(2,(this.hair?.6:.39)/bend,j%2===0)
+      // 固定针孔附近的弯曲保持与目标静长相互牵制。让最后两轮专注于长度和接触。
+      if(!this.stitch||j<n-2){
+        if(memory>0)this.curve((this.stitch?.42:this.hair?.19:.27)*memory*sqrt(bend))
+        this.constraints(2,(this.hair?.6:.39)/bend,j%2===0)
+      }
       // 布面和圆杆会反向截住整股的位移。此处用局部投影交替消化边界反力。
       if(j===n-3&&!this.stitch&&!this.model.poles.length&&this.model.id!=='bubble')this.stretchLine(.0018,.86)
       else this.constraints(1,.0018,j%2!==0)
@@ -467,7 +470,22 @@ class Simulation {
       this.collide(true,1)
       this.obstacles(true)
     }
-    if(this.cloth&&memory<.4)this.collide(false,1)
+    // 绣线在两道针孔之间再正反各扫一次，分散孔口附近的伸长。
+    if(this.stitch)for(let j=0;j<2;j++){
+      this.constraints(1,.0018,j===0)
+      this.collide(true)
+      this.obstacles(true)
+    }else{
+      // 编织密集处的末轮接触可能把伸长留给一两个短段。再扫一次静长，交替满足接触。
+      this.constraints(1,.0018,false)
+      this.collide(false)
+      this.obstacles(true)
+    }
+    // 末轮只沿线段接触法向修正，避免重复累加切向摩擦。仍须满足支撑物约束。
+    for(let j=0;j<(this.stitch?2:1);j++){
+      this.collide(false)
+      this.obstacles(true)
+    }
     let high=0
     for(let i=0;i<this.n;i++){
       const a=3*i

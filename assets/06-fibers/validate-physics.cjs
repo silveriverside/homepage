@@ -1,4 +1,4 @@
-// node validate-physics.cjs [--extremes] [--json]。
+// node validate-physics.cjs [--extremes] [--json] [--csv]。--csv 会检查三组条件，全部通过后更新汇总表。
 // 单元检查与成品测试分开。仿真尺度为相对量。这里没有拟合或验证实际材料。
 const {items}=require('./catalog.js')
 const {create}=require('./patterns.js')
@@ -115,7 +115,7 @@ function compare(s,it){
 }
 function check(it,config){
   const s=new Simulation(create(it.id)),test=new Experiment(s)
-  let ratio=compare(s,it),peak=0,free=0,end=0,rel=0
+  let ratio=compare(s,it),peak=0,free=0,rel=0,freeStep=0,relStep=0
   const steps=config?420:duration
   if(config){s.tune(config);s.pluck();s.setLoad(1,1)}
   else test.start()
@@ -124,7 +124,9 @@ function check(it,config){
       if(t===181)s.setLoad(0,1)
       if(t===301)s.setLoad(0,0)
       s.step()
+      if(!(t%2))test.measure()
     }else test.step()
+    if(!(t%2)&&test.reading.shift>free){free=test.reading.shift;freeStep=t}
     if(t%6===0){
       const report=s.capture()
       ratio=min(ratio,report.ratio)
@@ -134,37 +136,43 @@ function check(it,config){
         const a=i*3,p=s.p
         const d=sqrt((p[a+3]-p[a])**2+(p[a+4]-p[a+1])**2+(p[a+5]-p[a+2])**2)
         const target=s.len[i]*(s.stitch?1-.052*s.tension:1)
-        rel=max(rel,abs(d/target-1))
+        const value=abs(d/target-1)
+        if(value>rel){rel=value;relStep=t}
       }
     }
     if(t===60||t===144||t===204||t===steps)ratio=min(ratio,compare(s,it))
   }
+  const end=test.reading.shift
   if(!config){
     assert.equal(test.mode,'done')
     assert.equal(test.history.length,181)
-    for(const p of test.history){
-      approx(p.drive,command(p.step))
-      free=max(free,p.shift)
-    }
-    end=test.reading.shift
+    for(const p of test.history)approx(p.drive,command(p.step))
     assert.ok(free>1e-5,it.id+' 自由节点未响应')
     assert.ok(end<.15,it.id+' 卸载后位移 '+end)
   }
-  const results={id:it.id,ratio,peak,rel,free,end}
+  const results={id:it.id,ratio,peak,rel,free,end,freeStep,relStep,steps,n:s.n,fixed:s.ends.length,...s.material}
   assert.ok(ratio>(config?.82:.94)&&peak<(config?.36:.16),JSON.stringify(results))
   return results
 }
 function run(){
   basics()
   let errors=0
+  const csv=process.argv.includes('--csv')
+  const table=['编号,名称,模型,实验,总步数,节点数,受控节点数,抗弯倍率,摩擦,回形比例,最小线芯距与合计半径比（上限1）,相对初始长度的应变绝对峰值,相对目标静长的应变绝对峰值,目标应变峰值所在步,自由节点最大位移（d）,位移峰值所在步,末步自由节点最大位移（d）']
   const modes=[['拉放',null]]
-  if(process.argv.includes('--extremes'))modes.push(['无回形低抗弯',{memory:0,friction:0,bend:.25}],['高摩擦高抗弯',{memory:1,friction:1,bend:2}])
+  if(csv||process.argv.includes('--extremes'))modes.push(['无回形低抗弯',{memory:0,friction:0,bend:.25}],['高摩擦高抗弯',{memory:1,friction:1,bend:2}])
   for(const [name,mode] of modes){
     const rows=[]
     for(const it of items)try{
       const result=check(it,mode)
       if(process.argv.includes('--json'))console.log(JSON.stringify({name,...result}))
       rows.push(result)
+      if(csv){
+        const r=result
+        table.push([it.n,it.name,r.id,name,r.steps,r.n,r.fixed,r.bend,r.friction,r.memory,
+          r.ratio.toFixed(8),r.peak.toFixed(8),r.rel.toFixed(8),r.relStep,
+          r.free.toFixed(8),r.freeStep,r.end.toFixed(8)].join(','))
+      }
     }catch(e){console.error(it.id,e.message);errors++}
     const metrics=mode?['ratio','peak','rel']:['ratio','peak','rel','free','end']
     console.log(name,rows.length,metrics.map(key=>{
@@ -173,6 +181,10 @@ function run(){
     }).join('　'))
   }
   if(errors)process.exitCode=1
+  else if(csv){
+    assert.equal(table.length,151)
+    require('node:fs').writeFileSync(require('node:path').join(__dirname,'拉放数据.csv'),'\ufeff'+table.join('\n')+'\n')
+  }
   console.log('单元与独立线段距离检查完成，异常 '+errors)
 }
 module.exports={basics,check,minRatio}
