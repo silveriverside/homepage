@@ -376,3 +376,18 @@ figcaption,.caption,#byline{font-size:12px;color:#746d63;margin-top:8px;overflow
  #traceBar #progress{width:13vw}
  #trim{font-size:11px;padding:3px 6px}
 }
+#drawLink{text-decoration:none;white-space:nowrap}
+#drawLink svg{display:block;width:23px;height:23px}
+#drawLink:hover{color:var(--accent)}
+@media(max-width:1030px){
+ #drawLink span{display:none}
+ #drawLink{width:30px}
+}
+@media(max-width:375px) and (orientation:portrait){
+ .headtools{gap:6px}
+ .headtools #all svg{display:none}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #drawLink svg{display:block;width:20px}
+ #drawLink{width:24px}
+}
