@@ -2,7 +2,7 @@
 
 一块看起来已经折好的材料，能否从指定的起点到达这里？换一种路径，留下的层序、接触和形状有什么不同？
 
-[折叠的能谷](../../assets/11-fold-landscape/index.html)　·　[纸的次序](../../assets/10-paper-layers/index.html)　·　[17 件成形演示](../../assets/09-fold-motion/index.html)　·　[基线复核](00-面内形变.md)　·　[原始统计](09-基线.csv)
+[一纸成鹤](../../assets/12-paper-crane/index.html)　·　[折叠的能谷](../../assets/11-fold-landscape/index.html)　·　[纸的次序](../../assets/10-paper-layers/index.html)　·　[17 件成形演示](../../assets/09-fold-motion/index.html)　·　[基线复核](00-面内形变.md)　·　[原始统计](09-基线.csv)
 
 ## 研究方法
 
@@ -21,6 +21,7 @@
 - **00 · 从照片到度量**　保留素材 05、07、08 的[实拍与形状出处](../../assets/09-fold-motion/NOTES.md)，冻结素材 09 的 17 条基准轨迹。先复测每个三角面的伸缩，按原面积加权。
 - **[01 · 同一张纸](../../assets/10-paper-layers/NOTES.md)**　沿能从当前纸叠上操作的直线依次折回。记录每一步选中哪些原纸区域，四层方纸换序后，外形不变，最上层由 A 变成 C。封笺、纸机、三重花折、长笺另测局部覆盖数和联动折轴。
 - **[02 · 同一条链](../../assets/11-fold-landscape/NOTES.md)**　先穷举小系统，对照随机路径与平衡权重。在 64,661 个定向状态上比较平衡与首达。T* = 0.20 时最低能平衡权重占 91.25%，从方阵起步 240 步内的首达率只有 2.56%。[温度表](../../assets/11-fold-landscape/首达率.csv)
+- **[03 · 一纸成鹤](../../assets/12-paper-crane/NOTES.md)**　补回素材 09 缺失的原纸与内部纸层。按同一条几何路径比较两种阻尼规则，重纸到位时间的变化方向相反。[对照数据](../../assets/12-paper-crane/阻尼对照.csv)
 
 ## 复查与接续
 
