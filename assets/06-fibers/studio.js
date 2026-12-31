@@ -330,10 +330,10 @@ class Studio {
     const mesh=new T.Mesh(g,material);this.body.add(mesh)
     return mesh
   }
-  use(id) {
+  use(id,prepared=null) {
     this.clear()
-    const form=this.form=FiberPatterns.create(id)
-    this.sim=new FiberDynamics.Simulation(form)
+    const form=this.form=prepared?.model||FiberPatterns.create(id)
+    this.sim=prepared||new FiberDynamics.Simulation(form)
     this.unit=this.sim.unit
     this.uniforms.sceneUnit.value=this.unit
     this.uniforms.lineCount.value=form.lines.length

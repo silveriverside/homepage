@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>打结过程 · 线的走法</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="tie.css">
+<script>if(new URLSearchParams(location.search).get('embed')==='1')document.documentElement.classList.add('embed')</script>
+</head>
+<body>
+<svg class="icons" aria-hidden="true">
+ <defs>
+  <symbol id="ic-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="M9 9a3 3 0 1 1 5 2.3l-2 1.6v.7m0 2.7v.2"/></symbol>
+  <symbol id="ic-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/></symbol>
+  <symbol id="ic-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="ic-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="ic-chevron" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+  <symbol id="ic-up" viewBox="0 0 24 24"><path d="M5 19 18 6m0 10V6H8"/></symbol>
+  <symbol id="ic-go" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+  <symbol id="ic-cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></symbol>
+  <symbol id="ic-reset" viewBox="0 0 24 24"><path d="M4 11a8.2 8.2 0 1 1 2.8 7.4M4 5v6h6"/></symbol>
+  <symbol id="ic-start" viewBox="0 0 24 24"><path d="M5 5v14M19 5.5V19l-10-7z"/></symbol>
+  <symbol id="ic-next" viewBox="0 0 24 24"><path d="M19 5v14M5 5.5V19l10-7z"/></symbol>
+  <symbol id="ic-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 3.5 21 12 6 20.5z"/></symbol>
+  <symbol id="ic-pause" viewBox="0 0 24 24"><path stroke-width="3.5" d="M8 5.5v13m8-13v13"/></symbol>
+  <symbol id="ic-steps" viewBox="0 0 24 24"><path d="m3 5 11 7-11 7zM17 5v14m4-14v14"/></symbol>
+  <symbol id="ic-repeat" viewBox="0 0 24 24"><path d="m15 2 3 3-3 3M4 13v-2a6 6 0 0 1 6-6h8M9 22l-3-3 3-3m11-5v2a6 6 0 0 1-6 6H6"/></symbol>
+  <symbol id="ic-flip" viewBox="0 0 24 24"><path d="M2 11c1-5 16-6 19-1 3 5-6 7-11 7m3-3-3 3 3 3M12 3v10"/></symbol>
+  <symbol id="ic-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="ic-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="ic-focus" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/><circle cx="12" cy="12" r="4.5"/></symbol>
+  <symbol id="ic-hand" viewBox="0 0 24 24"><path d="M8 13V5a1.45 1.45 0 0 1 2.9 0v6-7.5a1.47 1.47 0 0 1 2.94 0V11 4.7a1.43 1.43 0 0 1 2.86 0V12 7.3a1.5 1.5 0 0 1 3 0V15a6.9 6.9 0 0 1-6.7 7c-3.3 0-4.9-1.3-6.5-3.4l-3.7-6c-1.3-2 1-3.8 2.5-2.1z"/></symbol>
+  <symbol id="ic-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  <symbol id="ic-expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+  <symbol id="ic-screen" viewBox="0 0 24 24"><path d="M5 12V5h14v14H5zM3 9H1m20 0h2M9 3V1m0 20v2"/></symbol>
+  <symbol id="ic-chart" viewBox="0 0 24 24"><path d="M2 12h4l3-7 5 14 3-7h5"/></symbol>
+ </defs>
+</svg>
+<header class="hud">
+  <a class="brand" href="index.html">
+    <svg viewBox="0 0 54 50" aria-hidden="true">
+      <path d="M7 34C-8 18 15 5 27 18L39 30C50 41 35 54 24 43L10 29"/>
+      <path d="M47 16C62 32 39 45 27 32L15 20C4 9 19-4 30 7L44 21"/>
+      <path d="M17 13l-6 6c-6 6 1 14 7 8l15-15c9-9 19 2 9 12L26 40" stroke="var(--paper)" stroke-width="7.5"/>
+      <path d="M17 13l-6 6c-6 6 1 14 7 8l15-15c9-9 19 2 9 12L26 40" stroke="var(--rust)"/>
+    </svg>
+    <strong>线的走法</strong>
+  </a>
+  <div class="crumb">打结过程</div>
+  <nav>
+    <a href="index.html#overhand" id="model"><svg><use href="#ic-cube"/></svg><span>三维操作台</span></a>
+    <button id="catalog"><svg><use href="#ic-grid"/></svg><span>全部绳结</span></button>
+    <button id="about" title="操作与仿真说明" aria-label="操作与仿真说明"><svg><use href="#ic-help"/></svg></button>
+  </nav>
+</header>
+<main>
+  <aside class="hud">
+    <div class="titleBlock">
+      <div class="counter"><div><button id="prior" aria-label="上一个结" title="上一个结"><svg><use href="#ic-left"/></svg></button>
+      <output id="number">01</output><i>/</i>20
+      <button id="nextKnot" aria-label="下一个结" title="下一个结"><svg><use href="#ic-right"/></svg></button></div>
+      <span id="type"></span></div>
+      <h1><button id="choose" title="切换绳结"><span id="name">单结</span><svg><use href="#ic-chevron"/></svg></button></h1>
+      <p id="english" lang="en"></p>
+      <a href="atlas.html#overhand" id="finished" title="打开实物参考与正反面对照图"><img alt=""><span>实物图解<svg><use href="#ic-up"/></svg></span></a>
+    </div>
+    <div class="track" id="stepList" aria-label="分步查看"></div>
+    <div id="current" aria-live="polite"><button id="outline"><small id="order"></small><b id="label"></b><svg><use href="#ic-chevron"/></svg></button>
+      <p id="detail"></p></div>
+    <div id="extra">
+      <button id="extract" hidden>继续拉短尾<svg><use href="#ic-go"/></svg></button>
+      <button id="again" hidden>只看打结<svg><use href="#ic-reset"/></svg></button>
+      <a id="atlas" href="atlas.html#overhand">正反面与参考图<svg><use href="#ic-up"/></svg></a>
+    </div>
+  </aside>
+  <article>
+    <div class="canvas" id="space">
+      <canvas id="scene" tabindex="0" aria-label="打结三维仿真。拖动旋转，滚轮或双指缩放。"></canvas>
+      <canvas id="guide" aria-hidden="true"></canvas>
+    </div>
+    <div class="hud tops">
+      <div class="switch">
+        <button id="autoCam" aria-pressed="true">跟随</button>
+        <button id="fullCam" aria-pressed="false">全绳</button>
+      </div>
+      <div class="toolset">
+        <button id="marks" aria-pressed="false" title="查看全部施力位置　G"><i></i>抓点</button>
+        <button id="strain" aria-pressed="false" title="显示绳段相对静长的变化　H"><svg><use href="#ic-chart"/></svg>应变</button>
+      </div>
+    </div>
+    <div id="gripLegend" class="hud" hidden><i></i>工作端　<i></i>持点　<i></i>辅助导向　<em>虚线圈表示在背面</em></div>
+    <div id="scale" class="hud" hidden><span>缩短</span><i></i><span>伸长</span><output></output></div>
+    <div class="hud vertical">
+      <button id="zoomIn" title="放大　+" aria-label="放大"><svg><use href="#ic-plus"/></svg></button>
+      <button id="zoomOut" title="缩小　−" aria-label="缩小"><svg><use href="#ic-minus"/></svg></button>
+      <hr>
+      <button id="reverse" title="翻面　F" aria-label="翻面"><svg><use href="#ic-flip"/></svg></button>
+      <button id="reset" title="复位相机　R" aria-label="复位相机"><svg><use href="#ic-reset"/></svg></button>
+      <button id="solo" title="只看画面　M" aria-label="只看画面"><svg><use href="#ic-expand"/></svg></button>
+    </div>
+    <div class="hud bottomInfo">
+      <div id="key"><i></i><span id="marker">金点跟随绳尾</span></div>
+      <button id="meter" title="当前数据及计算方式"><span id="method"></span><span class="gauge">总长变化 <output id="length"></output></span><span>段长偏差 <output id="peak"></output></span></button>
+    </div>
+    <div id="working" class="hud" role="status" hidden></div>
+    <div id="failure" hidden><p>浏览器不能启动 WebGL2。可以打开图册查看实物与模型。</p><a href="atlas.html" id="fallback">打开图册</a></div>
+  </article>
+</main>
+<footer class="hud">
+  <div class="transport">
+    <button id="prev" aria-label="上一步" title="上一步　←"><svg><use href="#ic-start"/></svg></button>
+    <button id="play" class="primary" aria-label="开始播放"><svg><use href="#ic-play"/></svg></button>
+    <button id="next" aria-label="下一步" title="下一步　→"><svg><use href="#ic-next"/></svg></button>
+    <button id="one" title="只播这一步　S"><svg><use href="#ic-steps"/></svg><span>单步播放</span></button>
+  </div>
+  <div class="timeline">
+    <div class="timeLineLabel">
+      <output id="elapsed">0:00</output><small id="duration"></small>
+      <button id="start" title="从头看　Home" aria-label="从头看"><svg><use href="#ic-reset"/></svg></button>
+      <span id="stepTitle"></span>
+    </div>
+    <div class="bar">
+      <div id="segments"></div>
+      <div id="thumb"></div>
+      <input id="seek" type="range" min="0" max="1440" value="0" step="1" aria-label="打结进度">
+      <div id="preview" hidden></div>
+    </div>
+  </div>
+  <div class="actions">
+    <label class="speed"><select id="speed" aria-label="播放倍速"><option value=".25">0.25 ×</option><option value=".5">0.5 ×</option><option value="1" selected>1 ×</option><option value="1.5">1.5 ×</option><option value="2">2 ×</option></select><svg><use href="#ic-chevron"/></svg></label>
+    <button id="loop" aria-pressed="false" title="播完后停住" aria-label="循环或连播"><svg><use href="#ic-repeat"/></svg><small></small></button>
+    <button class="secondary" id="release" title="从当前帧松开辅助抓点　L"><svg><use href="#ic-hand"/></svg><span>松手试验</span></button>
+  </div>
+</footer>
+<section id="lab" class="hud" hidden>
+  <div class="labHead"><b>松手试验</b><span id="labNote">拖住绳身试拉，松开后观察变化。</span></div>
+  <div class="labControls">
+    <button class="primary" id="hold" aria-label="暂停试验"><svg><use href="#ic-pause"/></svg></button>
+    <button id="retry" title="重置试验" aria-label="重置试验"><svg><use href="#ic-reset"/></svg></button>
+    <button id="gravity" aria-pressed="true"><i></i>重力</button>
+    <label>摩擦<input id="friction" type="range" min="0" max="1" step=".01"><output id="mu"></output></label>
+    <button id="return" class="secondary">回到演示<svg><use href="#ic-go"/></svg></button>
+  </div>
+</section>
+<button id="exit" hidden><svg><use href="#ic-screen"/></svg>退出纯画面</button>
+<dialog id="picker" aria-labelledby="pickerLabel">
+  <div class="modalTitle"><h2 id="pickerLabel">二十种绳结</h2><button aria-label="关闭"><svg><use href="#ic-close"/></svg></button></div>
+  <div id="grid"></div>
+</dialog>
+<dialog id="chapters" aria-label="选择步骤">
+  <div class="modalTitle"><h2>打结步骤</h2><button aria-label="关闭"><svg><use href="#ic-close"/></svg></button></div>
+  <div class="track" id="menu"></div>
+</dialog>
+<dialog id="help" aria-labelledby="infoTitle">
+  <div class="modalTitle"><h2 id="infoTitle">怎样看打结</h2><button aria-label="关闭"><svg><use href="#ic-close"/></svg></button></div>
+  <div class="prose">
+    <h3 id="helpName"></h3><p id="how"></p>
+    <h3>看穿孔</h3><p>金点标出此时的工作端或折回的绳湾。虚线空心圈表示它被遮住了。箭头表示工作端已拉出画面。点「抓点」可显示所有夹持和导向位置。点「全绳」查看未送入的余绳，拖动画面自由旋转，按住 Shift 拖动或双指移动可以平移。</p>
+    <h3>逐步看</h3><p>点步骤名称跳到这一步。单步播放会停在下一步开头。空格播放或暂停，方向键切换步骤，Shift 加方向键每次移动一个仿真步。Home 回到起点，End 看收口。循环键依次切换单结循环、二十结连播和播完停住。</p>
+    <h3>松开辅助</h3><p>「松手试验」从当前的绳形和速度继续计算。除深色持点外，其余抓点全部松开。可以改摩擦、切换重力、拖动绳股。返回时还原进入试验前的演示帧。</p>
+    <h3>怎样读数</h3><p>总长变化为总弧长相对初长的增减。段长偏差是此刻所有离散段的最大绝对应变。应变视图以蓝、红分别标出缩短和伸长，色标随每帧峰值变化。求解步长为 1/120 秒，慢设备会放慢播放。</p>
+    <h3>仿真边界</h3><p>演示在无重力的工作空间内，以弹性抓点代替人手，绳上各段有静长、抗弯、摩擦和碰撞。旋转视角不会改变受力。模拟参数没有用实物标定，强行拖动可能产生局部穿入或过伸。不能用于承重、攀登或救援判断。</p>
+    <div class="links"><a id="source" href="atlas.html">图解与出处 ↗</a><a href="打结数据.csv" download>20 结检查数据 ↓</a><button id="download">本次演示 CSV ↓</button></div>
+  </div>
+</dialog>
+<script src="three.min.js"></script>
+<script src="catalog.js"></script>
+<script src="patterns.js"></script>
+<script src="mechanics.js"></script>
+<script src="materials.js"></script>
+<script src="studio.js"></script>
+<script src="tie-physics.js"></script>
+<script src="tie-plans.js"></script>
+<script src="tie-trial.js"></script>
+<script src="tie-camera.js"></script>
+<script src="tie-view.js"></script>
+</body>
+</html>
