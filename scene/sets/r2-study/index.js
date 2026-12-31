@@ -165,7 +165,10 @@ export function create(ctx) {
     if(index===3 && t>=length[3]) ended=true;
     approach=exitAt===null?0:Math.min(1,(age-exitAt)/(index===0?1.16:.56));
     if(index<3 && approach>=1-1e-6) {
-      if(index===0) renderer.shadowMap.enabled=false;
+      if(index===0) {
+        source.study.hide();
+        renderer.shadowMap.enabled=false;
+      }
       index++;
       place=names[index];
       age=t=0;

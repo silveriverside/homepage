@@ -3,6 +3,9 @@ import { Batch, V, smooth, random, TAU, lamp, haloTexture } from '../../lib/geom
 
 import { createFlower } from '../a1-flower/flower.js';
 import { valley } from './valley.js';
+import { lens } from './focus.js';
+import { germination, terrain, bed } from './germination.js';
+import { nearGrass } from './edge-grass.js';
 import { daylight } from './daylight.js';
 
 // 近侧分瓣、露蕊，远侧用成片色带。花茎和草叶复用局部风场，避开落点。
@@ -68,7 +71,7 @@ function wildflowers(bank,petals,surface,lite){
 
 function meadow(scene,lite) {
   const rng=random(616),bank=new Batch(),petals=new Batch();
-  const y=(x,z)=>-.008*x*x+.12*Math.sin(x*.53+z*.66)+.054*Math.cos(x*1.14+z*.13)+.093*z-.038*z*z;
+  const y=terrain;
   const surface=(x,z)=>V(x,y(x,z),z);
   for(let j=0;j<60;j++) {
     const z=5-j*.31;
@@ -82,15 +85,18 @@ function meadow(scene,lite) {
     const v=surface(x,z);
     v.y-=.007;
     const height=.6+.39*Math.sin(x*1.32+.72*z)+.19*Math.cos(z*1.66);
-    const near=1-smooth(.05,.87,Math.abs(x-.11))*smooth(-1,1.8,z);
+    const near=(1-smooth(.05,.87,Math.abs(x-.11)))*smooth(-1,1.8,z);
     const landing=1-.39*(1-smooth(.09,.37,Math.abs(x-.08)))*smooth(-.35,.1,z);
-    const scale=landing*(.049+rng()**2*.24)*(.68+height*.57)*(.22+.9*smooth(.3,1.38,Math.hypot(x,z)))*
+    const hollow=smooth(.051,.313,Math.hypot((x-bed.x)*1.19,(z-bed.z)*.83));
+    const scale=hollow*landing*(.049+rng()**2*.24)*(.68+height*.57)*(.53+.63*smooth(.28,1.27,Math.hypot(x,z)))*
       (1-.47*near*smooth(.03,2.11,z));
     const lean=scale*(-.12+.36*Math.sin(z*3+x*.6)+rng()*.61);
     const tip=v.clone().add(V(lean,scale,0));
     const middle=v.clone().add(V(lean*.26,scale*.6,.016));
-    const w=.0026+rng()*.0048;
+    const w=.0018+rng()*.0033;
     const color=new T.Color().setHSL(.21+rng()*.205,.48,.175+rng()*.228);
+    const center=Math.hypot(x-bed.x,(z-.36)*1.14);
+    if(center<.78)continue;
     if(!lite || i%2===0 || (Math.abs(x)<2.6 && z> -2)) {
       bank.face(color,v.clone().add(V(-w,0,0)),v.clone().add(V(w,0,0)),
         middle.clone().add(V(w*.66,0,0)),middle.clone().add(V(-w*.66,0,0)));
@@ -106,30 +112,28 @@ function meadow(scene,lite) {
       }
     }
   }
-  // 落点近处单独铺低矮、弯曲的嫩草。中央空隙只够容下一粒种子。
-  const low=random(750);
-  for(let i=0;i<7200;i++){
-    const x=(low()-.5)*2.75,z=low()*1.95-.54;
-    const height=(.032+low()**2*.107)*(.47+.53*smooth(.07,.39,Math.abs(x-.06)));
-    const root=surface(x,z),w=.001+low()*.0035;
-    root.y-=.002;
-    const tip=root.clone().add(V((low()-.25)*height,height,-.029));
-    const mid=root.clone().lerp(tip,.55).add(V(-.007,.004,0));
-    const c=new T.Color().setHSL(.19+low()*.157,.45,.118+low()*.16);
-    bank.face(c,root.clone().add(V(-w,0,0)),root.clone().add(V(w,0,0)),
-      mid.clone().add(V(w*.8,0,0)),mid.clone().add(V(-w*.8,0,0)));
-    bank.face(c.clone().multiplyScalar(1.57),mid.clone().add(V(-w*.8,0,0)),mid.clone().add(V(w*.8,0,0)),tip);
-  }
   wildflowers(bank,petals,surface,lite);
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
   const clock={value:0};
+  const blades=nearGrass(scene,clock,lite);
   mat.onBeforeCompile=shader=>{
     shader.uniforms.clock=clock;
     shader.vertexShader='uniform float clock;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       float root=-.008*position.x*position.x+.12*sin(position.x*.53+position.z*.66)+
         .054*cos(position.x*1.14+position.z*.13)+.093*position.z-.038*position.z*position.z;
-      transformed.x+=max(0.,position.y-root)*(.14+.16*sin(clock*1.72+position.z*1.13)+.16*sin(position.x*1.12+clock*2.3));
+      float h=max(0.,position.y-root);
+      vec2 radial=(position.xz-vec2(-.041,0.))*vec2(1.,.7);
+      float radius=length(radial);
+      float path=(1.-smoothstep(.045,.33,abs(radial.x)))*step(0.,position.z);
+      float press=smoothstep(18.46,19.63,clock)*(1.-smoothstep(21.61,23.48,clock));
+      float w=press*max(path,.71*(1.-smoothstep(.13,.42,radius)));
+      float stipple=sin(28.*radius-clock*4.)*.06;
+      float angle=(.87+stipple)*w;
+      float breeze=.17+.073*sin(clock*1.72+position.z*1.13)+.17*sin(position.x*1.12+clock*2.3);
+      transformed.x+=h*(breeze*(1.-.81*w)+sign(radial.x)*sin(angle));
+      transformed.y-=h*(1.-cos(angle));
+      transformed.z+=.11*h*w;
     `);
   };
   const tint='varying vec3 lawn;\n';
@@ -144,6 +148,10 @@ function meadow(scene,lite) {
       float vein=sin(27.*p.x+4.*sin(p.y*7.))+sin(33.*p.y+3.*sin(p.x*13.));
       float grain=fract(sin(dot(floor(p*935.),vec2(38.12,114.7)))*2613.9);
       diffuseColor.rgb*=.87+.084*vein+.221*grain;
+      float light=max(.0,lawn.y+.008*p.x*p.x-.12*sin(p.x*.53+p.y*.66)-
+        .054*cos(p.x*1.14+p.y*.13)-.093*p.y+.038*p.y*p.y);
+      diffuseColor.rgb*=mix(vec3(.39,.51,.65),vec3(1.19,1.05,.93),smoothstep(.0,.08,light));
+      diffuseColor.rgb+=vec3(.084,.056,.013)*smoothstep(.05,.19,light)*smoothstep(.38,.61,grain);
     `);
   };
   bank.mesh(scene,mat,false);
@@ -151,7 +159,7 @@ function meadow(scene,lite) {
   pigment.onBeforeCompile=animate;
   petals.mesh(scene,pigment,false);
   const distant=valley(scene,lite);
-  return t=>{ clock.value=t;distant(t); };
+  return t=>{ clock.value=t;distant(t);blades.visible=t>12.33; };
 }
 
 // 以水位翻转相机，裁去湖底，让同一座屋及两岸的倒影随俯仰移动。
@@ -262,72 +270,73 @@ export function hillside(scene,ctx,lake) {
   newBloom.onSlope();
   const plant=newBloom.group;
   const fruit=V(),axis=V(),tilt=new T.Quaternion(),angles=new T.Euler(),swirl=V(),origin=V();
-  const blade=new Batch();
-  for(let j=0;j<13;j++) {
-    const a=TAU*j/13,length=.33+.24*Math.sin(42*j)**2, height=.105+.13*Math.cos(j*23)**2;
-    const at=(r,k)=>V(Math.cos(a)*length*r-Math.sin(a)*k,
-      height*Math.sin(2.28*r)-.22*Math.abs(k),Math.sin(a)*length*r+Math.cos(a)*k);
-    for(let i=0;i<15;i++) {
-      const r=i/15,b=(i+1)/15;
-      const w=u=>.075*Math.sin(u*Math.PI)*(.64+.49*(Math.round(u*15)%3===2));
-      for(const s of [-1,1]) blade.face(s<0?0x406d23:0x608426,at(r,0),at(r,s*w(r)),at(b,s*w(b)),at(b,0));
-      blade.beam(0x8da73e,at(r,0),at(b,0),.005*(1-r));
-    }
-  }
-  const leaves=blade.mesh(scene,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),false);
-  leaves.position.set(0,.078,0);
+  const sprout=germination(scene,lite);
+  const glass=lens(renderer,camera,lite);
+  for(const o of [flower.group,plant,hemi,key])glass.track(o);
   const bloom=V(),detail=V(),foot=V();
-  return (t,dt,draw,pointer,age)=>{
+  let depth=0,sharp=1;
+  function frame(t,dt,draw,pointer,age){
     wind(t);
     const arrival=smooth(9.89,13.35,t);
     const reveal=smooth(11.98,16.14,t),down=smooth(15.71,19.72,t);
-    const close=smooth(19.69,22.99,t);
-    const kneel=smooth(17.82,19.93,t)*(1-smooth(20.37,22.26,t));
+    const close=smooth(20.91,24.84,t);
+    const kneel=smooth(17.68,19.93,t)*(1-smooth(21.73,23.51,t));
     const portrait=1-smooth(.46,1.27,camera.aspect);
     oldHome.position.x=-14.4+portrait*3.1;
     oldHome.scale.setScalar(.421-.072*portrait);
     camera.fov=3.3+reveal*(47.7+portrait*26)-close*(12-portrait*7);
     camera.updateProjectionMatrix();
     camera.position.set(0,2.6,7.8).lerp(V(.62,1.59,5.49),reveal).lerp(V(.31,1.22,3.67),down);
-    camera.position.lerp(V(.21,1.03,3.21),close).lerp(V(.09,.46,1.32),kneel);
+    camera.position.lerp(V(.21,1.03,3.21),close).lerp(V(.054,.372,.534+portrait*.192),kneel);
     // 保留最后半拍给新绒球，放大到与开篇相近的尺寸和位置。
-    const match=smooth(22.4,24,t);
-    camera.position.lerp(V(.24,1.03,1.99+portrait*.34),match);
+    const match=smooth(23.14,25.98,t);
+    camera.position.lerp(V(.31,1.058,1.98+portrait*.38),match);
     const direction=sun.clone().lerp(V(.001,.112,-1),reveal).lerp(V(-.083,-.212,-1),down).lerp(V(-.084,-.032,-1),close);
     direction.x-=.046*portrait*reveal*(1-.78*down);
-    direction.lerp(V(-.071,-.29,-1),kneel);
+    direction.lerp(V(-.084,-.431+.124*portrait,-1),kneel);
     direction.lerp(V(.046-.031*portrait,-.015,-1),match);
     camera.lookAt(camera.position.clone().add(direction));
     camera.updateMatrixWorld();
+    if(t>25.42) {
+      const aim=V(.45,1.8,0).multiplyScalar(.538);
+      aim.applyAxisAngle(V(0,0,1),.019*Math.sin(1.53*t)*ctx.motion).add(bed);
+      lake.matchOpening(smooth(25.42,28.52,t),aim,.538);
+    }
+    if(t>=26.26)glass.restore(scene);
     sky(t,arrival,draw?reflect:()=>{});
     // 种子穿过还看不出边缘的白场。后半段落在草间，果实接地后再停一拍。
     const flight=smooth(10.29,19.74,t);
     const u=Math.min(1,Math.max(0,(t-10.22)/9.55));
-    flower.group.visible=u>0 && t<20.94;
+    const airborne=u>0 && t<22.04;
+    if(!lake.returned)flower.group.visible=airborne;
     const px=-1.35+1.62*smooth(0,.51,u)+.19*Math.sin(14*u+.34)-.19*smooth(17.55,18.99,t);
     const py=-.21+.17*Math.sin(11*u+.54)-.11*Math.cos(24*u)+.25*smooth(16.6,18.36,t);
     const air=V(px,py,.98).unproject(camera).sub(camera.position).normalize()
       .multiplyScalar(3.9).add(camera.position);
-    const land=smooth(18.23,19.87,t);
+    const land=smooth(18.36,19.81,t);
     const angle=-.39+.58*Math.sin(2*t)*(1-land);
-    angles.set((1-land)*.15*Math.cos(3.2*t),Math.min(19.82,t),angle-1.015*land,'YXZ');
+    const settle=smooth(19.77,20.29,t);
+    const nudge=Math.max(0,t-19.84);
+    const arc=.16*Math.sin(nudge*19.7)*Math.exp(-nudge*4.9);
+    angles.set((1-land)*.15*Math.cos(3.2*t),T.MathUtils.lerp(t,19.12,land),
+      angle-.28*land-.44*settle-arc,'YXZ');
     tilt.setFromEuler(angles);
     // 下降时跟住整粒，沿视线收近距离，避开斜坡在前景的遮挡。
-    const ground=V(-.041,.059,0);
+    const ground=bed;
     const distance=ground.distanceTo(camera.position);
     air.sub(camera.position).setLength(T.MathUtils.lerp(3.9,distance,smooth(17.3,18.89,t))).add(camera.position);
     const size=air.distanceTo(camera.position)*Math.tan(T.MathUtils.degToRad(camera.fov*.5));
-    const scale=T.MathUtils.lerp(size*(.641-.131*flight),.37,land)*Math.max(.004,1-smooth(20.17,20.95,t));
+    const scale=T.MathUtils.lerp(size*(.641-.131*flight),.346,land)*Math.max(.004,1-smooth(20.93,22.04,t));
     axis.set(0,lake.lead.reach*scale,0).applyQuaternion(tilt);
     fruit.copy(air).addScaledVector(axis,-.47).lerp(ground,land);
-    fruit.y+=.13*Math.sin(Math.PI*land);
+    fruit.y+=.079*Math.sin(Math.PI*land);
     detail.copy(fruit).add(axis);
-    if(flower.group.visible){
+    if(airborne){
       flower.carry(detail,tilt,scale,age,0,.6);
-      sunlit(smooth(16.98,18.93,t));
+      sunlit(smooth(16.81,19.18,t));
     }
-    const growth=smooth(20.15,22.87,t);
-    leaves.scale.setScalar(smooth(19.94,21.39,t));
+    const growth=smooth(21.69,24.46,t);
+    const emergence=sprout(t,axis,age);
     plant.visible=growth>.002;
     plant.position.copy(ground);
     plant.scale.set(.538*Math.pow(growth,1.35),.538*growth,.538*Math.pow(growth,1.35));
@@ -335,15 +344,22 @@ export function hillside(scene,ctx,lake) {
     // 让种子扎根的位置成为茎的支点。展开花托的过程中眼前不会悬空一截。
     foot.set(-.45,-1.8,0).multiply(plant.scale).applyQuaternion(plant.quaternion);
     plant.position.sub(foot);
-    newBloom.head.scale.setScalar(smooth(21.55,23.05,t));
+    newBloom.head.scale.setScalar(.02+.98*smooth(23.19,25.19,t));
     if(plant.visible) {
       swirl.set(pointer.x,pointer.y,.84).normalize();
       newBloom.update(age,Math.min(1,pointer.z),swirl,origin);
     }
+    depth=smooth(17.14,19.62,t)*(1-smooth(21.93,23.61,t))+.69*smooth(23.17,25.09,t)*(1-smooth(25.28,26.26,t));
+    sharp=ground.distanceTo(camera.position);
+    if(t>23.1)sharp=plant.position.distanceTo(camera.position);
     const screen=detail.project(camera);
+    const toe=origin.copy(fruit).project(camera).toArray();
     bloom.copy(plant.position).project(camera);
-    return {entry:u,seed:screen.toArray(),foot:fruit.toArray(),growth,
+    return {entry:u,blur:depth,seed:screen.toArray(),foot:fruit.toArray(),growth,toe,...emergence,
       head:bloom.toArray(),home:origin.copy(oldHome.position).project(camera).toArray(),
       ground:ground.toArray(),stem:foot.add(plant.position).toArray()};
-  };
+  }
+  frame.draw=()=>glass.draw(scene,depth,sharp);
+  frame.cleanup=()=>{glass.restore(scene);glass.dispose();};
+  return frame;
 }

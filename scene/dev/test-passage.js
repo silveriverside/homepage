@@ -86,14 +86,57 @@ async function main(){
       return [canvas.width,canvas.height,document.title,document.querySelectorAll('button').length];
     });
     check(kind+' 保留自己的画布',alive[0]>0&&alive[1]>0,alive);
+    const back=await p.locator('#reader button').boundingBox();
+    const overlaps=await child.evaluate(({kind,back})=>{
+      const selector={crane:'header,aside,footer,section',turtle:'#bar',quantum:'.hud,.ctl,#veff'}[kind];
+      return [...document.querySelectorAll(selector)].filter(el=>{
+        const r=el.getBoundingClientRect();
+        return r.width&&r.height&&r.left<back.x+back.width&&r.right>back.x&&r.bottom>back.y&&r.top<back.y+back.height;
+      }).map(el=>el.id||el.tagName);
+    },{kind,back});
+    check(kind+' 返回按钮让开原件的操作和读数',overlaps.length===0,overlaps);
+    if(kind==='crane'){
+      await child.locator('#help').click();
+      await child.waitForSelector('#info[open]');
+      await p.keyboard.press('Escape');
+      await child.waitForSelector('#info[open]',{state:'detached'});
+      check('第一次 Esc 仅收起折纸说明',await p.locator('#reader').isVisible());
+      await child.locator('#flip').click();
+      await child.locator('#spread').click();
+      const pos=await child.evaluate(()=>__paperCrane.state());
+      check('还能翻到纸背、展开分层',pos.flip&&pos.spread);
+    }else if(kind==='quantum'){
+      await child.locator('#mR').click();
+      await child.waitForFunction(()=>__qf.info().mode==='real'&&__qf.info().steps>0);
+      const before=await child.evaluate(()=>__qf.info().m2);
+      await child.locator('#m2').press(before>.46?'ArrowLeft':'ArrowRight');
+      const after=await child.evaluate(()=>__qf.info().m2);
+      await child.locator('#mE').click();
+      check('原实时演化、滑杆与欧氏切换都能操作',before!==after&&await child.evaluate(()=>__qf.info().mode==='euclid'));
+    }else {
+      const [x,y]=await child.evaluate(()=>__shell.screenOf(...__shell.platePoint(.04,-.04)));
+      await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x+14,y-36);
+      const held=await child.evaluate(()=>__shell.state().held);
+      await p.mouse.up();
+      check('实际拎起龟甲后放手，问句仍在',held&&await child.evaluate(()=>!__shell.state().held&&document.querySelector('#ask').getClientRects().length));
+    }
+    if(before.audio.on)check('打开原件后主线静音',(await info(p)).audio.away);
     await at(p,3.7,false);
     check('进入 '+kind+' 时父镜头暂停',(await info(p)).time===before.time);
     if(keys) await child.locator('canvas').first().press('Escape');
     else await p.locator('#reader button').click();
     await p.waitForSelector('#reader',{state:'hidden'});
     const after=await info(p);
+    check(kind+' 退出时释放原页并恢复入口焦点和声场',
+      await p.locator('#reader iframe').count()===0&&await btn.evaluate(el=>document.activeElement===el)&&!after.audio.away);
     check('从 '+kind+' 返回时刻与世界线不变',before.time===after.time&&after.set===before.set&&
       after.state.world===before.state.world&&after.state.seen.includes(kind));
+  }
+  async function listen(p){
+    check('默认关闭声音，未提前建立音频上下文',(await info(p)).audio.state==='idle');
+    await p.locator('#audio').click();
+    await p.waitForFunction(()=>__stage.info().audio.state==='running'&&__stage.info().audio.loaded);
+    check('可在浏览器载入本地拟音',(await info(p)).audio.on);
   }
   async function message(p,content,expected) {
     await p.locator('#write').click();
@@ -112,6 +155,7 @@ async function main(){
     console.log('Chromium',browser.version());
     {
       const p=await open('at=0');
+      await listen(p);
       await at(p,14,false);
       await p.mouse.move(305,406);await p.mouse.down();
       for(const [x,y] of [[471,322],[568,382],[501,386],[671,325]]) {
@@ -211,14 +255,39 @@ async function main(){
       check(world+' 看得见远窗和落向山坡的种子',Math.abs(hill.home[0])<1&&Math.abs(hill.seed[0])<1,hill.home);
       const last=await jump(p,20.07);
       check(world+' 果实接地后才萌芽',dist(last.foot,last.ground)<.0001&&last.growth===0);
-      const plant=await jump(p,24.62);
+      const firstPair=await jump(p,21.49);
+      check(world+' 露出子叶时花茎还没抽出',firstPair.leaves===2&&firstPair.growth===0&&firstPair.shoot>.05,firstPair.leaves);
+      const plant=await jump(p,25.62);
       check(world+' 新茎在原处扎根',dist(plant.stem,plant.ground)<.0001&&plant.growth===1&&Math.abs(plant.head[0])<1,plant.stem);
+      const pivot=await jump(p,29.41);
+      check(world+' 后山花心与湖边原花心对齐',dist(pivot.priorHead.slice(0,2),pivot.head.slice(0,2))<.01,[pivot.priorHead,pivot.head]);
+      if(mobile){
+        await p.setViewportSize(desktop);
+        const wide=await at(p,.09);
+        check('交界时横过来看，仍能看见同一朵花',dist(wide.priorHead.slice(0,2),wide.head.slice(0,2))<.01);
+        await p.setViewportSize(portrait);
+      }
+      const back=await jump(p,31.01);
+      check(world+' 仍然是那一粒，亮窗和蒲公英都在画内',back.stay&&back.kept>=0&&
+        [back.window,back.fibre,back.head].every(v=>v.every(x=>Math.abs(x)<1)),[back.window,back.fibre]);
+      const {width,height}=p.viewportSize();
+      if(mobile)await p.touchscreen.tap(width*.51,height*.66);
+      else await p.mouse.click(width*.51,height*.69);
+      const ripple=await at(p,.44);
+      check(world+' 回访轻点也有水波',ripple.wake===1,ripple.wake);
+      await p.mouse.move(...xy(p,ripple.head));await p.mouse.down();const touched=await at(p,.96);await p.mouse.up();
+      check(world+' 回访仍能拂花，留下的一粒还在',touched.hover>.78&&touched.stay&&touched.kept===back.kept,touched.hover);
       await finish(p);
     }
     {
       const p=await open('at=0&tour=1&pick=self&note=sg',false,true);
+      await listen(p);
+      const opening=(await info(p)).state;
       const end=await at(p,116);
-      check('离线一次快进可以从花园走完',end.place==='return'&&end.world==='sg'&&end.side===1);
+      check('花心回到开头的构图',dist(opening.flower.slice(0,2),end.head.slice(0,2))<.018,[opening.flower,end.head]);
+      await p.locator('#audio').click();
+      check('回到花园还能关掉声音',!(await info(p)).audio.on);
+      check('离线一次快进可以从花园走完',end.place==='garden'&&end.world==='sg'&&end.side===1);
       await finish(p);
     }
     {

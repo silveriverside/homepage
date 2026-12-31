@@ -2,7 +2,7 @@
 const works={
   turtle:['龟甲占卜','03-turtle-shell/index.html?embed=1','__shell'],
   quantum:['量子场','04-quantum-field/index.html?ui=1','__qf'],
-  crane:['一张纸','12-paper-crane/index.html',null],
+  crane:['一张纸','12-paper-crane/index.html','__paperCrane'],
 };
 
 export function roomActions(ctx,advance,post) {
@@ -28,6 +28,7 @@ export function roomActions(ctx,advance,post) {
     if(!showing) return;
     session.abort();
     input.value='';
+    delete reader.dataset.pieceName;
     reader.querySelector('iframe')?.remove();
     reader.classList.remove('ready');
     reader.hidden=station.hidden=true;
@@ -36,6 +37,8 @@ export function roomActions(ctx,advance,post) {
   }
   function escape(e) {
     if(!showing||e.key!=='Escape'||e.isComposing||e.repeat) return;
+    // 折纸台的说明、参数与原纸都有自己的对话框。第一下 Esc 先交还原件。
+    if(e.target?.ownerDocument?.querySelector('dialog[open]'))return;
     e.preventDefault();e.stopImmediatePropagation();close();
   }
   function open(kind) {
@@ -44,6 +47,8 @@ export function roomActions(ctx,advance,post) {
     showing=kind;
     const local=window.__CHENG_ASSETS?.[kind];
     const [title,path,key]=works[kind];
+    reader.dataset.pieceName=kind;
+    reader.setAttribute('aria-label',title);
     story.visited.add(kind);
     session=new AbortController();
     const {signal}=session;
@@ -58,7 +63,7 @@ export function roomActions(ctx,advance,post) {
       const start=performance.now();
       function firstFrame(){
         if(signal.aborted) return;
-        if(key&&view?.[key]&&!view[key].ready && performance.now()-start<4500) requestAnimationFrame(firstFrame);
+        if(key&&!view?.[key]?.ready && performance.now()-start<4500) requestAnimationFrame(firstFrame);
         else reader.classList.add('ready');
       }
       requestAnimationFrame(firstFrame);

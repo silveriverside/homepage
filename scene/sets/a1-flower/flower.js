@@ -585,6 +585,31 @@ export function createFlower(ctx, center) {
       leadGlow.scale.setScalar(1.06 * scale);
       leadGlow.material.opacity = (.65 + .13 * ctx.motion * Math.sin(time * 3.1)) * light;
     },
+    // 回看时才恢复开头那一支。保留原来的花心与 kept 那粒，只让少数绒丝偏一点。
+    gather() {
+      scene.add(group,leadGlow);
+      group.visible=stem.visible=lower.visible=core.visible=keptGlow.visible=true;
+      leadGlow.visible=stalk.visible=false;
+      for(const {geometry} of ranges)geometry.setDrawRange(0,Infinity);
+      state.fill(0);
+      t0.fill(Infinity);modes.fill(MODE.away);velocity.fill(0);
+      settling=false;lean=push=now=0;nodAt=-10;
+      for(let i=0;i<SEEDS;i++) {
+        state[4*i]=1e9;
+        state[ROW+4*i]=r1[i];
+        state[ROW+4*i+1]=r2[i];
+        if(i===kept||r1[i]<.68)continue;
+        bend[4*i]=.046*(r2[i]-.5);
+        bend[4*i+1]=.029*(r1[i]-.5);
+      }
+      head.rotation.set(0,0,0);
+      keptGlow.material.opacity=.28;
+      lines.material.color.set(0xffffff);
+      lines.material.opacity=1;tips.material.opacity=.86;
+      uniforms.sail.value=uniforms.lampLight.value=uniforms.lift.value=0;
+      uniforms.others.value=1;
+      texture.needsUpdate=true;
+    },
     // 白光里的绒丝、喙和果实仍是从书页离开的那一粒。静置的茎与花托留在原处。
     sunlight(target) {
       target.add(group,leadGlow);

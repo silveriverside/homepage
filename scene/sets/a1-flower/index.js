@@ -437,10 +437,92 @@ export function create(ctx) {
       exit.focus = focus.clone();
       exit.path = stroke;
       exit.house = castle.group;
+      exit.garden=garden;
+      exit.matchOpening=matchOpening;
       exit.flower = flower;
       exit.carry = carry;
       exit.visible = () => castle.group.visible;
     }
+  }
+
+  // 最后一次退镜。把开篇镜头的坐标以花心为原点、按新植株的尺寸换算，
+  // 湖岸与后山两处的太阳方向不同，花心和花径在切换的那一刻应当相等。
+  function matchOpening(fraction,center,scale) {
+    const wide=smooth(.7,1.4,camera.aspect),at=V().lerpVectors(EYE,FIRST_EYE,wide);
+    at.y+=.011*Math.sin(1)*ctx.motion;
+    const goal=V().copy(FOCUS);goal.x+=.32*wide;goal.lerp(FIRST_FOCUS,wide);
+    const target=V().subVectors(goal,at);
+    at.sub(CENTER).multiplyScalar(scale).add(center);
+    const fov=T.MathUtils.lerp(fovFor(camera.aspect),48.4,wide);
+    const current=camera.getWorldDirection(V());
+    camera.position.lerp(at,fraction);
+    camera.fov=T.MathUtils.lerp(camera.fov,fov,fraction);
+    camera.updateProjectionMatrix();
+    camera.lookAt(current.lerp(target.normalize(),fraction).add(camera.position));
+    camera.updateMatrixWorld();
+  }
+
+  // B5 的庭院沿用第一眼那一幅水岸、阳光、玻璃和远山。房子已经留在那里，只有原窗亮着。
+  let revisit=false;
+  const saved=V(),desire=V(),backTouch=V();
+  let lastDip=-1,wake=0;
+  function garden(time,dt,mouse,draw,tap) {
+    if(!revisit) {
+      revisit=true;
+      exit.returned=true;
+      flower.gather();
+      // 房子在远处，拱顶让开开篇的阳光。所有近景仍在原来的岸上。
+      castle.group.position.set(3.83,0,-10.4);
+      castle.group.scale.setScalar(.54);
+      ctx.sun.shadow.needsUpdate=true;
+      water.clear();
+      hover=0;press=null;drawing=false;
+      ctx.renderer.shadowMap.enabled=true;
+    }
+    const wide=smooth(.7,1.4,camera.aspect);
+    const offset=1.16+2.67*wide;
+    if(Math.abs(offset-castle.group.position.x)>.0001)ctx.sun.shadow.needsUpdate=true;
+    castle.group.position.x=offset;
+    eye.copy(EYE).lerp(FIRST_EYE,wide);
+    eye.y+=.011*Math.sin(time*.23+1)*ctx.motion;
+    eye.x+=.022*Math.sin(time*.21)*ctx.motion;
+    focus.copy(FOCUS);focus.x+=.32*wide;focus.lerp(FIRST_FOCUS,wide);
+    focus.x+=.064*mouse.x*ctx.motion;
+    camera.position.copy(eye);
+    camera.fov=T.MathUtils.lerp(fovFor(camera.aspect),48.4,wide);
+    camera.updateProjectionMatrix();camera.lookAt(focus);camera.updateMatrixWorld();
+    const point={nx:tap?.x??mouse.x,ny:tap?.y??mouse.y};
+    const onFlower=(!!tap||mouse.z>.1)&&hit(point);
+    if(onFlower){
+      desire.copy(spot).sub(CENTER).normalize();
+      contact.lerp(desire,1-Math.exp(-dt*7.4)).normalize();
+    }
+    hover=T.MathUtils.damp(hover,onFlower?1:0,7.86,dt);
+    if(tap||mouse.z>1.17&&time-lastDip>.13) {
+      if(onFlower)flower.nod(.68);
+      else {
+        const pointInLake=lakePoint(point);
+        if(pointInLake&&(tap||!wake||pointInLake.distanceTo(backTouch)>.3||time-lastDip>.64)) {
+          water.impulse(pointInLake.x,pointInLake.z,.36,2.35);
+          wake++;backTouch.copy(pointInLake);
+          ctx.audio?.action('water');
+        }
+      }
+      lastDip=time;
+    }
+    water.ripple(dt);
+    flower.update(3.15+time,hover,contact,guide,0);
+    backdrop.update(time,1,0);
+    blades.update(time+8.91,ctx.motion);
+    windStrokes.update(time+8.91,dt);
+    eyes.update(time+8.91,dt,point,camera);
+    castle.update(1.94,0,time+32,Infinity,0,false,ctx.motion);
+    if(draw) water.render(time+8.91,7.9,0,breach);
+    const kept=saved.copy(flower.axes[flower.kept]).multiplyScalar(flower.radii[flower.kept]+.08);
+    flower.head.localToWorld(kept);
+    return {kept:flower.kept,stay:!flower.isReleased(flower.kept),fibre:kept.project(camera).toArray(),
+      head:CENTER.clone().project(camera).toArray(),window:castle.window.clone().sub(castle.offset).multiplyScalar(.54).add(castle.group.position).project(camera).toArray(),
+      eye:camera.position.toArray(),wake,hover};
   }
 
   function carry(dt, draw, pose) {

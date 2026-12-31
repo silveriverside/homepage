@@ -32,6 +32,21 @@
     color:#fff1cc;font:15px/1.6 KaiTi,STKaiti,'Songti SC',serif;letter-spacing:.094em;
     text-shadow:0 1px 6px #070513,0 0 12px #150906;min-width:46px;min-height:44px;padding:8px 15px;}
   #reader button {position:absolute;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));z-index:3;background:var(--night);border-color:var(--line);}
+  #reader[data-piece-name=quantum] button {left:auto;right:max(14px,env(safe-area-inset-right))}
+  #reader[data-piece-name=crane] {background:#efede7}
+  #reader[data-piece-name=crane] button {
+    left:clamp(238px,25vw,545px);top:max(14px,3.3vh,env(safe-area-inset-top));background:#f8f5ebba;
+    font:14px/1.1 'Songti SC',serif;color:#853e30;border-color:#9e462e4a;text-shadow:none;
+  }
+  #reader[data-piece-name=crane] button:hover,#reader[data-piece-name=crane] button:focus-visible {
+    background:#fffaf4; border-color:#9e462e;
+  }
+  @media(max-width:799px),(max-height:579px){
+    #reader[data-piece-name=crane] button {left:max(12px,env(safe-area-inset-left));top:max(57px,env(safe-area-inset-top));}
+  }
+  @media(max-height:400px){
+    #reader[data-piece-name=crane] button {top:46px;}
+  }
   #advance,#audio,#write {position:fixed;bottom:max(16px,env(safe-area-inset-bottom));z-index:3;}
   #advance {right:max(19px,env(safe-area-inset-right));background:#100e1e66;}
   #write {left:50%;transform:translateX(-50%);background:#100e1e90;}

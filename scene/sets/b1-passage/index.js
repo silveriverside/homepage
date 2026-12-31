@@ -2,6 +2,7 @@
 // 审片和正常行走都把视线、投币方向和水面原笔画交给同一个镜头。
 import * as T from 'three';
 import { V, smooth } from '../../lib/geometry.js';
+import { returnLight } from './return.js';
 import { iris } from '../../shell/iris.js';
 import { chapel } from './chapel.js';
 import { hillside } from './hillside.js';
@@ -9,15 +10,16 @@ import { hillside } from './hillside.js';
 export const meta={id:'b1-passage',title:'门的另一面'};
 const HILL=9.32;
 const GATE=6.94;
+const RETURN=28.52,END=30.77;
 
 export function create(ctx) {
   const {camera,renderer,story,canvas}=ctx;
   const hallScene=new T.Scene(),hillScene=new T.Scene();
   hallScene.background=new T.Color(0x090817);
   const fade=iris(renderer,camera);
-  const touch=V(),look=V();
+  const touch=V(),look=V(),dip=V();
   const prompt=document.querySelector('#prompt');
-  let hall,hill,previous;
+  let hall,hill,previous,plate,lastFrame,released=false;
   let age=0,t=0,holding=false,keyboard=false,taking=false,walked=false;
   let glow=0,red=0,shade=1,state={},place='',still=0,early=false;
   const auto=()=>story.seeking||story.tour;
@@ -50,10 +52,11 @@ export function create(ctx) {
     }
     if(type==='down') {
       if(canLight()&&info.nx>.29&&info.ny<-.14) {ignite();return;}
+      if(t>=END)dip.set(info.nx,info.ny,1);
       holding=true;
     }
     if(holding||type==='move'&&info.pointerType==='mouse') {
-      touch.set(info.nx,info.ny,1);
+      touch.set(info.nx,info.ny,holding?2:1);
     }
   }
   function update(dt,env){
@@ -76,9 +79,31 @@ export function create(ctx) {
       place=t<6.55?'corridor':luminous?'light':t>8.16?'claw':'wolf';
       state=hall(t,dt,env.draw,luminous,story.side,taking,age,look,ctx.motion);
       canvas.dataset.echo=state.echo;
+    } else if(t>=RETURN){
+      place='garden';
+      hill??=hillside(hillScene,ctx,previous.lake);
+      const elapsed=t-RETURN;
+      if(!lastFrame)canvas.setAttribute('aria-label','湖边的蒲公英还在，碰一下花或湖面');
+      // 两侧的风、水和草都在走。交界处重新取景，应对转屏，也允许审片跨过微距。
+      if(!released){
+        if(t<END && env.draw) {
+          plate??=returnLight(renderer,camera);
+          lastFrame=hill(t,dt,true,look,age);
+          plate.take(hillScene);
+        } else if(!lastFrame) lastFrame=hill(RETURN,0,false,look,age);
+        if(t>=END){
+          plate?.dispose();plate=null;
+          hill.cleanup();
+          released=true;
+        }
+      }
+      const back=previous.lake.garden(elapsed,dt,look,env.draw,dip.z?dip:null);
+      dip.z=0;
+      state={...lastFrame,...back,priorHead:lastFrame.head,elapsed};
+      glow=0;
     } else {
       hill??=hillside(hillScene,ctx,previous.lake);
-      place=t<15.1?'sun':t<19.87?'hill':t<23.56?'sprout':'return';
+      place=t<15.1?'sun':t<19.87?'hill':t<25.78?'sprout':'return';
       state=hill(t,dt,env.draw,look,age);
       canvas.dataset.echo=0;
       glow=0;
@@ -96,15 +121,21 @@ export function create(ctx) {
     }
   }
   return {
-    enter,update,pointer,key,view:()=>t<HILL?hallScene:hillScene,
-    pause(){holding=keyboard=false;touch.set(0,0,0);},
+    enter,update,pointer,key,
+    render(){
+      if(t<HILL) renderer.render(hallScene,camera);
+      else if(t<RETURN) hill.draw();
+      else renderer.render(ctx.scene,camera);
+    },
+    pause(){dip.z=0;holding=keyboard=false;touch.set(0,0,0);},
     overlay(){
+      if(plate)plate.mix(1-smooth(RETURN,END,t));
       if(shade>0) fade(shade,0x150f22);
       if(glow>0) fade(glow,0xfffdf7,red);
     },
     sound:()=>({place:'passage',progress:t,world:story.world,pace:state.steps||0}),
     debug:()=>({place,t,age,holding,keyboard,side:story.side,world:story.world,
       trace:previous.stroke.count(),glow,red,shade,walking:t>=GATE||holding||keyboard||auto(),...state}),
-    get done(){return t>=24.3;}
+    get done(){return t>=END;}
   };
 }

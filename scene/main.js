@@ -74,6 +74,7 @@ async function start() {
         ratio: renderer.getPixelRatio(),
         motion: ctx.motion,
         audio: ctx.audio.state(),
+        sound: active?.sound?.() ?? null,
         calls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,
         state: active?.debug?.() ?? null,
@@ -146,7 +147,8 @@ async function start() {
     }
     canvas.dataset.done = active?.done ? '1' : '0';
     if (!draw) return;
-    renderer.render(active.view?.() ?? scene, camera);
+    if(active.render) active.render();
+    else renderer.render(active.view?.() ?? scene, camera);
     active.overlay?.();
     if(ctx.audio.active&&active.sound) ctx.audio.update(active.sound());
     stage.frames++;
@@ -165,8 +167,9 @@ async function start() {
     tick(Math.min(0.1, real));
   }
   function run() {
-    if (running || frozen || !stage.ready || !visible()) return;
+    if (!stage.ready || !visible()) return;
     ctx.audio.cover(false);
+    if (running || frozen) return;
     running = true;
     last = null;
     raf = requestAnimationFrame(loop);
