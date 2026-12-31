@@ -4,7 +4,7 @@
 
 一块看起来已经折好的材料，能否从指定的起点到达这里？换一种路径，留下的层序、接触和形状有什么不同？
 
-[书页之间](../../assets/16-paper-slip/index.html?piece=1&t=1)　·　[松手以后](../../assets/15-metal-memory/index.html)　·　[同一条链的两种走法](../../assets/14-chain-clocks/index.html?step=61)　·　[折面里的伸缩](../../assets/13-sheet-relaxation/index.html?end)　·　[一纸成鹤](../../assets/12-paper-crane/index.html)　·　[折叠的能谷](../../assets/11-fold-landscape/index.html)　·　[纸的次序](../../assets/10-paper-layers/index.html)　·　[17 件成形演示](../../assets/09-fold-motion/index.html)　·　[基线复核](00-面内形变.md)　·　[原始统计](09-基线.csv)
+[旋涡与回弹](../../assets/19-vortex-shell/index.html?end&compare=1)　·　[松开的次序](../../assets/18-releasing/index.html)　·　[相同接触](../../assets/17-hidden-turn/index.html)　·　[书页之间](../../assets/16-paper-slip/index.html?piece=1&t=1)　·　[松手以后](../../assets/15-metal-memory/index.html)　·　[同一条链的两种走法](../../assets/14-chain-clocks/index.html?step=61)　·　[折面里的伸缩](../../assets/13-sheet-relaxation/index.html?end)　·　[一纸成鹤](../../assets/12-paper-crane/index.html)　·　[折叠的能谷](../../assets/11-fold-landscape/index.html)　·　[纸的次序](../../assets/10-paper-layers/index.html)　·　[17 件成形演示](../../assets/09-fold-motion/index.html)　·　[基线复核](00-面内形变.md)　·　[原始统计](09-基线.csv)
 
 ## 研究方法
 
@@ -30,6 +30,8 @@
 - **[06 · 松手以后](../../assets/15-metal-memory/NOTES.md)**　沿第 04 轮，区分几何校正与保留塑性历史的材料计算。把两片金属向相反方向弯到 90°，压平时都为 0°，松手后分别回到约 ±33.33°。纯弹性对照恢复平直。[384 组卸载结果](../../assets/15-metal-memory/卸载对照.csv)
 - **[07 · 书页之间](../../assets/16-paper-slip/NOTES.md)**　把第 03 轮的分层观察改成有厚度的弯曲纸叠，按第 06 轮区分压平和松手。八张 0.15 mm 纸页自由弯过 90°，纸边错开 1.649 mm。S 弯时两端可以对齐，内部仍错开 0.825 mm。波形还能让中点也对齐。[216 组条件](../../assets/16-paper-slip/纸叠对照.csv)　·　[网格与步长](../../assets/16-paper-slip/网格步长.csv)
 - **[08 · 相同接触](../../assets/17-hidden-turn/NOTES.md)**　沿第 07 轮的观察盲点回到第 02、05 轮的格点链。四对构象的非相邻近邻关系分别相同，下一步却有分歧。想对所有起点保留精确组间转移，正温度下从五种接触数细分，最终要回到全部 8,453 个对称类。[逐步首达率](../../assets/17-hidden-turn/相同接触.csv)　·　[分组细化](../../assets/17-hidden-turn/分组细化.csv)
+- **[09 · 松开的次序](../../assets/18-releasing/NOTES.md)**　把第 06、07 轮的试样同时压平，分别撤掉整体弯矩、局部模具和层间压力。默认八页纸分步撤模后留下 21.19°，直接松开留下 18.42°，再撤掉压力才都回平。金属留在 33.33°。降低摩擦并对调压力，四页波形纸中分步和直接的排序反转。[对调压力](../../assets/18-releasing/对调压力.csv)　·　[420 组卸载对照](../../assets/18-releasing/分步卸载.csv)　·　[网格与步长](../../assets/18-releasing/卸载收敛.csv)
+- **[10 · 旋涡与回弹](../../assets/19-vortex-shell/NOTES.md)**　把第 00、04、06、09 轮放到同一张黑铁旋方网格上。在原模下，折角与面内都允许塑性变形时，起伏由压到底的 90.68% 回至 83.72%，纯弹性对照回到接近 0。校正模的超限面积变小，局部最大伸缩却升高。九条轨迹未检出零厚度中面穿插。[成形回弹](../../assets/19-vortex-shell/成形回弹.csv)　·　[步长与能量](../../assets/19-vortex-shell/步长与能量.csv)　·　[连续检查](../../assets/19-vortex-shell/连续检查.csv)
 
 ## 复查与接续
 
