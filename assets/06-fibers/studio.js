@@ -202,8 +202,16 @@ class Fibers {
     }
   }
   onPath(id,ratio){
-    const s=this.lines[id],idx=s.offset+min(s.cnt-1,Math.round((s.cnt-1)*ratio))
-    return new V().fromArray(this.data,16*idx)
+    // 每个截面的 w 分量储存静止时的弧长比例，同一标记随材料移动。
+    const s=this.lines[id],d=this.data
+    let lo=s.offset,hi=s.offset+s.cnt-1
+    while(hi-lo>1){
+      const mid=(hi+lo)>>1
+      if(d[mid*16+15]<=ratio)lo=mid
+      else hi=mid
+    }
+    const a=lo*16,b=hi*16,u=(ratio-d[a+15])/(d[b+15]-d[a+15])
+    return new V().fromArray(d,a).lerp(new V().fromArray(d,b),min(1,max(0,u)))
   }
 }
 function renderTarget(depth=false) {
@@ -234,7 +242,7 @@ class Studio {
     this.sun.updateMatrixWorld()
     this.uniforms={
       pass:{value:0},sceneUnit:{value:1},trace:{value:1},strand:{value:-1},diagram:{value:0},heat:{value:0},time:{value:0},
-      shadowStep:{value:1/1024},lightDir:{value:this.light},lightVP:{value:new T.Matrix4()},
+      magnitude:{value:.001},lineCount:{value:1},shadowStep:{value:1/1024},lightDir:{value:this.light},lightVP:{value:new T.Matrix4()},
       shadowMapLocal:{value:null}
     }
     this.blur=new T.ShaderMaterial({vertexShader:Sh.quad,fragmentShader:Sh.blur,depthTest:false,depthWrite:false,
@@ -266,6 +274,7 @@ class Studio {
     this.sim=new FiberDynamics.Simulation(form)
     this.unit=this.sim.unit
     this.uniforms.sceneUnit.value=this.unit
+    this.uniforms.lineCount.value=form.lines.length
     this.uniforms.strand.value=-1;this.uniforms.trace.value=1
     this.fibers=new Fibers(this.sim,this.body,this.uniforms)
     for(const pole of form.poles){
@@ -362,7 +371,9 @@ class Studio {
     const p=this.sim.p,r=this.sim.r
     const v=new V()
     let best=null,score=Infinity
+    const face=this.ground?.visible?this.body.matrixWorld.elements[10]:0
     for(let i=0;i<this.sim.n;i++){
+      if(face*p[3*i+2]<-.012)continue
       v.fromArray(p,i*3).applyMatrix4(m)
       const dx=(v.x+1)*this.w*.5-x,dy=(1-v.y)*this.h*.5-y
       const d=hypot(dx,dy)
@@ -383,6 +394,12 @@ class Studio {
   render(update=false){
     const gl=this.renderer,u=this.uniforms
     if(update) {this.fibers.update();this.shadowsDirty=true}
+    if(u.heat.value){
+      this.peak=0
+      for(const v of this.sim.heat)this.peak=max(this.peak,Math.abs(v))
+      const ranges=[.001,.002,.005,.01,.02,.05,.1,.2,.5,1,2,5]
+      u.magnitude.value=ranges.find(v=>v>=this.peak)||this.peak
+    }
     if(this.bands.length){
       const {rest,p}=this.sim,v=new V()
       for(const {indices,pieces} of this.bands){
@@ -413,7 +430,7 @@ class Studio {
     this.quad.material=this.post
     this.post.uniforms.scale.value=(this.camera.far-this.camera.near)*this.pp*this.width/this.w
     this.post.uniforms.unitPX.value=unitPX
-    this.post.uniforms.swatch.value=!!this.ground
+    this.post.uniforms.swatch.value=!!this.ground?.visible
     gl.setRenderTarget(null);gl.render(this.screen,this.camera)
     this.dirty=false
   }

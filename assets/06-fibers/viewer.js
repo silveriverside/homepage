@@ -1,4 +1,4 @@
-/* global FiberBook, FiberStudio, THREE */
+/* global FiberBook, FiberStudio, FiberRoutes, THREE */
 (function(){
 'use strict'
 const $=id=>document.getElementById(id), all=selector=>Array.from(document.querySelectorAll(selector))
@@ -13,6 +13,7 @@ const gallery=$('gallery'),drawer=$('drawer'),help=$('instructions'),lightbox=$(
 const startItem=()=>find(location.hash.slice(1))||find(params.get('sample'))||find(params.get('id'))||find(12)
 const preferred=[12,21,32,41]
 let item,studio,raf=0,prevTime=0,paused=firstPause,play=false,trace=false,position=0,active=0,look='normal',viewTween=null
+let events=null,lastCue='',lastScale=''
 let lastMsg,held=null,pinch=null,dragged=false,captureKind=null,previousTap=null
 const pointers=new Map()
 function message(s) {
@@ -22,10 +23,52 @@ function message(s) {
   lastMsg=setTimeout(()=>{el.hidden=true},2100)
 }
 function fillRange(el){el.style.setProperty('--fill',(el.value*100/el.max)+'%')}
+// 交叉事件以静长为坐标。只在打开走线功能时计算一次。
+function cue(t){
+  const a=events[active],n=a.length,eps=1e-5
+  let i=a.findLastIndex(e=>e.t<=t+eps)
+  const key=active+' '+i+' '+(t===1)+' '+(t<=eps)
+  if(key===lastCue)return
+  lastCue=key
+  $('cueNo').textContent=(i+1)+' / '+n
+  $('cueLabel').textContent=i<0?'起点':t===1&&a[i].t<1?'走到末端':a[i].label
+  $('cuePrev').disabled=t<=eps
+  $('cueNext').disabled=t>=1-eps
+}
+function nextCue(dir){
+  setPlay(false)
+  const a=events[active]
+  const next=dir>0?a.find(e=>e.t>position+1e-5):a.findLast(e=>e.t<position-1e-5)
+  setProgress(next?next.t:(dir>0?1:0))
+  invalidate()
+}
+function setGround(value){
+  const btn=$('ground')
+  btn.hidden=!studio.ground
+  if(!studio.ground)return
+  studio.ground.visible=value
+  studio.shadowsDirty=true
+  btn.setAttribute('aria-pressed',!value)
+  const label=value?'隐藏底布':'显示底布'
+  btn.setAttribute('aria-label',label);btn.title=label+'　B'
+  mark()
+}
+function updateScale(){
+  const limit=+(100*studio.uniforms.magnitude.value).toFixed(3)+'%'
+  const peak=(100*studio.peak).toFixed(studio.peak>=.1?1:2)+'%'
+  if(lastScale===limit+peak)return
+  lastScale=limit+peak
+  $('low').textContent='−'+limit
+  $('high').textContent='+'+limit
+  $('peak').textContent='峰值 '+peak
+}
 function traceScreen(){
   if(!trace)return
-  const v=studio.fibers.onPath(active,position),[x,y]=studio.project(v)
-  const dot=$('probe')
+  const v=studio.fibers.onPath(active,position),z=v.z,[x,y]=studio.project(v)
+  const dot=$('probe'),hit=studio.pick(x,y,0)
+  const blocked=(studio.ground?.visible&&z*studio.body.matrixWorld.elements[10]<-.025)||
+    (hit&&(v.z-hit.depth)*(studio.camera.far-studio.camera.near)>.95*studio.unit)
+  dot.classList.toggle('behind',!!blocked)
   dot.hidden=embed||x<0||y<0||x>studio.w||y>studio.h
   dot.style.left=x+'px';dot.style.top=y+'px'
 }
@@ -45,7 +88,7 @@ function animate(now) {
     if(position>=1)setPlay(false)
   }
   const moved=studio.sim.advance(dt)
-  if(moved||studio.dirty){studio.render(moved);traceScreen()}
+  if(moved||studio.dirty){studio.render(moved);traceScreen();if(look==='heat')updateScale()}
   if((!paused&&!studio.sim.sleeping)||play||viewTween)invalidate()
 }
 function invalidate(){
@@ -60,6 +103,7 @@ function setPlay(on){
 }
 function setProgress(t){
   position=t
+  if(trace)cue(t)
   $('progress').value=Math.round(t*1000)
   $('percent').textContent=Math.round(t*100)+'%'
   fillRange($('progress'))
@@ -72,7 +116,8 @@ function setTrace(on,auto=false) {
   if(on){
     if(look!=='normal')setLook('normal')
     studio.uniforms.strand.value=active
-    setProgress(auto&&!reduce?0:1)
+    if(!events)events=FiberRoutes.routes(studio.sim)
+    lastCue='';setProgress(auto?0:1)
     setPlay(auto&&!reduce)
   } else {
     studio.uniforms.strand.value=-1;setPlay(false)
@@ -122,7 +167,7 @@ function reset(){
   studio.sim.reset();studio.fibers.update()
   $('load').value=0;$('gravity').setAttribute('aria-checked','false')
   applyLoad();freeze(firstPause)
-  setTrace(false);setLook('normal')
+  setGround(true);setTrace(false);setLook('normal')
   resetCamera()
 }
 function zoomBy(factor,x=studio.w*.5,y=studio.h*.5){
@@ -152,17 +197,22 @@ function resize(){
 }
 function select(it,changeUrl=true){
   if(!it)return
+  $('notice').hidden=true;clearTimeout(lastMsg)
   clearPointers()
   const newGroup=!item||it.group!==item.group
   item=it;preferred[it.group]=it.n
   if(changeUrl&&location.hash.slice(1)!==it.id)history.replaceState(null,'','#'+it.id)
   document.title=it.name+' · 线的走法'
-  viewTween=null;active=0
+  viewTween=null;active=0;events=null
   studio.use(it.id)
   const form=studio.form
   $('itemName').textContent=it.name;$('en').textContent=it.en
   $('type').textContent=it.type
-  $('serial').textContent=String(it.order).padStart(2,'0')+'  /  '+(it.group===0?'20':'10')
+  $('serial').textContent=it.num+'  /  50'
+  setGround(true)
+  const split=document.querySelector('[data-look="strand"]')
+  split.textContent=form.lines.length>1?'分股':'分段'
+  split.title=form.lines.length>1?'逐股分色，超过六股时循环使用颜色':'沿弧长分成六段着色'
   $('feature').textContent=it.feature
   $('loadName').textContent=form.cloth?'收线':'牵拉'
   $('strand').innerHTML=form.lines.map((s,i)=>'<option value="'+i+'">'+esc(s.name)+'</option>').join('')
@@ -263,6 +313,8 @@ function bindControls() {
   $('sources').onclick=openDrawer
   $('follow').onclick=()=>setTrace(!trace,true)
   $('traceEnd').onclick=()=>setTrace(false)
+  $('cuePrev').onclick=()=>nextCue(-1);$('cueNext').onclick=()=>nextCue(1)
+  $('ground').onclick=()=>setGround(!studio.ground?.visible)
   $('run').onclick=()=>setPlay(!play)
   $('strand').onchange=e=>{active=+e.target.value;setTrace(true,true)}
   $('progress').oninput=e=>{setPlay(false);setProgress(+e.target.value/1000);invalidate()}
@@ -284,8 +336,9 @@ function bindControls() {
     if(e.ctrlKey||e.altKey||e.metaKey||document.querySelector('dialog[open]')||['INPUT','SELECT'].includes(e.target.tagName))return
     if(e.key===' '&&e.target.tagName==='BUTTON')return
     switch(e.key.toLowerCase()){
-      case 'arrowleft':shift(-1);break
-      case 'arrowright':shift(1);break
+      case 'arrowleft':trace?nextCue(-1):shift(-1);break
+      case 'arrowright':trace?nextCue(1):shift(1);break
+      case 'b':if(studio.ground)setGround(!studio.ground.visible);break
       case '+':case '=':zoomBy(1.22);break
       case '-':zoomBy(.82);break
       case '1':case '2':case '3':case '4':select(find(preferred[+e.key-1]));break
@@ -408,7 +461,7 @@ try{
   window.__fibers={
     ready:true,get studio(){return studio},get id(){return item.id},get tracing(){return trace},
     select(key){const it=find(key);if(!it)throw Error('找不到该样本');select(it,false)},
-    stats:()=>studio.sim.capture(),reset,freeze,pluck,reverse,setLook,setTrace
+    get events(){return events},get position(){return position},stats:()=>studio.sim.capture(),reset,freeze,pluck,reverse,setLook,setTrace
   }
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();$('fallback').hidden=false})
   canvas.addEventListener('webglcontextrestored',()=>{studio.shadowsDirty=true;mark();$('fallback').hidden=true})

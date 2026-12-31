@@ -107,7 +107,7 @@ void main(){
 const base=`
 varying vec3 vColor,vN,vT,vB,vPos,vWorld;
 varying vec4 vUV,vKind;
-uniform float sceneUnit, shadowStep, trace, strand, diagram, heat, time;
+uniform float sceneUnit, shadowStep, trace, strand, diagram, heat, time, magnitude, lineCount;
 uniform vec3 lightDir;
 uniform sampler2D shadowMapLocal;
 uniform mat4 lightVP;
@@ -239,10 +239,10 @@ void main() {
     height=.012*r*detail;
   }
   if(id>=0.){
-    if(diagram>.5) {col=strandColor(id);detail=mix(1.,detail,.35);gloss*=.49;}
+    if(diagram>.5) {col=strandColor(lineCount<1.5?min(5.,floor(vUV.w*6.)):id);detail=mix(1.,detail,.35);gloss*=.49;}
     if(heat>.5){
       float f=vKind.w;
-      col=mix(vec3(.79,.78,.66),f>0.?vec3(.89,.153,.077):vec3(.05,.42,.69),smoothstep(.001,.061,abs(f)));
+      col=mix(vec3(.79,.78,.66),f>0.?vec3(.89,.153,.077):vec3(.05,.42,.69),smoothstep(0.,1.,sqrt(abs(f)/magnitude)));
     }
     if(strand>=0.){
       if(abs(strand-id)>.35)col=mix(col*vec3(.61,.69,.68),vec3(.71,.71,.66),.72);

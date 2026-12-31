@@ -73,18 +73,26 @@
         <button data-look="strand" aria-pressed="false">分股</button>
         <button data-look="heat" aria-pressed="false">应变</button>
       </div>
-      <div id="scale" hidden><span>压缩</span><i></i><span>拉伸</span></div>
+      <div id="scale" hidden title="相对当前静长的伸缩，幅值取平滑后的最大绝对值，量程随画面调整">
+        <span id="low">−0.1%</span><i></i><span id="high">+0.1%</span><span id="peak"></span>
+      </div>
     </div>
     <div class="hud views">
       <button class="ico" id="zoomIn" title="放大　+" aria-label="放大"><svg><use href="#plus"/></svg></button>
       <button class="ico" id="zoomOut" title="缩小　−" aria-label="缩小"><svg><use href="#minus"/></svg></button>
       <i></i>
       <button class="ico" id="reverse" title="翻面　F" aria-label="翻面"><svg><use href="#flip"/></svg></button>
+      <button class="ico" id="ground" hidden aria-pressed="false" aria-label="隐藏底布" title="隐藏底布　B"><svg><use href="#eye"/></svg></button>
       <button class="ico" id="reset" title="全部复位　R" aria-label="全部复位"><svg><use href="#ic-reset"/></svg></button>
       <button class="ico" id="photo" title="保存模型图片" aria-label="保存模型图片"><svg><use href="#camera"/></svg></button>
     </div>
     <div class="hud hint"><svg><use href="#drag"/></svg>拖动线股牵拉<span></span><svg><use href="#rotate"/></svg>拖动空白处旋转</div>
     <div id="traceBar" class="hud" hidden>
+      <div id="cues" role="group" aria-label="按初始正面识别的走线位置">
+        <button class="ico" id="cuePrev" title="上一处　←" aria-label="上一处"><svg><use href="#prev"/></svg></button>
+        <span id="cueNo"></span><span id="cueLabel"></span>
+        <button class="ico" id="cueNext" title="下一处　→" aria-label="下一处"><svg><use href="#next"/></svg></button>
+      </div>
       <button class="ico" id="run" aria-label="播放走线"><svg><use href="#play"/></svg></button>
       <select id="strand" aria-label="选择要追踪的股"></select>
       <input type="range" id="progress" aria-label="走线进度" min="0" max="1000" value="0">
@@ -118,11 +126,11 @@
 <dialog id="instructions" aria-labelledby="manualTitle">
   <div class="dialogHead"><h2 id="manualTitle">怎样把玩</h2><button class="ico" data-close aria-label="关闭"><svg><use href="#close"/></svg></button></div>
   <div class="dialogBody manual">
-    <h3>从哪一股开始</h3><p>按「沿线看」，选择一股，播放或拖动进度条。金色指示点沿已有路径移动。它展示穿压关系，实际起手和收尾见「图解与出处」。</p>
+    <h3>从哪一股开始</h3><p>按「沿线看」，选择一股，播放或拖动进度条。金点沿线芯移动，被遮挡时变为空心。按两侧箭头逐处查看交叉、加发或穿布位置。标注以初始正面为准，翻面或牵拉后仍按原顺序显示。绣线可按眼睛图标隐藏底布，针孔约束仍然保留。</p>
     <h3>翻面与放大</h3><p>拖空白处旋转，用滚轮或双指缩放。放大后按住 Shift 拖动，或双指平移。双击空白处回到初始视角。</p>
-    <h3>试一试受力</h3><p>拖线股再松手，或按「轻拨」。拉动滑杆改变绳端间距，绣线则缩短静长，出入针点保持固定。应变图用蓝色显示局部缩短、红色显示局部伸长，色标在约 ±6% 达到饱和。</p>
+    <h3>试一试受力</h3><p>拖线股再松手，或按「轻拨」。拉动滑杆改变绳端间距，绣线则缩短静长，出入针点保持固定。应变图用蓝色显示局部缩短、红色显示局部伸长，数值相对当前静长计算。色标按平滑后的局部峰值自动调整，小幅变化会被放大。</p>
     <p>这些样本从已成形的结构开始。线芯有弹性、弯曲约束、近似摩擦和回形力。发丝按束计算。材料参数未经实测，不能用来判断绳结安全性。</p>
-    <div class="keys"><span>前后样本</span><b>←　→</b><span>暂停 / 继续</span><b>空格</b><span>翻面 / 复位</span><b>F　R</b><span>切换类别</span><b>1　2　3　4</b></div>
+    <div class="keys"><span>样本 / 走线顺序</span><b>←　→</b><span>暂停 / 继续</span><b>空格</b><span>翻面 / 复位</span><b>F　R</b><span>切换类别</span><b>1　2　3　4</b></div>
   </div>
 </dialog>
 <dialog id="lightbox" aria-label="大图"><button class="ico" data-close aria-label="关闭大图"><svg><use href="#close"/></svg></button><img id="bigRef" alt=""><p id="byline"></p></dialog>
@@ -137,6 +145,7 @@
 <script src="materials.js"></script>
 <script src="ground.js"></script>
 <script src="studio.js"></script>
+<script src="routes.js"></script>
 <script src="viewer.js"></script>
 </body>
 </html>

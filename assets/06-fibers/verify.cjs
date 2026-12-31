@@ -6,27 +6,7 @@ const {Simulation} = require('./mechanics.js')
 const references = require('./references.js')
 const fs = require('node:fs'),path=require('node:path')
 
-// 从采样后的三维折线重新求交。以沿线出现的次序命名每一交叉点，大写表示靠近观察者。
-function projection(s) {
-  const p=s.p, crossings=s.model.lines.map(()=>[])
-  const records=[]
-  for(const i of s.segments) for(const j of s.segments) {
-    if(j<=i+1)continue
-    const a=i*3,b=j*3,u=p[a+3]-p[a],v=p[a+4]-p[a+1],w=p[b+3]-p[b],t=p[b+4]-p[b+1]
-    const x=p[b]-p[a],y=p[b+1]-p[a+1],det=u*t-v*w
-    if(Math.abs(det)<1e-8)continue
-    const q=(x*t-y*w)/det,r=(x*v-y*u)/det
-    if(q<0||q>=1||r<0||r>=1)continue
-    const z=p[a+2]+(p[a+5]-p[a+2])*q-p[b+2]-(p[b+5]-p[b+2])*r
-    const name=String.fromCharCode(65+records.length)
-    const m=s.owner[i],n=s.owner[j]
-    crossings[m].push([i+q,name,z>0,records.length])
-    crossings[n].push([j+r,name,z<0,records.length])
-    records.push({i,j,m,n,z,x:p[a]+u*q,y:p[a+1]+v*q})
-  }
-  const code=crossings.map(a=>a.sort((a,b)=>a[0]-b[0]).map(([,c,over])=>over?c:c.toLowerCase()).join(''))
-  return {code,records,crossings}
-}
+const {projection,routes}=require('./routes.js')
 // 对单根开绳的两端，在当前投影的无穷远处无交叉地接合。删掉其余绳股。
 // 过股颜色的两倍等于两个入、出下股的颜色之和。取一个余子式计算结行列式。
 // 这是指定闭合条件下的回归量。同值不能证明两个结构等价，对任意开放绳端也没有唯一数值。
@@ -251,6 +231,41 @@ function checkStructure(it,s) {
     assert.equal(signs.length,s.model.cloth.holes.length-1,id+' 正反面过针数')
   }
 }
+// 标记按静长计。再从初始绳段独立累加一次，量测针孔的平面误差。
+function checkRoutes(it,s) {
+  const paths=routes(s)
+  assert.equal(paths.length,s.model.lines.length)
+  for(const a of paths){
+    assert.ok(a.length>=1,it.id+' 走线缺标注')
+    for(const [i,e] of a.entries()){
+      assert.ok(e.t>=0&&e.t<=1&&e.label.length>1)
+      if(i)assert.ok(e.t-a[i-1].t>1e-5,it.id+' 两处标记过近')
+    }
+  }
+  if(it.id==='carrick'){
+    assert.deepEqual(paths.map(a=>a.length),[8,8])
+    assert.ok(paths.every(a=>a.every((e,i)=>i===0||e.label[0]!==a[i-1].label[0])))
+  }
+  if(s.model.weave){
+    const {nx,ny}=s.model.weave
+    assert.equal(paths.at(-1).length,nx*ny)
+    for(const a of paths.slice(0,-1))assert.equal(a.length,ny)
+  }
+  if(s.stitch){
+    const total=s.len.reduce((a,b)=>a+b,0),holes=s.model.cloth.holes
+    const t=paths[0].filter(e=>e.kind==='in'||e.kind==='out')
+    assert.equal(t.length,holes.length)
+    let j=0,sum=0
+    t.forEach((e,k)=>{
+      assert.equal(e.kind,k%2?'in':'out')
+      const q=e.t*total
+      while(j<s.n-2&&sum+s.len[j]<q)sum+=s.len[j++]
+      const u=(q-sum)/s.len[j]
+      const dist=d=>s.rest[j*3+d]*(1-u)+s.rest[j*3+d+3]*u-(holes[k][d]||0)
+      assert.ok(Math.abs(dist(2))<1e-5&&Math.hypot(dist(0),dist(1))<.013,it.id+' 针孔 '+k)
+    })
+  }
+}
 const round=x=>Math.round(x*1e5)/1e5
 function trial(it,full) {
   const sim=new Simulation(create(it.id)),before=sim.capture()
@@ -259,6 +274,7 @@ function trial(it,full) {
   assert.ok(s.segments.every(i=>s.len[i]>.0001),'零长绳段 '+it.id)
   assert.ok(before.ratio>.998,'装配后胶囊重叠 '+it.id+' '+before.ratio)
   checkStructure(it,s)
+  checkRoutes(it,s)
   const result={id:it.id,n:s.n,lines:s.model.lines.length}
   if(full) {
     s.pluck()
