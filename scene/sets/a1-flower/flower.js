@@ -24,7 +24,7 @@ const FLIGHT = `
   uniform vec3 contact, guide;
   uniform vec3 anchor, tracked;
   uniform vec4 attitude;
-  uniform float sail, others, lampLight, behind;
+  uniform float sail, others, lampLight, behind, washout;
   attribute vec3 axis;
   attribute float seed;
   varying float vAway, vFibre, vSheer;
@@ -115,6 +115,9 @@ const FLIGHT = `
         // 推向水丘时扫过飞散的种子，近到失焦前一起淡掉冠毛和果实，免得果实擦过镜头。
         vec3 eye = (modelViewMatrix * vec4(base + drift, 1.)).xyz;
         float mist = 1. - .43 * behind * (1. - smoothstep(1.36, 9.7, length(eye)));
+        // 破口处的飞沫会吞去一部分迎面冠毛的反差。导引的那一粒始终亮着。
+        float haze = washout*(.19+.59*rnd.x)*(.67+.33*smoothstep(2.1,5.7,length(eye)));
+        mist*=1.-haze;
         away *= others * smoothstep(1.15, 3.95, length(eye)) * mix(mist, 1., step(1.5,rnd.z) * (1. - step(2.5,rnd.z)));
       }
       result = base + local;
@@ -335,7 +338,7 @@ export function createFlower(ctx, center) {
   const uniforms = {
     pixels: { value: 720 },
     seedState: { value: texture },
-    sail: { value: 0 }, others: { value: 1 }, lampLight: { value: 0 }, behind: { value: 0 },
+    sail: { value: 0 }, others: { value: 1 }, lampLight: { value: 0 }, behind: { value: 0 }, washout: {value:0},
     anchor: { value: V() }, tracked: { value: V() },
     attitude: { value: new T.Quaternion() },
     clock: { value: 0 },
@@ -558,7 +561,8 @@ export function createFlower(ctx, center) {
     // 轻震一下花球（被碰到时）
     nod(amount) { nod = amount; nodAt = now; },
     // guideWorld：导引点（世界坐标），带微光的那粒种子悬在它上面
-    update(t, hover, contact, guideWorld, lift = 0) {
+    update(t, hover, contact, guideWorld, lift = 0, washout=0) {
+      uniforms.washout.value=washout;
       uniforms.pixels.value = ctx.canvas.height;
       spring(t-now);
       now = t;
@@ -630,7 +634,7 @@ export function createFlower(ctx, center) {
       keptGlow.material.opacity=.28;
       lines.material.color.set(0xffffff);
       lines.material.opacity=1;tips.material.opacity=.86;
-      uniforms.sail.value=uniforms.lampLight.value=uniforms.lift.value=0;
+      uniforms.sail.value=uniforms.lampLight.value=uniforms.lift.value=uniforms.washout.value=0;
       uniforms.others.value=1;
       texture.needsUpdate=true;
     },

@@ -13,11 +13,12 @@ const events=[
   [9.87,0,18,1.7],[10.1,13,-2,2.4],[10.38,-14,2,2.6],
   [11.36,6.81,-2.61,2.9],[11.94,12,4,2.6]
 ];
-export function basin(){
+export function basin(contacts){
   const shore=new Uint8Array(count);
   const h=new Float32Array(count),v=new Float32Array(count);
   const image=new Uint8Array(count*4);
   let until,tick,crest,strength,center,bias,energy,preRoll,remaining,idle;
+  let turn,flow,run,span,fall,launch,peak=0,hits=[],hit=0;
   for(let j=0;j<cells;j++) for(let i=0;i<cells;i++){
     const x=(i-48)*dx,z=(j-48)*dx+12;
     shore[i+j*cells]=i===0 || i===cells-1 || j===0 || j===cells-1 ||
@@ -25,7 +26,9 @@ export function basin(){
       (Math.abs(x+8.2+.22*z)<.28 && z>-.7 && z<3.1);
   }
   function clear(){
-    h.fill(0);v.fill(0);preRoll=remaining=0;idle=false;
+    h.fill(0);v.fill(0);image.fill(0);preRoll=remaining=0;idle=false;peak=0;
+    turn=flow=run=span=fall=launch=0;
+    hits=[];hit=0;
     // 时钟从 3.2 秒起走（主线里湖面阶段一开始就用它；画外来的第一道波在 6.82 秒）
     until=23;tick=Math.round(3.2*rate);crest=Infinity;strength=center=bias=energy=0;
   }
@@ -45,10 +48,25 @@ export function basin(){
       }
     }
   }
+  // 触水的位置决定网格里的波。再记一笔推水的方向，只在合浪时读取一次。
+  // 轻点没有路程。画回来的那一段会抵掉去程的一部分。
+  function sweep(x,z,dx,dz) {
+    impulse(x,z,.49,3.58);
+    if(crest!==Infinity)return;
+    const d=Math.hypot(dx,dz);
+    const fade=Math.exp(-d/14);
+    run=fade*run+dx;
+    span=fade*span+d;
+  }
   function step(ambient=true){
     const t=ambient ? ++tick/rate : 0;
     if(ambient) for(const [time,x,z,a] of events)
       if(tick===Math.round(time*rate) && t<crest) impulse(x,z,a,3.1);
+    // 与瓦沟同一个落点、同一只模拟钟。在一个步长内同时落水的水滴各自激发波纹。
+    while(ambient&&hit<hits.length&&hits[hit].time<=t-crest){
+      const {x,z,pulse}=hits[hit++];
+      impulse(x,z,.26*pulse,1.29+.375*pulse);
+    }
     for(let j=cells;j<count-cells;j++){
       if(shore[j]) continue;
       const c=h[j];
@@ -59,15 +77,26 @@ export function basin(){
     for(let j=0;j<count;j++) h[j]+=v[j];
     // 只看家附近正在叠高的正波。用短时累积和加权重心驱动大浪的位置及形状。
     if(ambient && t<crest) {
-      let mass=0,moment=0;
+      let mass=0,moment=0,flux=0,arrival=0;
       for(let z=-9;z<=9;z++) for(let x=-14;x<=14;x++){
-        const a=Math.max(0,h[index(x*dx,z*dx+1)]);
+        const i=index(x*dx,z*dx+1);
+        const a=Math.max(0,h[i]);
+        // 上升的前坡推动浪头，负半波暂时不参与这次汇合。
+        if(a>0){
+          flux+=(h[i-1]-h[i+1])*v[i];
+          arrival+=a*Math.max(0,v[i]);
+        }
         mass+=a*a;moment+=a*a*x*dx;
       }
       energy=energy*.91+mass*.09;
       center=center*.91+moment*.09;
+      flow=.89*flow+.11*flux;
+      launch=.89*launch+.11*arrival;
       if(t>8.6 && energy>5.65){
         crest=t;bias=center/energy;strength=energy;
+        turn=Math.tanh(2.32*run/(span+1.1)+.116*bias+1.67*flow/energy-.087);
+        fall=Math.min(1,2.77*launch/energy);
+        if(contacts)hits=contacts(turn);
       }
     }
   }
@@ -96,13 +125,13 @@ export function basin(){
       const k = Math.min(1,Math.max(0,(until-tick/rate)/2.1));
       pack(k*k*(3-2*k));
     }
-    return {crest,bias,strength,energy,peak,changed};
+    return {crest,bias,strength,energy,peak,changed,turn,fall,hit,plan:hits};
   }
   function clearIdle(t){
     tick=Math.floor(t*rate);h.fill(0);v.fill(0);
   }
   const channel=a=>Math.min(255,Math.max(0,128+Math.round(155*a)));
-  let peak=0;   // 全网格最高波峰：自检用它判断一笔有没有激起波纹（energy 只统计城堡附近）
+  // 全网格最高波峰：自检用它判断一笔有没有激起波纹（energy 只统计城堡附近）
   function pack(gain=1){
     if(!image[0]) image.fill(128);
     peak=0;
@@ -115,5 +144,5 @@ export function basin(){
       image[4*j+3]=255;
     }
   }
-  return {advance,clear,impulse,image,ripple};
+  return {advance,clear,impulse,image,ripple,sweep};
 }

@@ -229,6 +229,7 @@ async function start() {
     return { x, y, w, h, nx: (x / w) * 2 - 1, ny: 1 - (y / h) * 2, pointerType: e.pointerType, now: e.timeStamp };
   }
   // 浏览器可能合并移动事件，或在切出窗口、触屏滚动时只撤销捕获。一次只认一根手指。
+  window.addEventListener('keydown',()=>{delete canvas.dataset.pointer;},true);
   let held = null;
   function cancelPress() {
     if (!held) return;
@@ -239,6 +240,7 @@ async function start() {
   }
   canvas.addEventListener('pointerdown', (e) => {
     if (paused || !e.isPrimary || e.button !== 0 || held) return;
+    canvas.dataset.pointer=e.pointerType;
     canvas.focus({preventScroll:true});
     held = { id: e.pointerId, point: info(e) };
     canvas.setPointerCapture(held.id);

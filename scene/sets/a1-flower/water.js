@@ -6,6 +6,7 @@ import { V, random } from '../../lib/geometry.js';
 import { pigment } from './pigment.js';
 import { depths } from './depths.js';
 import { basin, cells } from './waves.js';
+import { breakers } from './breakers.js';
 
 const NOISE = `
 float hash(vec2 p) {
@@ -21,43 +22,68 @@ float n(vec2 p) {
 `;
 
 const SURFACE = NOISE + `
+uniform float turn,arrival;
 vec3 surgeAt(vec3 pos, float t, float time, float bias, vec2 home) {
-  if (t <= 0. || t >= 4.44) return pos;
-  float rise = smoothstep(0., 2.16, t);
-  float collapse = smoothstep(2.5, 4.44, t);
-  vec2 q = pos.xz - home - vec2(bias * (1. - .82 * rise) - .45, -.76);
+  if (t <= 0. || t >= 4.74) return pos;
+  float rise = smoothstep(.0, 2.08, t);
+  float collapse = smoothstep(2.67, 4.72, t);
+  vec2 q = pos.xz - home - vec2(bias * (1. - .81 * rise) - .45, -.76);
   if (dot(q, q) > 625.) return pos;
-  // 两股浪沿着笔迹偏向的方向汇拢。高处偏向一侧，薄沿先向外翻，最后散成水脚。
-  float lean = clamp(.24 * bias - .26, -.74, .64);
-  float curl = n(q * .23 - vec2(.38, .14) * time) - .5;
-  float crossSea = n(q * vec2(.48,.27) + vec2(.21,-.32) * time) - .5;
-  float r = length(q * vec2(.91, 1.18)) + .95 * curl + .47 * crossSea;
+  float lean = clamp(.127*bias+.55*turn-.14,-.92,.92);
   vec2 dir = q / max(.25, length(q));
-  float side = dir.x * lean - .32 * dir.y;
-  float breakAt = t - .21 * side + .26 * curl + .085 * crossSea;
-  float tear = smoothstep(2.44, 3.91, breakAt);
-  float foot = 7.9 + rise * 3.3 + 4.8 * collapse;
-  float core = 1. - smoothstep(.2 + 2.4 * rise, foot + 1.6, r);
-  float fold = sin(q.x * .87 - .83 * t + curl * 2.1) + .63 * cos(q.y * .74 + q.x * .48 + t);
-  float crest = exp(-pow(abs((r - foot + 4.6 + .42 * fold) * .86), 2.));
-  float surge = rise * (1. - tear * .93) * (1. - collapse);
-  // 最高的那一股水向左扑，另外一股在中途失去支撑。两道波保留不同的起落时间。
-  float roll = smoothstep(-1., 5., q.x + .76*fold - .48*bias);
-  float wall = surge * (core * (13.45 + 1.39 * curl + .91 * crossSea + .73 * fold
-      + .38 * q.x * lean - .19 * r * (1. - rise) - roll * (1.22 + 1.76 * smoothstep(1.72, 2.48, t)))
-    + crest * (1.21 + .67 * fold) * rise);
-  // 回水遇到不同方向的浅滩，分成先后两道裙边。中间留出一段较早退下去的缺口。
+  vec2 shear = vec2(.47+.45*turn,.35);
+  float curl = n(q * .28 - shear * time) - .5;
+  float crossSea = n(q * vec2(.52,.39) + vec2(.23,-.32) * time) - .5;
+  float chop = n(q * vec2(1.43,1.24) - vec2(.677,-.35) * time) - .5;
+  float r = length(q * vec2(.92, 1.145)) + .88*curl + .49*crossSea;
+  // 薄的上沿向受推的一侧翻。左右岸与面前这股浪各有来路，最快的一道沿着缺口先落。
+  float flow = .17+.74*turn;
+  float skew = clamp(q.x*.174,-1.,1.);
+  float side = skew*flow+.25*clamp(q.y*.285,-1.,1.);
+  float pin = exp(-.37*abs(q.x+1.4-3.7*flow-.16*q.y));
+  float age = t+.51*side+.18*crossSea+.21*curl+.27*pin;
+  float tear = smoothstep(2.51,3.94,age);
+  float foot = 7.64 + rise * 3.7 + 5.31 * collapse;
+  float core = 1. - smoothstep(.61 + 1.69 * rise, foot+1.5, r);
+  float fold = sin(q.x*.67 - 1.073*t + curl*1.67) + .71*cos(q.y*.825 + q.x*.461+.953*t);
+  float summit = r-foot+5.36+.52*fold;
+  float crest = exp(-summit*summit*.589);
+  float surge = rise * (1. - .93*tear) * (1. - collapse);
+  float run = smoothstep(1.06,2.42,age)*(1.-smoothstep(2.72,3.79,age));
+  float mass = 13.19+.87*(arrival-.67);
+  float wall = surge*(core*(mass+1.67*curl+.891*crossSea+.63*fold
+     -.47*skew-1.86*side*rise-.19*r*(1.-rise)) + crest*(.86+.48*fold)*rise);
+  // 合浪之前两道斜的波前先经过倒影。水向中心挤，沿面前这一侧卷过来。
+  float intake = smoothstep(0.,.22,t)*(1.-smoothstep(.59,1.51,t));
+  float intakeR = r-10.3+t*6.1+.52*fold;
+  float lead = exp(-1.62*abs(intakeR))-.32*exp(-.81*abs(intakeR-1.52));
+  float lip = smoothstep(.58,1.44,t)*(1.-smoothstep(3.38,4.36,t));
+  float fleck = smoothstep(.18,.91,.51+.71*crossSea+.41*curl+.112*fold);
+  float spray = (1.-tear*.77)*run*lip*crest;
+  float rake = sin(1.3*q.x+.46*q.y-time*2.88+3.*chop);
+  pos.y += intake*.59*lead;
+  // 弯回去的脊和肩下收窄的凹口相接。让上沿能遮住自身和后面的飞沫。
+  float heel = summit-1.63;
+  float rib = exp(-.81*heel*heel);
+  float foldOut = smoothstep(-.274,.56,dir.y+.61*skew*flow);
+  float over = ((.56+.51*fleck+.49*chop)*crest-.67*rib)*(.28+.72*foldOut);
+  pos.xz += surge*(dir*(over*run+.181*fold) + shear*(.83*run*crest));
+  pos.xz += vec2(.81*turn,.57)*spray*(.69+.37*crossSea);
+  pos.xz += vec2(lean*.145-.048*rise,.080)*wall;
+  pos.xz += dir*intake*lead*(-.331);
+  pos.y += wall+.72*spray*(.93*chop+.39*rake+.59*fleck)
+           +.49*lip*surge*core*chop;
+  // 退水分两道，中间的缺口先落成扇面。落下的水把外圈往前再推一次。
   float spur = .52*sin(2.68*dir.x+1.77*dir.y) + .34*cos(5.2*dir.x-3.39*dir.y) + .61*curl;
-  float rim = r - foot + .72 + .29*fold + tear*(.96*spur+.48*crossSea);
-  float skirt = exp(-abs(rim) * .94);
+  float rim = r-foot+.72+.29*fold+tear*(.96*spur+.48*crossSea);
+  float skirt = exp(-abs(rim)*.94);
   float shallows = smoothstep(-.14,.63,spur-.2*fold);
   float split = tear*rise*(1.-collapse);
   float second = exp(-abs(rim+2.3-.69*spur)*1.56)*split;
-  pos.y += second * (.32+.41*shallows);
-  pos.xz += split*dir*(.83*skirt*shallows + .18*second);
-  pos.xz += dir * surge * (1.13 * crest + .31 * fold);
-  pos.xz += vec2(lean * .16 - .105*rise, .103) * wall;
-  pos.y += wall + skirt * rise * (1. - collapse) * (.86 + .41 * fold + (1.78 * shallows + .21) * tear) * (1. - .49*tear*(1.-shallows));
+  float fan = split*exp(-.62*abs(summit+1.5*spur))*pin;
+  pos.y += second*(.33+.47*shallows)+(.54+.47*chop)*fan;
+  pos.xz += split*dir*(1.04*skirt*shallows+.18*second)+vec2(.77*flow,2.08)*fan;
+  pos.y += skirt*rise*(1.-collapse)*(.67+.31*fold+(1.77*shallows+.31+.46*chop)*tear)*(1.-.42*tear*(1.-shallows));
   return pos;
 }`;
 
@@ -109,7 +135,7 @@ varying vec2 foamFront;
 uniform sampler2D reflection, through, field, paint, trail;
 uniform float penned;
 uniform vec2 resolution, home;
-uniform float time, horizon, sunX, sunGlow, emergence, raw, glimpse;
+uniform float time, horizon, sunX, sunGlow, emergence, raw, glimpse,turn;
 uniform vec2 breach;
 void main() {
   vec2 uv = gl_FragCoord.xy / resolution;
@@ -191,34 +217,41 @@ void main() {
     col = mix(col, still, (.9 + .079 * shaft) * reveal);
   }
   // 厚水吃掉暖色，薄处留下背光。笔触随表面倾角从横向反光转成下淌的水丝。
-  if (world.y > .012 && emergence > .001 && emergence < 4.5) {
+  if (world.y > .012 && emergence > .001 && emergence < 4.74) {
     float y = world.y;
-    float drain = smoothstep(2.3, 3.97, emergence);
-    vec2 flow = vec2(p.x + .21 * p.y, y + emergence * 2.05 + 1.9 * drain);
+    float drift=(p.x-home.x)*.09;
+    float drain = smoothstep(2.36,3.95,emergence+drift*(.14+.48*turn));
+    // 沿速度积分，最高点附近短暂停一下，避免退水一开始纹理突然加速滑过表面。
+    float phase=clamp((emergence-1.13)/1.53,.0,1.);
+    float slip=-1.83*emergence+2.62*(1.53*phase*phase*phase*(1.-.5*phase)+max(0.,emergence-2.66));
+    vec2 flow = vec2(p.x+.127*p.y-.091*turn*y-.411*drain, y+slip+4.49*drain);
     float vein = n(flow * vec2(.81, .43) + .24 * b) - .5;
     vec3 run = texture2D(paint, vec2(flow.y * .084, (flow.x + .35 * vein) * .138)).rgb;
-    float ribbon = (run.r - .5) + .42 * vein;
+    float change=smoothstep(2.09,3.02,emergence);
+    float slopeNoise=n(flow*vec2(.79,1.43)+vec2(time*.29,-time*.49));
+    float ribbon = (run.r-.49)+.42*vein+.14*(slopeNoise-.44);
     vec3 norm = normalize(slope + vec3(.22 * ribbon, .062 * run.g, .062 * b));
     float incidence = abs(dot(norm, view));
     float rim = pow(clamp(1. - incidence, 0., 1.), 3.);
-    float lift = smoothstep(.12, 3.2, y);
+    float lift = smoothstep(.42, 4.4, y);
     float lip = smoothstep(.42,.94, norm.y) * lift;
     float light = clamp(.46 + .42 * norm.x + .27 * norm.y + .42 * ribbon, 0., 1.);
     // 折射只用主镜头的景深关系。低处的窗先辨认出来，水退时纹理逐渐与实体对齐。
     float early = smoothstep(.19, 1.7, emergence);
-    float reveal = mix(.045 + .34 * early, .84, smoothstep(1.35, 3.56, emergence));
-    vec2 lens = vec2(.046 * norm.x + .035 * ribbon, .031 * norm.y + .023 * vein);
+    float reveal = mix(.01+.242*early,.92,smoothstep(1.43,3.48,emergence));
+    reveal*=.86+.14*smoothstep(.27,.91,slopeNoise+.29*ribbon)+.14*drain;
+    vec2 lens = vec2(.041*norm.x+.026*ribbon,.039*norm.y+.029*vein+.012*(slopeNoise-.51));
     lens.x *= resolution.y / resolution.x;
     vec2 sampleAt = uv + (lens + .44 * offset) * (1. - .9 * drain) * smoothstep(.015, .91, y);
     vec3 room = texture2D(through, clamp(sampleAt, .001, .999)).rgb;
     vec3 transmission = mix(vec3(.31,.71,.85), vec3(1.), .19 + .75 * drain);
     vec3 shade = mix(vec3(.003,.018,.043), vec3(.012,.198,.219), light * light);
-    vec3 veil = mix(shade, room * transmission, reveal * (1. - .68 * rim));
+    vec3 veil = mix(shade, room * transmission, min(.964,reveal * (1. - .68 * rim)));
     // 暖窗和落日会穿透水体。只让最薄的一层水和断开的水脊吃满光。
     float amber = smoothstep(.07, .64, room.r - room.b);
-    veil += room * vec3(.51, .29, .1) * amber * early * (1. - drain);
+    veil += room * vec3(.62,.32,.11)*amber*early*(1.-drain)*(.63+.37*smoothstep(-.39,.14,ribbon));
     float broken = smoothstep(.22,.78,run.g + .55 * ribbon);
-    float fringe = rim * (.24 + .83 * broken) + lip * (.11 + .47 * broken);
+    float fringe = rim * (.12+.67*broken)+lip*(.053+.33*broken);
     float cut = smoothstep(.25,.64, run.b + .26 * run.g);
     vec3 glint = mix(vec3(.15,.37,.43), vec3(.91,.65,.34), light * light);
     float arc = max(0., dot(norm, normalize(vec3(.49, .46, .74))));
@@ -229,11 +262,30 @@ void main() {
     veil += vec3(.073,.189,.198) * smoothstep(.28,.8, rim) * (1. - .78 * drain);
     veil += ref * (.09 + .24 * rim);
     // 透光的脊断成几段，退去的薄水留下朝外走的泡沫，深处仍能认出那扇窗。
-    float crest = smoothstep(.52,.91, rim + .21*lip) * (.19 + .81*light);
+    float crest = smoothstep(.47,.89,rim+.23*lip)*(.17+.69*light);
     float churning = smoothstep(.31,.82, run.g + .58*run.b + .31*vein + .12*comb.b);
     float edge = (1. - smoothstep(.11,.95,y)) * smoothstep(.38,1., drain) * smoothstep(.02,.29,y);
-    veil += vec3(.41,.62,.64) * (crest * (.21 + .74*churning) + edge * .71 * churning);
-    col = mix(col, veil, smoothstep(.015, .78, y) * (1. - smoothstep(4., 4.45, emergence)));
+    // 泡沫只在折回来的浪尖成绺。粗、细两层随水体漂移，水腰保持干净。
+    float crown=lift*(.63*lip+.364*rim)*smoothstep(.51,.88,.5*run.r+run.g+.387*slopeNoise+.232*vein);
+    float fold=smoothstep(.1,.79,-norm.y)*lift*smoothstep(.11,.65,run.g+.29*run.b);
+    float grain=n(flow*vec2(13.8,5.13)+slopeNoise*1.3);
+    float bubble=smoothstep(.28,.69,grain+.21*run.g-.18*vein);
+    float breaking=crown*(.11+.57*bubble)+.12*fold*bubble;
+    veil+=vec3(.41,.62,.64)*(crest*(.09+.65*churning)+edge*.71*churning);
+    veil+=vec3(.46,.81,.89)*breaking*(.59+.4*change);
+    veil+=vec3(.059,.094,.113)*lip*grain*(.26+.49*breaking);
+    // 漫过最高点的水比背后的深水更薄，碎光随着浪尖移动。
+    float line=exp(-9.32*abs(.17+norm.y+.08*grain))*.79*lift;
+    veil+=vec3(.19,.37,.438)*line*(.42+.53*bubble)*(.41+.51*light);
+    // 用灰蓝与碎金分开背光和迎光。收缩高处的斑块，把笔触拉成不断被水打破的横纹。
+    float crestFoam=smoothstep(.34,.87,run.g+.18*grain+.21*ribbon+.2*rim);
+    vec3 skip=texture2D(paint,vec2(.061*flow.x,.206*(y+.39*vein-.47*change)+.195*slip)).rgb;
+    float streak=smoothstep(.42,.94,skip.g+.51*skip.b+crestFoam*.33);
+    float belt=lift*smoothstep(.11,.53,abs(norm.y)+.49*rim);
+    vec3 stroke=mix(vec3(.09,.424,.51),vec3(.83,.67,.358),smoothstep(.41,.92,light));
+    veil+=stroke*streak*belt*(.18+.31*rim);
+    veil+=vec3(.118,.264,.283)*crestFoam*pow(lift,1.4)*(.23+.63*rim);
+    col = mix(col, veil, smoothstep(.015, .78, y) * (1. - smoothstep(4.16, 4.72, emergence)));
   }
   float froth = smoothstep(.1,.49, b + .56*tooth + .64*bristle + .28*fleck);
   float foam = .15 + .52*froth + .33*smoothstep(.31,.75, wash.b + comb.g);
@@ -260,14 +312,14 @@ void main() {
 
 // 破浪分两次。水脊先向外抛，裙边撞回湖面再溅起来。每束的起点、出射时刻和折射共用水丘曲面。
 // 速度按脱离的那一刻算，之后只受重力。直接定帧和逐帧走到同一秒时没有粒子缓存要补算。
-function spray(scene, { time, emergence, home, bias, resolution }, lite) {
+function spray(scene, { time, emergence, home, bias, resolution, turn, arrival }, lite) {
   const rng = random(3561), points = [], birth = [];
-  const clusters = lite ? 74 : 143;
+  const clusters = lite ? 132 : 253;
   for (let j = 0; j < clusters; j++) {
     const upper = j % 5 < 3;
     const angle = -1.08 + 5.31*rng();
-    const start = upper ? 1.36 + 1.68*rng() : 3.47 + 1.15*rng();
-    const reach = upper ? 5.87 + 2.11*rng() : 9.11 + 4.31*rng();
+    const start = upper ? 1.27 + 1.65*rng() : 3.47 + 1.15*rng();
+    const reach = upper ? 4.39 + 2.14*rng() : 9.11 + 4.31*rng();
     const power = .64 + .53*rng();
     for (let k = 0; k < 19; k++) {
       const a = angle + (rng() - .5) * (upper ? .109 : .235);
@@ -280,7 +332,7 @@ function spray(scene, { time, emergence, home, bias, resolution }, lite) {
   g.setAttribute('position', new T.Float32BufferAttribute(points,3));
   g.setAttribute('birth', new T.Float32BufferAttribute(birth,4));
   const m = new T.ShaderMaterial({
-    uniforms: { time, emergence, home, bias, resolution }, transparent: true, depthWrite: false,
+    uniforms: { time, emergence, home, bias, resolution, turn, arrival }, transparent: true, depthWrite: false,
     vertexShader: SURFACE + `
       uniform float time, emergence, bias;
       uniform vec2 home, resolution;
@@ -310,13 +362,13 @@ function spray(scene, { time, emergence, home, bias, resolution }, lite) {
         vec4 mv = viewMatrix * vec4(pos,1.);
         vec2 screen = v.xy - v.z * mv.xy / min(-.1, mv.z);
         axis = normalize(screen + vec2(.001, 0.));
-        float fade = smoothstep(.0,.113,age) * (1. - smoothstep(1.01,1.74,age)) * smoothstep(.02,.33,pos.y);
-        float size = .018 + .053*birth.w*birth.w;
+        float fade = smoothstep(.0,.066,age) * (1. - smoothstep(1.01,1.74,age)) * smoothstep(.02,.33,pos.y);
+        float size = .023+.077*birth.w*birth.w;
         float px = size * resolution.y * projectionMatrix[1][1] / max(1.,-2.*mv.z);
         float sparkle = sin(age*9.1 + 113.*birth.z);
         drop = vec4(fade * min(1.,px*1.23) * (.49+.27*sparkle), .13 * length(screen), birth.z, position.y);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp(px * (1.+drop.y), 1., 11.);
+        gl_PointSize=clamp(px*(1.+drop.y),1.,15.);
       }`,
     fragmentShader: `
       varying vec4 drop;
@@ -342,10 +394,10 @@ function spray(scene, { time, emergence, home, bias, resolution }, lite) {
 
 // 中间密、四周疏的网格：城堡附近细，远处粗，一直铺到地平线
 function grid(lite) {
-  const steps = lite ? 144 : 224;
+  const steps = lite ? 152 : 236;
   const geometry = new T.PlaneGeometry(2, 2, steps, steps);
   const a = geometry.attributes.position;
-  const span = (x) => x * 26 + Math.sign(x) * 380 * Math.pow(Math.abs(x), 24);
+  const span=x=>x*(18.3+6.71*x*x)+Math.sign(x)*380*Math.pow(Math.abs(x),24);
   for (let i = 0; i < a.count; i++) a.setXY(i, span(a.getX(i)), span(a.getY(i)));
   return geometry;
 }
@@ -361,7 +413,7 @@ export function createWater(ctx, { backdrop, castle, trace }) {
   const twin = camera.clone();
   const size = new T.Vector2(), forward = V();
   const home = castle.offset;
-  const waves = basin();
+  const waves = basin(castle.update.contacts);
   waves.advance(3.2);   // 先把网格打包成静水：贴图刚建时全是 0，着色器会当成处处陡坡，湖面发白、倒影错位
   const field = new T.DataTexture(waves.image, cells, cells);
   field.minFilter = field.magFilter = T.LinearFilter;
@@ -382,6 +434,7 @@ export function createWater(ctx, { backdrop, castle, trace }) {
     glimpse: { value: 0 },
     breach: { value: new T.Vector2() },
     bias: { value: 0 },
+    turn:{value:0},arrival:{value:0},
     home: { value: new T.Vector2(home.x, home.z) },
     raw: { value: new URLSearchParams(location.search).get('water') === 'raw' ? 1 : 0 },
   };
@@ -393,6 +446,7 @@ export function createWater(ctx, { backdrop, castle, trace }) {
   surface.frustumCulled = false;
   scene.add(surface);
   const plume = spray(scene, uniforms, quality.detail > 0);
+  const sheets=breakers(scene,uniforms,SURFACE,quality.detail>0);
 
   return {
     surface,
@@ -415,8 +469,8 @@ export function createWater(ctx, { backdrop, castle, trace }) {
       waves.impulse(x - home.x, z - home.z, amount, radius);
     },
     // 水花按路程落下，连续移动时横向带动一片水。振幅和离散半径使用场景单位与网格格数。
-    sweep(x,z) {
-      waves.impulse(x - home.x, z - home.z, .49, 3.58);
+    sweep(x,z,dx,dz) {
+      waves.sweep(x - home.x, z - home.z, dx,dz);
     },
     clear() { waves.clear(); },
     ripple(dt) {
@@ -441,6 +495,8 @@ export function createWater(ctx, { backdrop, castle, trace }) {
     advance(simTime) {
       const state = waves.advance(simTime);
       uniforms.bias.value = state.bias;
+      uniforms.turn.value = state.turn;
+      uniforms.arrival.value = state.fall;
       if (state.changed) field.needsUpdate = true;
       return state;
     },
@@ -475,9 +531,9 @@ export function createWater(ctx, { backdrop, castle, trace }) {
       twin.lookAt(forward.add(twin.position));
       twin.updateMatrixWorld(true);
       backdrop.aim(twin);
-      plume.visible = false;
+      sheets.visible=plume.visible=false;
       surface.visible = false;
-      castle.group.visible = true;
+      castle.show();
       renderer.setRenderTarget(target);
       renderer.render(scene, twin);
       renderer.setRenderTarget(null);
@@ -488,7 +544,7 @@ export function createWater(ctx, { backdrop, castle, trace }) {
         renderer.setRenderTarget(through);
         renderer.render(below.scene, camera);
         renderer.setRenderTarget(null);
-      } else if (emergence > 0.001 && emergence < 4.5) {
+      } else if (emergence > 0.001 && emergence < 4.74) {
         const mask = camera.layers.mask;
         camera.layers.set(1);
         try {
@@ -500,12 +556,14 @@ export function createWater(ctx, { backdrop, castle, trace }) {
         }
       }
       // 主画面里，城堡在水丘破开之后才露出来
-      castle.group.visible = emergence >= 2.46;
+      castle.show(emergence,uniforms.turn.value);
       surface.visible = true;
-      plume.visible = emergence > 1.35 && emergence < 5.8;
+      plume.visible = emergence > 1.28 && emergence < 5.8;
+      sheets.visible = emergence>1.11 && emergence<5.52;
     },
     dispose() {
-      scene.remove(surface, plume);
+      scene.remove(surface, plume,sheets);
+      sheets.geometry.dispose();sheets.material.dispose();
       plume.geometry.dispose();
       plume.material.dispose();
       surface.geometry.dispose();

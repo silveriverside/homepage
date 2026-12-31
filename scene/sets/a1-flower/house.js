@@ -3,6 +3,7 @@
 // 沿用整座建筑。第一间屋子用真窗洞和内墙，窗扇由穿堂风推动。
 import * as T from 'three';
 import { sill, windBell } from './sill.js';
+import { cascades } from './cascades.js';
 import { createFoliage } from './foliage.js';
 import { Batch, V, random, lamp, smooth, TAU } from '../../lib/geometry.js';
 
@@ -165,7 +166,7 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
   const rng = random(402);
   const foliage = createFoliage(lite);
   const drain={value:0};
-  const lips = [];
+  const lips = [],crown=[];
   const stone=surface(drain),tile=surface(drain,true);
   const glass = new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
   glass.onBeforeCompile=shader=>{
@@ -812,6 +813,9 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
     tree(4.3,5.18,-1.8,.81,-1);
     // 从两边房间通往中间的细桥，让高处仍看得见最早的屋子。
     const span = u=>V(-1.4+5.49*u,5.49-.33*u-.65*Math.sin(u*Math.PI),-1.76);
+    for(const x of [.06,.19,.43,.53,.62,.71,.816,.861]){
+      crown.push({at:d=>span(x+d/5.49).add(V(0,0,.465)),width:.129+.11*x,drop:1.33+.61*x,tilt:.13*x});
+    }
     for(let i=0;i<32;i++) {
       const a=span(i/32), b=span((i+1)/32);
       wall.beam(wood,a,b,.15,.82);
@@ -877,6 +881,12 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
         vines(p.x,p.y,p.z,1,.98);
       }
     }
+    // 只有前沿外挑的一段会在空中垂水。不同破口有不同的宽度和落差。
+    for(const [j,w,drop] of [[25,.54,3.47],[31,.26,3.67],[37,.59,4.34],[43,.27,3.78],
+      [47,.21,1.69],[58,.47,3.23],[62,.232,4.68],[65,.51,4.371],[71,.375,3.76],[78,.48,3.56],[86,.28,1.91]]) {
+      const center=j/n;
+      crown.push({at:d=>arc(center+d/24,7.613,.787),width:w,drop,tilt:Math.sin(center*9.3)*.39});
+    }
     // 高处的望台偏向一边，收尾留低。
     hall(-4.69,8.84,-1.9,1.69,2.29,1.54,1,sand,.61);
     wall.box(gold,-4.68,11.89,-1.88,.043,2.1,.05);
@@ -886,17 +896,18 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
       wall.face(0xc73e21,pos(i/31,0),pos(i/31,1),pos((i+1)/31,1),pos((i+1)/31,0));
     }
   });
-  // 门可以不要：主线里进城堡走窗（2026-12-29 用户裁决取消进城堡时的门）
+  // 2026-12-29，入口改为旧窗。拱下仍留一扇关着的门。
   const stir = foliage.finish(scene);
   const open=withGate ? gate(scene,stone) : ()=>{};
   const runoff = eaveWater(scene, lips, lite);
+  const hanging = cascades(scene, lips, crown, lite);
   const cold=new T.Color(0x597783);
   // 从下面看，只有最早那扇窗里有灯。其余的暮色沿着退水逐渐亮起来。
   const lanterns = [], white = new T.Color(0xffffff), evening = new T.Color(0x0c1d2b);
   scene.traverse(obj => {
     if (obj.isSprite && obj !== sillGlow) lanterns.push([obj.material, obj.material.opacity]);
   });
-  return (progress,push,time,openedAt,air=0,inside=false,motion=1)=>{
+  const update=(progress,push,time,openedAt,air=0,inside=false,motion=1,turn=0)=>{
     swingBell(time,air,inside,motion);
     stir(time,inside);
     bowl.visible = !inside;
@@ -911,8 +922,11 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
     wetGlass.value = Math.max(0,progress-2.46);
     drain.value=Math.max(0,progress-2.46);
     runoff(progress, inside);
+    hanging(progress,turn,inside);
     open(push,time,openedAt);
   };
+  update.contacts=hanging.contacts;
+  return update;
 }
 
 // 两扇旧木门沿拱洞里的立轴转动。门环、铜箍和门钉与门板共用转轴。

@@ -40,14 +40,24 @@ export function createCastle(ctx) {
   renderer.shadowMap.enabled=true;
   // 水面以下不画：主画面里城堡从水里出来，倒影那一遍也不会拍到水下的部分
   const plane = new T.Plane(new T.Vector3(0, 1, 0), 0);
+  // 只对主镜头扫过一条略斜的露出线。先看见哪侧的屋顶跟着水势变化。
+  // 倒影、静态阴影和水中折射始终看完整的屋子。
+  const cut = new T.Plane(new T.Vector3(0,1,0),80);
   const materials = new Set();
   home.traverse((object) => {
     if (!object.material) return;
-    object.material.clippingPlanes = [plane];
+    object.material.clippingPlanes = [plane,cut];
     materials.add(object.material);
   });
   return {
     group: home,
+    show(t=5,turn=0) {
+      const j=T.MathUtils.smoothstep(t,2.285,3.119);
+      const slope=turn*.43+.097;
+      cut.normal.set(slope,1,0).normalize();
+      cut.constant=(j>=1 ? 80 : 26.7*j-17.7-slope*OFFSET.x)*cut.normal.y;
+      home.visible=t>=2.46;
+    },
     offset: OFFSET,
     // 最早那扇窗的世界坐标：导引的种子悬在它的倒影上方，飞进城堡时也飞向它
     window: HERO.clone().add(OFFSET),

@@ -70,7 +70,7 @@ export function create(ctx) {
   const breach = new T.Vector2(2.1, 18.6);
   const destination = breach.clone(), resting = breach.clone(), openingAt = breach.clone();
   let glimpse = 0, openedAt = null, lastTouch = -10, response = 0;
-  let crestSide = 0, crestAt = null, lakeAt = null, lifted = 0, emergence = 0, energy = 0, peak = 0, drawing = false, lastPoint = null;
+  let strikes=0,knock=0,crestSide = 0, roll = 0, arrival = 0, crestAt = null, lakeAt = null, lifted = 0, emergence = 0, energy = 0, peak = 0, drawing = false, lastPoint = null;
   const exit = { lead: null, kept: flower.kept, released: 0, total: SEEDS, guide: null, window: castle.window.clone(), emergence: 0, castle: false, stroke: 0 };
 
   function aim(info) {
@@ -111,7 +111,7 @@ export function create(ctx) {
           T.MathUtils.lerp(from.now,tip.now,v));
         if (ink) wetAt = t;
         // 连续推水会带动更宽的波前。起笔处仍是小涟漪，回波能否赶上由网格传播决定。
-        water.sweep(pen.x,pen.z);
+        water.sweep(pen.x,pen.z,spacing*(p.x-from.p.x)/length,spacing*(p.z-from.p.z)/length);
       }
       untilNext -= length;
     }
@@ -141,9 +141,9 @@ export function create(ctx) {
   // 每粒种子离开后的去处：多数留在湖面上空或落到水里，少数随风飘走；带微光的那粒去当导引
   function planFor(i, when) {
     if (i === flower.lead) return { mode: MODE.guide };
-    const roll = rng();
-    if (roll < .38) return { mode: MODE.hover, rest: V(-1 + rng() * 7.5, 1 + rng() * 2.2, 14.5 + rng() * 7.5), radius: .7 + rng() * 1.5 };
-    if (roll < .66) {
+    const choice = rng();
+    if (choice < .38) return { mode: MODE.hover, rest: V(-1 + rng() * 7.5, 1 + rng() * 2.2, 14.5 + rng() * 7.5), radius: .7 + rng() * 1.5 };
+    if (choice < .66) {
       const rest = V(-2 + rng() * 9, 0, 11 + rng() * 10), landAge = 4.5 + rng() * 5;
       rest.y = .49 + .64 * (landAge - 4.5) / 5;
       landings.push({ i, at: when + landAge, x: rest.x, z: rest.z, done: false });
@@ -321,6 +321,10 @@ export function create(ctx) {
       if (sim.crest !== Infinity) {
         crestAt = lakeAt + sim.crest - SIM_LEAD;
         crestSide = sim.bias;
+        roll = sim.turn;
+        arrival = sim.fall;
+        strikes=sim.hit;
+        knock=sim.plan[strikes-1]?.x??0;
       }
       peak = sim.peak;
     } else {
@@ -347,12 +351,12 @@ export function create(ctx) {
 
     // 镜头：第一批种子离开、访客停手后，原地转头看向湖面；水丘起来时贴近看，水退后拉开。
     moveCamera(dt);
-    flower.update(t, hover, contact, guide, lift);
+    flower.update(t, hover, contact, guide, lift, smooth(.54,2.17,emergence));
     blades.update(t, ctx.motion);
     windStrokes.update(t, dt);
     eyes.update(t, dt, pointer, camera);
     backdrop.update(t, 1, 0);
-    castle.update(emergence, 0, t, Infinity, 0, false, ctx.motion);
+    castle.update(emergence, 0, t, Infinity, 0, false, ctx.motion,roll);
     if (env.draw) water.render(t, emergence, glimpse, breach, t - wetAt);
     handover();
   }
@@ -403,17 +407,24 @@ export function create(ctx) {
     focus.x += .32 * wide * (1 - pan);
     focus.lerp(FIRST_FOCUS, opening);
     // 合浪时从绒球的右侧经过。收回时让花稍后才进前景，不让最近的绒丝横扫弧廊。
+    // 先在低处迎住靠过来的水，再沿先破的那侧探过去。减少动效时只保留构图所需的退让。
+    const up = smooth(.08,.92,emergence)*(1-smooth(1.23,2.1,emergence));
+    const hurry = smooth(1.31,2.67,emergence)*(1-smooth(2.88,4.55,emergence));
+    eye.y -= ctx.motion*(.49*up+.23*crest);
+    eye.z -= ctx.motion*(1.01*up);
+    eye.x += ctx.motion*(.56*crestSide*up+roll*(.29*up+1.89*hurry));
+    focus.x += ctx.motion*(.26*crestSide*up+.41*roll*hurry);
     eye.x -= .22 * crest;
     eye.x += .91 * smooth(2.45,3.12,emergence) * (1.-smooth(3.27,4.84,emergence));
     eye.z += (4.21 - 3.51*wide + 3.47*(1-ctx.motion)*wide) * crest;
-    focus.y += (2.88 + wide*1.85) * crest;
+    focus.y += (3.47 + wide*1.57) * crest;
     focus.x -= .45 * crest;
     const dip = glimpse * (.45+.55*ctx.motion);
     eye.y += .39 * dip;
     focus.y -= 1.04 * dip;
     focus.x += .57 * dip;
     camera.position.copy(eye);
-    camera.fov = T.MathUtils.lerp(fovFor(camera.aspect), 48.4, opening) + 8.91 * crest * wide;
+    camera.fov = T.MathUtils.lerp(fovFor(camera.aspect), 48.4, opening) + 10.38 * crest * wide;
     camera.updateProjectionMatrix();
     camera.lookAt(focus);
 
@@ -476,6 +487,7 @@ export function create(ctx) {
       castle.group.scale.setScalar(.54);
       ctx.sun.shadow.needsUpdate=true;
       water.clear();
+      water.advance(SIM_LEAD);
       hover=0;press=null;drawing=false;
       ctx.renderer.shadowMap.enabled=true;
     }
@@ -539,7 +551,7 @@ export function create(ctx) {
     eyes.update(t, dt, pointer, camera);
     windStrokes.update(t, dt);
     backdrop.update(t, 1, 0);
-    castle.update(emergence, 0, t, Infinity, pose.air, pose.inside, ctx.motion);
+    castle.update(emergence, 0, t, Infinity, pose.air, pose.inside, ctx.motion,roll);
     // 直接寻址书房会跳过整段飞行的出画帧。窗台是书的承托，即使跳过出画也要交出来。
     castle.group.visible = true;
     water.surface.visible = pose.water;
@@ -553,13 +565,13 @@ export function create(ctx) {
     ready: backdrop.ready,
     prepare: () => water.prepare(),
     get done() { return done; },
-    sound: () => ({place:'lake',progress:t,emergence,strokes:stroke.count()}),
+    sound: () => ({place:'lake',progress:t,emergence,roll,strikes,knock,strokes:stroke.count()}),
     debug: () => ({
       t, hover, flower: CENTER.clone().project(camera).toArray(), deflection: flower.deflection, gusts, pressing: !!press, blowing: !!press?.blowing, pan,
       released: exit.released, total: SEEDS, lead: leadAt, leadAge: leadAt === null ? null : t - leadAt, done,
       modes: Array.from(flower.modes).reduce((count, mode, i) => { if (flower.isReleased(i)) count[mode]++; return count; }, [0, 0, 0, 0]),
       landed: landings.filter((l) => l.done).length, lifted, eyes: eyes.state,
-      lake: lakeAt, glimpse, breach: breach.toArray(), emergence, energy, crestSide, crestAt, peak, drawing, stroke: stroke.count(), castle: emergence >= 2.46,
+      lake: lakeAt, glimpse, breach: breach.toArray(), emergence, energy, crestSide, roll, arrival, strikes, crestAt, peak, drawing, stroke: stroke.count(), castle: emergence >= 2.46,
       exit: exit.lead && { p: exit.lead.position.toArray(), v: exit.lead.velocity.toArray() },
     }),
     dispose() {

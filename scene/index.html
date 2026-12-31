@@ -18,7 +18,7 @@
   #hud { position: fixed; left: 12px; top: 10px; margin: 0; pointer-events: none; white-space: pre;
     font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; color: #dfe7ee; opacity: .8; }
   #stage:focus { outline:none; }
-  #stage:focus-visible { outline:1px solid #fbe4b888;outline-offset:-4px; }
+  #stage:focus-visible:not([data-pointer]) { outline:1px solid #fbe4b888;outline-offset:-4px; }
   #stage.reading {cursor:pointer}
   :root { --ink:#fce4b7; --line:#f5d7a782; --night:#17131ab8; }
   button,input {color:inherit;font:inherit;}

@@ -55,7 +55,7 @@ export function soundscape(context) {
     src.connect(gain).connect(position).connect(master);
     src.start(t,offset,length);
   }
-  let previous=-1,chapter='',zone='',count=0,steps=0,hits=0;
+  let previous=-1,chapter='',zone='',count=0,steps=0,hits=0,drops=0,nextDrop=0;
   function action(what,t=context.currentTime,pitch=0) {
     if(what==='post') {
       swish(t,876,.49,.18);tone(t+.24,1477,.4,.04,.89);
@@ -74,8 +74,8 @@ export function soundscape(context) {
     }
   }
   function follow(t,s) {
-    const {place,progress,emergence=0,world,side=0,strokes=0,pace=0}=s;
-    if(chapter!==place){chapter=place;previous=-1;hits=0;steps=0;count=0;}
+    const {place,progress,emergence=0,world,side=0,strokes=0,pace=0,roll=0}=s;
+    if(chapter!==place){chapter=place;previous=-1;hits=0;steps=0;count=0;drops=0;nextDrop=0;}
     const here=at=>previous<at&&progress>=at&&progress-at<.31;
     const inside=['book','cabinet','film','coin'].includes(place);
     const hall=place==='passage',late=hall&&progress>4.41&&world!=='sg';
@@ -94,9 +94,19 @@ export function soundscape(context) {
         swish(t,421,2.87,.27);swish(t+.61,166,2.82,.36);
         hits=1;
       }
+      // 只挑错开的几颗水珠。其余的声音已经藏在一整片水落下去的底声里。
+      if(s.strikes>drops&&s.strikes<=35&&emergence>=nextDrop) {
+        const pan=Math.tanh(.26*s.knock);
+        const phase=.5+.5*Math.cos(71.1*s.strikes);
+        swish(t,918+341*phase,.24,.114,pan);
+        tone(t,339+138*phase,.104,.018,1.91,pan);
+        drops=s.strikes;
+        nextDrop=emergence+.158+.166*phase;
+      }
       if(emergence>2.56&&hits===1){
-        swish(t,196,3.47,.52);swish(t+.27,1032,2.44,.22);
-        for(let j=0;j<4;j++)sample(t+j*.28,7.66+j*.99,.94,.43,(j-1.5)*.29,.86+j*.1);
+        swish(t,196,3.47,.44,.51*roll);swish(t+.27,1032,2.44,.19,.72*roll);
+        swish(t+.51,323,2.01,.32,-.39*roll);
+        for(let j=0;j<4;j++)sample(t+j*.28,7.66+j*.99,.94,.41,(1.5-j)*.37*roll,.86+j*.1);
         hits=2;
       }
     } else if(place==='flight') {
