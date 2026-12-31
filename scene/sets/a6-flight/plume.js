@@ -1,0 +1,150 @@
+// 檐上有一小块可以贴近看的釉。瓦、鲦鱼和蝶的两层鳞共用 01 号素材的微结构。
+// 对照镜头 t、焦距、偏航、俯仰和指尖位置可直接与原件对齐。
+import * as T from 'three';
+import { V } from '../../lib/geometry.js';
+import { rehearse } from '../../shell/backstage.js';
+import { pigment, structuralColour, vertexFrame } from './pigment.js';
+import { layers, assembly, attributes, shellForm, facet } from './lamella.js';
+import { optics } from './scale-optics.js';
+
+const field=`
+uniform float u_flowT;
+float surfZ(vec2 p){
+  return 0.70*sin(0.52*p.x + 0.33*p.y + 0.6 + 0.35*u_flowT)
+       + 0.40*sin(0.28*p.x - 0.71*p.y + 1.9 - 0.28*u_flowT)
+       + 0.18*sin(1.05*p.x + 0.86*p.y + 0.3 + 0.50*u_flowT)
+       + 0.07*sin(1.83*p.x - 1.52*p.y + 2.4 - 0.60*u_flowT);
+}
+vec2 surfGrad(vec2 p){
+  vec2 g = 0.70*cos(0.52*p.x + 0.33*p.y + 0.6 + 0.35*u_flowT)*vec2(0.52, 0.33);
+  g += 0.40*cos(0.28*p.x - 0.71*p.y + 1.9 - 0.28*u_flowT)*vec2(0.28, -0.71);
+  g += 0.18*cos(1.05*p.x + 0.86*p.y + 0.3 + 0.50*u_flowT)*vec2(1.05, 0.86);
+  g += 0.07*cos(1.83*p.x - 1.52*p.y + 2.4 - 0.60*u_flowT)*vec2(1.83, -1.52);
+  return g;
+}`;
+
+function surfZ(x, y, t){
+  return 0.70*Math.sin(0.52*x + 0.33*y + 0.6 + 0.35*t)
+       + 0.40*Math.sin(0.28*x - 0.71*y + 1.9 - 0.28*t)
+       + 0.18*Math.sin(1.05*x + 0.86*y + 0.3 + 0.50*t)
+       + 0.07*Math.sin(1.83*x - 1.52*y + 2.4 - 0.60*t);
+}
+
+const vertexShader=`${attributes}
+uniform mat4 projectionMatrix,viewMatrix;
+uniform float tile;
+invariant gl_Position;
+${field}
+${vertexFrame}
+${shellForm}
+void main(){
+  // 1) 曲面局部标架：法线 + 流动方向
+  float spin = -1.570796327*tile;
+  vec2 ab = mat2(cos(spin),sin(spin),-sin(spin),cos(spin))*i_ab;
+  vec2 g = mix(surfGrad(ab),vec2(0.,-.086+.083*ab.y),tile);
+  vec3 n = normalize(vec3(-g.x, -g.y, 1.0));
+  float th = 0.32 + 0.26*sin(0.38*ab.x + 0.22*ab.y + 0.25*u_flowT) + 0.35*g.x + i_ang.y;
+  th=mix(th,.022*ab.x+i_ang.y,tile)+spin;
+  vec2 d2 = vec2(cos(th), sin(th));
+  vec3 flow = normalize(vec3(d2, dot(g, d2)));
+  vec3 ay = normalize(flow - n*dot(flow, n));
+  vec3 ax = cross(ay, n);
+  float tau = i_ang.x;
+  vec3 ay2 = ay*cos(tau) + n*sin(tau);
+  vec3 az2 = -ay*sin(tau) + n*cos(tau);
+  vec3 center = vec3(ab, mix(surfZ(ab),-.086*ab.y+.0415*ab.y*ab.y,tile)) + n*i_geo.w;
+
+  ${facet}
+  gl_Position = projectionMatrix*viewMatrix*vec4(wp,1.);
+}`;
+
+const fragmentShader=`${structuralColour}
+layout(location=0) out vec4 outColor;
+layout(location=1) out vec4 outAux;
+void main(){
+  vec3 col=pearl();
+  float fog = smoothstep(u_fog.z, u_fog.w, distance(v_ab, u_fog.xy));
+  outColor = vec4(col*(1.0 - fog), 1.0 - fog);
+  outAux = vec4(clamp((distance(v_worldPos, u_camPos) - u_focus.x)/u_focus.y, -1.0, 1.0), 0.0, 0.0, 1.0);
+}`;
+
+export function* enamel(ctx) {
+  const layer=new T.Scene(),camera=new T.PerspectiveCamera(35,1,.1,80);
+  camera.up.set(0,0,1);
+  const u={...pigment(),u_flowT:{value:0},tile:{value:0}};
+  const shared={glslVersion:T.GLSL3,uniforms:u,vertexShader,side:T.DoubleSide,blending:T.NoBlending};
+  const pass=new T.RawShaderMaterial({...shared,colorWrite:false,
+    fragmentShader:'precision highp float;void main(){}'});
+  const shell=new T.RawShaderMaterial({...shared,depthWrite:false,depthFunc:T.EqualDepth,fragmentShader});
+  const [big,small]=layers();
+  const reduced=ctx.quality.detail>0;
+  yield;
+  for(const [data,steps] of [[big,reduced?10:14],[small,reduced?5:7]]){
+    const g=assembly(data,steps);
+    for(const m of [pass,shell]){
+      const mesh=new T.Mesh(g,m);
+      mesh.renderOrder=m===pass?-1:0;
+      mesh.frustumCulled=false;
+      layer.add(mesh);
+    }
+    yield;
+  }
+  const lens=optics(ctx);
+  rehearse(ctx,layer,layer,{target:lens.scene});
+  yield;
+  yield* lens.warm();
+
+  const target=V(),pick=V(),ray=new T.Raycaster();
+  let clock=0;
+  function focus(time,options={}){
+    const {x=0,y=0,yaw=0,pitch=.68,dist=6.8,px=0,py=0,ripple=100}=options;
+    clock=time;
+    u.tile.value=options.tile??0;
+    u.u_time.value=u.u_flowT.value=time;
+    u.u_keyDir.value.set(-.45+.5*px,.30+.4*py,.84).normalize();
+    u.u_focus.value.set(dist,4.2);
+    u.u_fog.value.set(x,y,5*.72,5);
+    u.u_rippleTime.value=ripple;
+    target.set(x,y,T.MathUtils.lerp(surfZ(x,y,time),-.086*y+.0415*y*y,u.tile.value));
+    const cp=Math.cos(pitch);
+    camera.position.set(x+dist*Math.sin(yaw)*cp,y-dist*Math.cos(yaw)*cp,dist*Math.sin(pitch));
+    camera.aspect=ctx.camera.aspect;
+    camera.updateProjectionMatrix();
+    camera.lookAt(target);
+    camera.updateMatrixWorld(true);
+    u.u_camPos.value.copy(camera.position);
+  }
+  // 同 01 号素材。光标处的射线和流面相交，不能用屏幕位置替代。
+  function touch(nx,ny){
+    ray.setFromCamera({x:nx,y:ny},camera);
+    const under=d=>{
+      ray.ray.at(d,pick);
+      return pick.z<T.MathUtils.lerp(surfZ(pick.x,pick.y,clock),-.086*pick.y+.0415*pick.y*pick.y,u.tile.value);
+    };
+    let lo=0;
+    for(let d=.2;d<40;d+=.04){
+      if(under(d)){
+        let hi=d;
+        for(let i=0;i<12;i++){
+          const mid=.5*(lo+hi);
+          if(under(mid))hi=mid;else lo=mid;
+        }
+        ray.ray.at(hi,pick);
+        u.u_rippleOrigin.value.set(pick.x,pick.y);
+        return true;
+      }
+      lo=d;
+    }
+    return false;
+  }
+  return {focus,touch,layer,camera,u,
+    render(direct=false,depth=1){return lens.expose(layer,camera,clock,direct,depth);},
+    info(){return {hdr:lens.hdr,samples:lens.samples,levels:[big.length,small.length],
+      origin:u.u_rippleOrigin.value.toArray(),dist:u.u_focus.value.x};},
+    dispose(){
+      const geometries=new Set(layer.children.map(o=>o.geometry));
+      for(const g of geometries)g.dispose();
+      pass.dispose();shell.dispose();layer.clear();lens.dispose();
+    }
+  };
+}

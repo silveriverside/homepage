@@ -29,7 +29,7 @@
   #reader {position:fixed;inset:0;z-index:7;background:#080810;}
   #reader iframe {display:block;border:none;width:100%;height:100%;opacity:0;transition:opacity .42s;}
   #reader.ready iframe {opacity:1;}
-  #reader button,#advance,#audio,#write {border:1px solid transparent;background:transparent;border-radius:100px;
+  #reader button,#advance,#audio,#write,#wake {border:1px solid transparent;background:transparent;border-radius:100px;
     color:#fff1cc;font:15px/1.6 KaiTi,STKaiti,'Songti SC',serif;letter-spacing:.094em;
     text-shadow:0 1px 6px #070513,0 0 12px #150906;min-width:46px;min-height:44px;padding:8px 15px;}
   #reader button {position:absolute;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));z-index:3;background:var(--night);border-color:var(--line);}
@@ -48,7 +48,9 @@
   @media(max-height:400px){
     #reader[data-piece-name=crane] button {top:46px;}
   }
-  #advance,#audio,#write {position:fixed;bottom:max(16px,env(safe-area-inset-bottom));z-index:3;}
+  #advance,#audio,#write,#wake {position:fixed;bottom:max(16px,env(safe-area-inset-bottom));z-index:3;}
+  #wake {right:max(19px,env(safe-area-inset-right));opacity:.82;}
+  #wake:hover,#wake:focus-visible {background:var(--night);opacity:1;}
   #advance {right:max(19px,env(safe-area-inset-right));background:#100e1e66;}
   #write {left:50%;transform:translateX(-50%);background:#100e1e90;}
   #audio {left:max(12px,env(safe-area-inset-left));padding:0 7px;display:grid;place-items:center;opacity:.74}
@@ -85,6 +87,7 @@
   <button data-piece="turtle" aria-label="在烛火前翻看龟甲" hidden></button>
   <button data-piece="quantum" aria-label="走入量子场" hidden></button>
   <button id="write" hidden>寄回去</button>
+  <button id="wake" hidden aria-label="离开梦，回到风里">回到风里　↗</button>
   <button id="advance" hidden aria-label="下一间">往前　›</button>
   <button id="audio" aria-label="环境声" aria-pressed="false" title="环境声">
     <svg viewBox="0 0 34 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">

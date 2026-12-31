@@ -6,6 +6,7 @@
 //   ?at=<秒>     定帧：不带指针输入把段落时钟推进到这一刻，画一帧后停住
 //   ?set=<id>    从指定段落开始
 //   ?q=high|medium|low  指定画质档（指定后不再自动降档）
+//   ?dream=1|zhuang|hui  飞升途中靠近彩瓦。直达后面的章节不会触发
 //   ?tour=1      连续审片。普通模式在可操作的物件前留步
 //   ?hud=1       显示时间、段落、画质与帧率
 import * as T from 'three';
@@ -52,6 +53,7 @@ async function start() {
   const story = ctx.story = {
     tour: query.get('tour') === '1', seeking: false, world: 'alpha', side: 0, visited: new Set(),
     pick: query.get('pick'), note: query.get('note'), embed, frozen,
+    dream: ['1','zhuang','hui'].includes(query.get('dream'))?query.get('dream'):null,
   };
   const mounted = [];
   let active = null, nextIndex = 0, loading = null, prepared = null;

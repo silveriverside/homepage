@@ -4,6 +4,8 @@ import { V, smooth } from '../../lib/geometry.js';
 import { createStudy } from './study.js';
 import { headland } from './headland.js';
 
+import { dream } from './dream.js';
+
 export const meta = { id: 'a6-flight', title: '穿堂风' };
 const DOWN = 18.24;
 const CONTACT = 16.97;
@@ -38,6 +40,7 @@ export function prepare(ctx, previous) {
 
 export function create(ctx, prepared) {
   const { camera } = ctx;
+  const path=dream(ctx);
   const pose = { seed: V(), rotation: new T.Quaternion(), scale: 1, air: 0, others: 1, light: 1, water: true };
   const aim = V(), eye = V(), anchor = V(), steer = V(), control = V(), heading = new T.Euler();
   const projected = V(), normal = new T.Quaternion(), last = V(), foot = V(), axis = V();
@@ -102,6 +105,10 @@ export function create(ctx, prepared) {
   }
 
   function pointer(type, info) {
+    if(path.move(type,info,route)) {
+      if(type!=='move'){touch=false;control.set(0,0,0);}
+      return;
+    }
     if (type === 'down' && t >= DOWN) {
       const rays = new T.Raycaster();
       rays.setFromCamera({x:info.nx,y:info.ny},camera);
@@ -140,6 +147,8 @@ export function create(ctx, prepared) {
 
   function update(dt, env) {
     if (!active || !env.active) return;
+    path.advance(dt,route);
+    if(path.active)dt=0;
     if (t >= DOWN) {
       landed += dt;
       ctx.canvas.classList.add('reading');
@@ -214,10 +223,11 @@ export function create(ctx, prepared) {
     camera.lookAt(aim);
     camera.updateMatrixWorld();
     pose.water = !pose.inside && (t < 13 || !behindWall());
+    const visible=path.compose(route,dt,env.draw);
     // 低处的镜像相机只看见窗台的外沿，屋里的书架、书和灯由主镜头绘制。
     if (env.draw && pose.water) study.hide();
-    hill.update(route,env.draw);
-    lake.carry(dt, env.draw, pose);
+    hill.update(route,visible);
+    lake.carry(dt, visible, pose);
     study.update(t, foot, pose.seed, elapsed);
     if (landed>0) study.breeze(landed,ctx.motion);
     if (dt > 0) {
@@ -227,8 +237,9 @@ export function create(ctx, prepared) {
   }
 
   return {
-    enter, update, pointer, exit,
+    enter, update, pointer, exit, render:path.render,wheel:path.wheel,
     key(e) {
+      if(path.key(e,route))return true;
       if (e.type==='keydown' && !e.repeat && t>=DOWN && ['Space','Enter','ArrowRight'].includes(e.code)) {
         open=true;
         return true;
@@ -236,12 +247,12 @@ export function create(ctx, prepared) {
     },
     get done() { return open || ((ctx.story.tour || ctx.story.seeking) && landed>=1.35); },
     release:()=>exit.finished,
-    dispose() { study?.dispose();hill?.dispose(); },
-    resume(){hill.start();},
-    sound: () => ({place:'flight',progress:t,route}),
+    dispose() { study?.dispose();hill?.dispose();path.dispose(); },
+    resume(){hill.start();path.resume();},
+    sound: () => path.active?path.sound():({place:'flight',progress:t,route}),
     debug() {
       const point = pose.seed;
-      return { castle: lake.castle, emergence: lake.emergence, peak: lake.peak, flight: +t.toFixed(3),route, elapsed,
+      return { ...path.info(), castle: lake.castle, emergence: lake.emergence, peak: lake.peak, flight: +t.toFixed(3),route, elapsed,
         hill:hill.hill.clone().project(camera).toArray(), ring:hill.cup.clone().project(camera).toArray(),
         window:aperture.clone().project(camera).toArray(), arch:V(5.17,12.45,-1.08).project(camera).toArray(), speed, air: pose.air, scale: pose.scale, steer: steer.toArray(),
         lead: point.toArray(), projected: projected.copy(point).project(camera).toArray(), eye: camera.position.toArray(),

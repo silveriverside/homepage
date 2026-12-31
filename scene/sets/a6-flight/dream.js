@@ -1,0 +1,208 @@
+// A6 的岔路。离开和回来共用同一台摄影机、同一片瓦、同一粒种子。
+// 玻璃窗、星图的笔迹、访客选择都沿用来时那一份。
+import * as T from 'three';
+import { smooth, V } from '../../lib/geometry.js';
+import { backstage, rehearse } from '../../shell/backstage.js';
+import { enamel } from './plume.js';
+import { finial } from './finial.js';
+import { shimmer } from './shimmer.js';
+
+const threshold=8.98, flightLabel='随风绕行。轻移指尖改变种子的方向。';
+const readLabel='瓦上的光。轻点、拖动或滚轮靠近。按空格停看，按 Esc 回到风里。';
+const ease=T.MathUtils.lerp;
+const clamp=T.MathUtils.clamp;
+const ZOOM=2.47;
+export function dream(ctx){
+  const {camera,story,canvas,renderer}=ctx;
+  const queue=backstage(ctx),roof=finial(ctx);
+  const pointer=V(),motion=V(),offset=V(),look=V(),at=V();
+  const melt=shimmer(ctx);
+  const back=document.querySelector('#wake');
+  let playing=false,done=false,queued=false,waiting=null,drag=null,paused=false;
+  let t=0,clock=0,returning=null,close=0,exposure=0,scale=1,ripple=-100;
+  let pearl,discarded=false,focus=false;
+  const open=queue.add(function*(){
+    if(ctx.warming){
+      const scratch=new T.WebGLRenderTarget(1,1);
+      roof.root.visible=true;
+      try{
+        rehearse(ctx,roof.root,ctx.scene);
+        roof.screen(false);
+        rehearse(ctx,roof.root,ctx.scene,{target:scratch});
+      }finally{roof.root.visible=false;roof.screen();scratch.dispose();}
+      yield;
+    }
+    rehearse(ctx,melt.quad);
+    pearl=yield* enamel(ctx);
+    return pearl;
+  });
+
+  function setHot(value){
+    if(value===focus)return;
+    focus=value;
+    roof.change(value);
+    canvas.classList.toggle('reading',value);
+  }
+  function enter(){
+    if(playing||done||story.seeking)return;
+    t=clock=0;
+    queued=paused=false;waiting=null;drag=null;returning=null;
+    playing=true;
+    setHot(false);
+    canvas.setAttribute('aria-label',readLabel);
+    back.hidden=false;
+    story.visited.add('glaze');
+  }
+  function wake(){
+    if(!playing||returning!==null)return;
+    paused=false;drag=null;
+    returning=Math.min(t,ZOOM);
+    back.hidden=true;
+    canvas.focus({preventScroll:true});
+  }
+  back.addEventListener('click',wake);
+
+  function key(e,route){
+    if(e.type!=='keydown')return false;
+    if(!playing){
+      if(discarded)return false;
+      if(e.code==='KeyF'&&!e.repeat&&!done&&route<12.3){
+        if(route<7.36)queued=true;
+        else enter();
+        return true;
+      }
+      return false;
+    }
+    if(e.code==='Escape'){wake();return true;}
+    if(e.repeat)return false;
+    if(e.code==='Space'||e.code==='KeyP'){paused=!paused;return true;}
+    if(e.code==='Enter'){paused=false;return true;}
+    return false;
+  }
+  function move(type,p,route){
+    if(playing){
+      if(returning!==null)return true;
+      pointer.set(p.nx,p.ny,0);
+      if(type==='down'&&t>1.77)drag={...p,d:0};
+      if(type==='move'&&drag){
+        const d=2*Math.tan(Math.PI*35/360)*6.8*scale/p.h;
+        offset.x=clamp(offset.x-(p.x-drag.x)*d,-1.54,1.54);
+        offset.y=clamp(offset.y+(p.y-drag.y)*d,-1.12,1.12);
+        drag.d+=Math.hypot(p.x-drag.x,p.y-drag.y);
+        drag.x=p.x;drag.y=p.y;
+      }
+      if(type==='up'||type==='cancel'||type==='leave'){
+        if(type==='up'&&drag&&drag.d<6&&pearl?.touch(p.nx,p.ny)){
+          ripple=clock;ctx.audio.action('water');
+        }
+        if(type==='leave')pointer.set(0,0,0);
+        drag=null;
+      }
+      return true;
+    }
+    if(done||discarded||route<5.88||route>12.39){waiting=null;return false;}
+    if(type==='move'){
+      const hot=roof.hit(p);
+      setHot(hot);
+      if(waiting&&Math.hypot(p.x-waiting.x,p.y-waiting.y)>11)waiting=null;
+    }
+    if(type==='leave'||type==='cancel'){waiting=null;setHot(false);}
+    if(type==='down')waiting=roof.hit(p)?p:null;
+    if(type==='up'&&waiting){
+      const old=waiting;waiting=null;
+      if(Math.hypot(p.x-old.x,p.y-old.y)<11)enter();
+      return true;
+    }
+    return false;
+  }
+
+  function wheel(y){
+    if(!playing||t<1.96||returning!==null||story.embed)return false;
+    scale=clamp(scale*Math.exp(.0011*y),.58,1.52);return true;
+  }
+  function advance(dt,route){
+    if(!playing)return;
+    if(!paused)clock+=dt;
+    if(returning===null){
+      if(!paused&&!drag)t+=dt;
+      if(t>8.43)wake();
+    }else{
+      returning=Math.max(0,returning-dt*1.36);
+      if(returning===0){
+        playing=false;done=true;
+        canvas.setAttribute('aria-label',flightLabel);
+        pointer.set(0,0,0);
+      }
+    }
+    motion.lerp(pointer,1-Math.exp(-dt*3.));
+  }
+
+  function compose(route,dt,draw){
+    if(discarded)return draw;
+    if(!playing&&!done&&!story.seeking&&(story.dream||queued)&&route>=threshold&&route<12.3)enter();
+    if(!playing){
+      if(route>12.25||route<6.05||!roof.target()){setHot(false);if(route>12.25)waiting=null;}
+      const can=route>=6.3&&route<=12.15&&!done;
+      if(can&&canvas.dataset.view!=='tile'){
+        canvas.dataset.view='tile';canvas.setAttribute('aria-label','瓦面有一小片光。碰它或按 F 靠近。');
+      }
+      if(!can&&canvas.dataset.view==='tile'){
+        canvas.setAttribute('aria-label',flightLabel);delete canvas.dataset.view;
+      }
+      if(route>=13.44){dispose();return draw;}
+      roof.update(route,dt,0,done);
+      return draw;
+    }
+    const local=returning??t;
+    const glide=returning===null?1:smooth(1.84,ZOOM,local);
+    close=smooth(0,2.45,local);
+    exposure=smooth(1.82,ZOOM,local);
+    if(local<ZOOM){
+      // 收束视线而后靠近，横跨屋脊时略抬高，避开檐角和左楼的树梢。
+      const gaze=smooth(0,1.04,local),come=1-Math.pow(1.-smooth(.21,2.53,local),1.89);
+      at.copy(roof.aim).add(V(.11,.44,.48));
+      camera.position.lerp(at,come);
+      camera.position.y+=Math.sin(come*Math.PI)*1.46;
+      camera.getWorldDirection(look);
+      camera.lookAt(look.lerp(at.copy(roof.aim).sub(camera.position).normalize(),gaze).normalize().add(camera.position));
+      camera.fov=ease(camera.fov,33.8,close);
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld(true);
+    }
+    roof.update(route,dt,close,false);
+    if(draw&&exposure>0){
+      const slide=smooth(2.25,5.69,t)*glide,x=offset.x*glide+.25*slide,y=offset.y*glide-.35*slide;
+      const dist=ease(4.59,5.56,slide)*ease(1,scale,glide);
+      open().focus(1.81+.72*clock,{
+        x,y,dist,tile:1.-smooth(2.06,4.17,t)*glide,yaw:.13*motion.x+.14*(1-slide),pitch:1.32-.53*slide+.074*motion.y,
+        px:motion.x,py:motion.y,ripple:clock-ripple
+      });
+    }
+    return draw&&exposure<1;
+  }
+  function render(){
+    if(!playing||exposure===0){
+      if(!discarded)roof.screen();
+      renderer.render(ctx.scene,camera);
+    }else if(exposure<1){
+      const glass=melt.store();
+      const pigment=pearl.render();
+      melt.blend(glass,pigment,exposure);
+    }else pearl.render(true);
+  }
+  function dispose(){
+    if(discarded)return;
+    discarded=true;
+    back.removeEventListener('click',wake);
+    queue.close();roof.dispose();pearl?.dispose();melt.dispose();
+  }
+  return {key,move,wheel,advance,compose,render,dispose,resume:queue.start,
+    get active(){return playing;},
+    sound(){return {place:'dream',progress:t,clock};},
+    info(){return {
+      place:playing?(returning!==null?'return':t<1.96?'roof':'enamel'):'flight',dream:t,clock,queued,
+      close,exposure,paused,holding:!!drag,pan:offset.toArray(),ripple,lensScale:scale,finished:done,
+      tile:!discarded?roof.target():null,glass:playing&&pearl?pearl.info():null
+    };}
+  };
+}
