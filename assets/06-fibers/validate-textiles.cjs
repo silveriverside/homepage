@@ -145,10 +145,45 @@ function spin(s){
  }
  return {title:'绕轴转数',count:values.map(round).join(' / '),minGap:null}
 }
-const ids=[...knitting.ids,...spinning.ids]
+const crochet=require('./crochet.js')
+// 虚拟过圈面只用于测量，核对同一根线进入和返回的先后。半径小于圈头的半宽。
+function hook(s){
+  const {lines,crochet:ch}=s.model
+
+  const tag={base:'b',picked:'p',over:'O',active:'A',intermediate:'I'}
+  const expect=[null,['b','A','-A','-b'],['b','-b','p','A','-A','-p'],
+    ['b','-b','p','O','A','-A','-O','-p'],['b','-b','p','O','-O','-p','I','A','-A','-I']][ch.type]
+  const sequences=Array.from({length:ch.n},()=>[])
+  let greatest=0
+  for(const {m,j,p,kind,normal} of ch.gates){
+    const l=lines[m],a=s.p,hits=[]
+    for(let i=l.start;i<l.stop-1;i++){
+      const u=i*3
+      const q=[0,1,2].map(k=>a[u+k]-p[k])
+      const d=[0,1,2].map(k=>a[u+3+k]-p[k])
+      const A=q.reduce((x,v,k)=>x+v*normal[k],0),B=d.reduce((x,v,k)=>x+v*normal[k],0)
+      if((A<0)===(B<0))continue
+      const t=A/(A-B)
+      const dist=hypot(...q.map((v,k)=>v+(d[k]-v)*t))
+      if(dist<.252){
+        greatest=max(greatest,dist)
+        hits.push([i+t,Math.sign(B-A)])
+        if(m)sequences[j].push([i+t,(B<A?'-':'')+tag[kind]])
+      }
+    }
+    assert.deepEqual(hits.map(h=>h[1]),[1,-1],s.model.id+' 第 '+(j+1)+' 针 '+kind)
+  }
+  assert.equal(ch.gates.length,[6,15,20,25,30][ch.type])
+  if(ch.type)sequences.forEach((a,j)=>{
+    const seq=a.sort((p,q)=>p[0]-q[0]).map(pair=>pair[1])
+    assert.deepEqual(seq,expect,s.model.id+' 第 '+(j+1)+' 针的带线次序')
+  })
+  return {title:'过圈面',count:ch.gates.length,minGap:round(.252-greatest)}
+}
+const ids=[...knitting.ids,...crochet.ids,...spinning.ids]
 function check(id){
   const m=create(id),s=new Simulation(m)
-  const profile=m.spin?spin(s):knit(s)
+  const profile=m.spin?spin(s):m.crochet?hook(s):knit(s)
   for(const l of m.lines){
     assert.ok(l.cues.length>0)
     assert.ok(l.cues.every((q,j)=>q.i>=0&&q.i<l.points.length&&(!j||q.i>l.cues[j-1].i)))
@@ -167,4 +202,4 @@ if(require.main===module){
   })
   if(process.argv.includes('--json'))console.log(JSON.stringify(rows))
 }
-module.exports={knit,spin,check}
+module.exports={knit,spin,hook,check}

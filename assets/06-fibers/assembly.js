@@ -88,7 +88,34 @@ function plan(s,routes){
     return best
   }
   let duration=10
-  if(weave){
+  if(kind==='warp'){
+    // 对齐每一横列实际的圈头。经平换针时，显现过的斜线保留在布背。
+    const {rows}=s.model.knit
+    for(const [m,l] of lines.entries()){
+      const points=l.cues.map(c=>[(c.j+.735)/rows,u(m,l.start+c.i)])
+      key(m,[[0,0],...points,[1,1]])
+    }
+    for(let j=0;j<rows;j++)speak((j+.735)/rows,'第 '+(j+1)+' 横列 · '+(id==='tricot'?(j%2?'右针':'左针'):'原针'))
+    duration=rows*1.82
+  }else if(kind==='crochet'){
+    const split=.24
+    key(0,[[0,0],[split,1]])
+    key(1,[[split,0],[1,1]])
+    speak(split,'备好起针链',0,'起针链')
+    for(const e of lines[1].cues)speak(time(1,u(1,lines[1].start+e.i)),e.label,1)
+    duration=6+lines[1].cues.length*.76
+  }else if(kind==='spin'){
+    // 纤维尖端错开。短束只在各自区间内展开，连续股线按轴向进度和弧长共同参数化。
+    for(const [m,l] of lines.entries()){
+      vertical(m,.87)
+      const [a,b]=l.span||[0,1]
+      track[m].forEach(q=>q[0]=a+(b-a)*q[0])
+    }
+    for(const l of lines)for(const e of l.cues){
+      if(e.label!=='纤维束中段'&&e.label!=='芯纱沿中轴直行')speak(e.f,e.label)
+    }
+    duration=id==='wrapped-yarn'?16:11
+  }else if(weave){
     const {nx,ny}=weave
     // 先显现整架经线，往返纬线在每次过完最外侧经线后标记换向。
     const start=.128, crossings=routes[nx].filter(r=>r.other>=0&&r.other<nx)

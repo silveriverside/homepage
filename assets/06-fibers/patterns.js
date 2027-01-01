@@ -772,6 +772,11 @@ function create(id) {
   }
   const needles=typeof module!=='undefined'&&module.exports?require('./knitting.js'):root.FiberKnitting
   const spindle=typeof module!=='undefined'&&module.exports?require('./spinning.js'):root.FiberSpin
+  const hook=typeof module!=='undefined'&&module.exports?require('./crochet.js'):root.FiberCrochet
+  if(hook?.ids.includes(id)){
+    hook.crochet(model,line)
+    return model
+  }
   if(spindle?.ids.includes(id)){
     spindle.spin(model,line)
     return model

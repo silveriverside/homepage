@@ -50,6 +50,11 @@ function materialArcs(s){
 // 在装配后的标准视角识别交叉，用静长把事件固定在材料上。移动相机或拨动时不重新编号。
 function routes(s){
   const {lines,cloth,weave,poles,id,yaw,pitch}=s.model
+  // 纱路沿每针的真实材料索引标记。重合的圈头、浮线和底层延展线会出现多余的投影交点。
+  if(lines.every(l=>l.cues)){
+    const arcs=materialArcs(s)
+    return lines.map(l=>l.cues.map(({i,label})=>({t:arcs[l.start+i]/arcs[l.stop-1],label,kind:'needle',other:-1})))
+  }
   const rest=s.rest,view=rest.slice(),arcs=materialArcs(s)
   const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch)
   for(let b=0;b<rest.length;b+=3){
