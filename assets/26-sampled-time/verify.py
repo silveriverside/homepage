@@ -183,7 +183,16 @@ def extract(archive, other, folder):
 
 def embedded():
     s = (HERE/"index.html").read_text("utf-8")
-    return json.loads(s.split("const readings=")[1].split(";")[0])
+    data = json.loads(s.split("const readings=")[1].split(";")[0])
+    # 网页可直接按帧取到完整的偏移数组。复核器的源文件读取路径用查表格式。
+    # 统一到复核器格式后，逐条检查还原的帧号和全部偏移值。
+    packed = []
+    for dx, fixes in data["paths"]:
+        pair = code_pair(dx, fixes)
+        check([[i, pair[2][v]] for i, v in pair[1]] == fixes, "偏移表还原失败")
+        packed.append(pair)
+    data["paths"] = packed
+    return data
 
 
 def write_table(filename, rows, change):
