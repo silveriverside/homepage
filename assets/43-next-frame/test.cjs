@@ -113,6 +113,13 @@ async function main(){
  assert.equal(s.source.time,2403);
  assert.equal(await r.evaluate(()=>document.querySelector('#gl').clientHeight),614);
  await r.close();
+ const m=await page(b,320,280,'embed=1&labels&lens&mode=1&group=16');
+ await shot(m,'compact');
+ assert.ok(await m.evaluate(()=>document.body.scrollHeight<=innerHeight+1&&document.getElementById('reset').getBoundingClientRect().bottom<=innerHeight),'小窗底部有裁切');
+ for(let i of [0,1,3,4])await m.locator('[data-q="'+i+'"]').tap();
+ assert.equal((await frame(m)).choices,1);
+ await m.locator('#reset').tap();assert.equal((await frame(m)).answers,0);
+ await m.close();
  assert.deepEqual(errs,[]);console.log('WebGL2 本地普通与嵌入、58 次练习、4 条路径、96 个条件、窄屏与触控模拟通过。')
  }finally{await b.close()}
 }
