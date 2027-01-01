@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f6f3ec">
+  <title>线的走法 · 手作图录</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="start.css">
+  <script>if(new URLSearchParams(location.search).get("embed")==="1") document.documentElement.className="embed"</script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="turn" viewBox="0 0 24 24"><path d="M15 6c4 0 7 3 7 6 0 3-4 6-10 6s-10-3-10-6c0-3 3-5 6-6m5 9 3 3-3 3M12 2v7m0 3v1"/></symbol>
+  </defs></svg>
+  <main>
+    <header>
+      <div class="stamp"><svg viewBox="0 0 54 50" stroke-width="3.2" aria-hidden="true">
+    <path d="M7 34C-8 18 15 5 27 18L39 30C50 41 35 54 24 43L10 29"/>
+    <path d="M47 16C62 32 39 45 27 32L15 20C4 9 19-4 30 7L44 21"/>
+    <path d="M17 13l-6 6c-6 6 1 14 7 8l15-15c6-6 13 2 7 8L26 40" stroke="#f6f3ec" stroke-width="7.5"/>
+    <path d="M17 13l-6 6c-6 6 1 14 7 8l15-15c6-6 13 2 7 8L26 40" stroke="#b14a2c"/>
+  </svg><span>手作图录<span>七十件样本</span></span></div>
+      <h1>线的走法</h1>
+    </header>
+    <section aria-label="翻看样本">
+      <nav id="families" aria-label="切换类别"></nav>
+      <div class="view">
+        <div id="stage">
+          <canvas id="canvas" aria-label="拖动旋转，双击复位" tabindex="0"></canvas>
+          <img id="flat" hidden alt="">
+        </div>
+        <button id="prev" title="上一件　←" aria-label="上一件"><svg><use href="#arrow"/></svg></button>
+        <button id="next" title="下一件　→" aria-label="下一件"><svg><use href="#arrow"/></svg></button>
+      </div>
+      <div class="label">
+        <span class="num" id="num"></span>
+        <a id="item" href="index.html#stockinette" aria-live="polite"><strong id="name">纬平针</strong><span id="en">Stockinette stitch</span></a>
+        <div class="actions">
+          <button id="flip" title="翻面　F"><svg><use href="#turn"/></svg><span>翻面</span></button>
+          <a id="open" href="index.html#stockinette">试一试<svg><use href="#arrow"/></svg></a>
+        </div>
+      </div>
+      <div class="foot"><span id="kind"></span><span id="tip">拖动旋转 · 双击复位</span></div>
+    </section>
+    <nav id="paths" aria-label="选择去处">
+      <a id="play" href="index.html#stockinette"><span class="no">01</span><span class="block"><b>三维操作台</b><small>拨一拨，拉一拉，沿线看</small></span><svg><use href="#arrow"/></svg></a>
+      <a id="tie" href="tie.html#overhand"><span class="no">02</span><span class="block"><b>打结过程</b><small>从松绳到收紧，二十种打结手法</small></span><svg><use href="#arrow"/></svg></a>
+      <a id="loom" href="loom.html?courses=2&amp;measure=1#tuck"><span class="no">03</span><span class="block"><b>成圈与加捻</b><small>看针尖带线穿圈，也能撤针重算</small></span><svg><use href="#arrow"/></svg></a>
+      <a id="swatch" href="swatch.html#diamond"><span class="no">04</span><span class="block"><b>小样织图</b><small>画上下针，存一张自己的织图</small></span><svg><use href="#arrow"/></svg></a>
+      <a id="draw" href="draw.html?play=1"><span class="no">05</span><span class="block"><b>牵引对照</b><small>看绳结怎样收紧、怎样抽脱</small></span><svg><use href="#arrow"/></svg></a>
+      <a id="atlas" href="atlas.html#stockinette"><span class="no">06</span><span class="block"><b>正反面图册</b><small>翻看对照图，查原图和出处</small></span><svg><use href="#arrow"/></svg></a>
+    </nav>
+  </main>
+  <script src="three.min.js"></script>
+  <script src="catalog.js"></script>
+  <script src="knitting.js"></script>
+  <script src="crochet.js"></script>
+  <script src="spinning.js"></script>
+  <script src="patterns.js"></script>
+  <script src="mechanics.js"></script>
+  <script src="materials.js"></script>
+  <script src="ground.js"></script>
+  <script src="studio.js"></script>
+  <script src="start.js"></script>
+</body>
+</html>

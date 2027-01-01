@@ -96,7 +96,7 @@ function activePage(){
   document.title=item.name+' · 正反面对照图册'
   $('page').textContent=item.num+' / '+items.length
   $('start').href=link(item)
-  document.querySelector('.brand').href=link(item)
+  document.querySelector('.brand').href='start.html#'+item.id
   $('spread').innerHTML=plate(item)
   $('compare-'+item.id).onclick=compare
   $('spread').scrollTop=0;window.scrollTo(0,0)

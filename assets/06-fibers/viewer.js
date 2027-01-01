@@ -229,6 +229,7 @@ function select(it,changeUrl=true){
   const newGroup=!item||it.group!==item.group
   item=it;preferred[it.group]=it.n
   if(changeUrl&&location.hash.slice(1)!==it.id)history.replaceState(null,'','#'+it.id)
+  document.querySelector('a.brand').href='start.html#'+it.id
   $('openAtlas').href=$('fallbackLink').href='atlas.html#'+it.id
   $('loomLink').hidden=!it.motion
   $('loomLink').href=$('loomHelp').href='loom.html#'+(it.motion||'knit')

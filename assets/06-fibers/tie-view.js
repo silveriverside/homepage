@@ -257,6 +257,7 @@ function change(key,{play=autoplay,at=0,extract=false}={}){
   for(const b of $('grid').children)b.setAttribute('aria-current',String(b.dataset.id===item.id))
   document.title=item.name+'的打结过程 · 线的走法'
   say('name',item.name);say('english',item.en);say('number',item.num);say('type',item.type)
+  if(!window.FiberPocket)document.querySelector('a.brand').href='start.html#'+id
   $('model').href='index.html#'+id
   for(const a of ['source','finished','atlas','fallback'])$(a).href='atlas.html#'+id
   $('finished').querySelector('img').src=thumb(id)

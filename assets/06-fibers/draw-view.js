@@ -157,6 +157,7 @@ function changed(save=true){
   $('forces').setAttribute('aria-pressed',linked)
   $('kinds').setAttribute('aria-pressed',!linked)
   const [a,b]=panels
+  document.querySelector('a.brand').href='start.html#'+(FiberBook.find(params.get('from'))?.id||a.id)
   $('back').href='index.html#'+(FiberBook.find(params.get('from'))?.id||a.id)
   if(save){
     const hash=new URLSearchParams({a:a.id,b:b.id,ma:a.mu,mb:b.mu,match:linked?1:0})

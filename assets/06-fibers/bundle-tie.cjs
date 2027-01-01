@@ -182,7 +182,7 @@ function script(text){
 const data=JSON.stringify({files:content,cards}).replaceAll('<','\\u003c')
 const license='/*\n'+read('THREE-LICENSE.txt')+'\n*/\n'
 let html=read('tie.html').replace('<link rel="stylesheet" href="tie.css">',()=>'<style>\n'+read('tie.css')+style+'</style>')
-html=html.replace('<a class="brand" href="index.html">','<a class="brand" href="#overhand">')
+html=html.replace(/<a class="brand" [^>]+>/,'<a class="brand" href="#overhand">')
 html=html.replace('<script src="three.min.js">',()=>popup+'\n<script src="three.min.js">')
 html=html.replace(/<script src="([a-z.\-]+\.js)"><\/script>/g,(_,name)=>{
   const before=name==='tie-view.js'?script('('+install.toString()+')('+data+')')+'\n':''
