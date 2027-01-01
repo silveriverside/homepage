@@ -191,8 +191,16 @@ function aim(){
   const center=mix(p[1],1,pile)
   y=mix(y,center,ease((zoom-1)/.95)*.85)
   const ratio=Wd/Ht
-  const cx=quiet?.5:mobile?mix(.48,.426,pile):clamp(.55+.051/ratio,.56,.63)
-  return {height:max(height/zoom,(mobile?24:31)/ratio),cx,cy:y,yaw:side,pitch:tilt}
+  let cx=quiet?.5:mobile?mix(.48,.426,pile):clamp(.55+.051/ratio,.56,.63)
+  // 绕起的中段辫尾会扫向右边，竖屏暂时退开，待盘好再靠近。
+  const sweep=!add&&!m.free?ease((k-m.full)/.29)*(1-ease((k-m.full-.55)/.44)):0
+  let drawn=max(height/zoom,(mobile?24:31)/ratio)
+  if(sweep){
+    cx=mix(cx,mobile?.285:.525,sweep)
+    drawn=mix(drawn,max(drawn,41/ratio,39),sweep)
+    y=mix(y,-5,sweep)
+  }
+  return {height:drawn,cx,cy:y,yaw:side,pitch:tilt}
 }
 function seekView(instant=false,elapsed=.03){
   const dest=aim()
@@ -279,7 +287,7 @@ function down(e){
     if(drag?.scrub)travel(at,.34)
     drag=null;m.drag=null;focus=-1;return
   }
-  const s=steps[at],pick=moving||quiet?null:hit(x,y)
+  const s=steps[at],pick=moving||quiet||m.pin?null:hit(x,y)
   drag={id,x,y,side,tilt,...pick}
   if(!pick)return
   playing=false;focus=pick.line.id
@@ -349,9 +357,11 @@ $('speed').onclick=()=>{speed=speed===1?.5:speed===.5?.25:1;$('speed').textConte
 $('seek').oninput=e=>{playing=false;checkpoint(+e.target.value)}
 $('help').onclick=()=>{if(playing)play();$('about').showModal()}
 $('close').onclick=()=>$('about').close()
+$('photos').onclick=()=>$('gallery').showModal()
+$('shut').onclick=()=>$('gallery').close()
 $('clean').onclick=hide;$('restore').onclick=hide
 addEventListener('keydown',e=>{
-  if($('about').open||e.altKey||e.ctrlKey||e.metaKey)return
+  if($('about').open||$('gallery').open||e.altKey||e.ctrlKey||e.metaKey)return
   if(e.key==='Escape'&&quiet)hide()
   else if(e.target.tagName==='INPUT')return
   else if(e.key==='ArrowRight')next()

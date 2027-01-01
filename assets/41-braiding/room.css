@@ -74,6 +74,17 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:14px 16px;font-size:14px;line
 dt{font-weight:bold;color:var(--jade)}
 dd{margin:0}
 dialog p{color:#716d60;font-size:13px;border-top:1px solid #b3ae9d66;padding-top:16px;line-height:1.8}
+#gallery{width:780px;max-width:95vw}
+#shut{position:absolute;right:21px;top:21px}
+.photo-link{color:var(--jade);border-bottom:1px solid #9fafa2;font-size:14px;padding:4px 0}
+.photo-link svg{width:17px;height:17px}
+.photos{display:grid;grid-template-columns:1fr 1fr;gap:26px 18px}
+figure{margin:0;font-size:12px;color:var(--muted)}
+figcaption{color:var(--ink);font-size:14px;margin:9px 0 5px}
+figcaption b{display:block;margin-bottom:4px}
+figure img{display:block;object-fit:contain;background:#ece5d8;border-radius:12px;width:100%;height:clamp(175px,29vw,345px)}
+a{color:var(--jade);text-underline-offset:3px}
+#gallery p a{display:inline-block}
 #error{position:absolute;inset:25%;background:#f7f1e5;padding:3em}
 .quiet :is(header,main,aside,#guide,#status){display:none}
 .embed .logo,.embed #help{display:none}
@@ -119,6 +130,9 @@ dialog p{color:#716d60;font-size:13px;border-top:1px solid #b3ae9d66;padding-top
  aside button svg{width:19px;height:19px}
  #status{bottom:226px;font-size:12px;width:max-content}
  dialog{padding:28px 23px}
+ .photos{gap:20px 10px}
+ figcaption{font-size:13px}
+ #gallery{padding:26px 16px}
  .quiet #room{bottom:0}
  .embed header{justify-content:center}
 }

@@ -1,6 +1,6 @@
 // node check-motion.cjs。不需要渲染器。读真实节点，不读界面进度来判断换手或下落。
 const assert=require('node:assert/strict')
-const {Hair,dist,order,dt}=require('./locks.js')
+const {Hair,dist,order,dt,ease}=require('./locks.js')
 const run=(m,n)=>{while(n-->0)m.advance()}
 function errors(m){
   let max=0,total=0
@@ -19,6 +19,8 @@ function errors(m){
 for(const mode of ['classic','french','dutch']){
   const m=new Hair(mode),lines=m.all.map(l=>l.p.slice())
   const worst={max:0,total:0}
+  const crosses=new Set()
+  let minGap=Infinity
   const check=()=>{
     const stats=errors(m)
     for(const k in worst)worst[k]=Math.max(worst[k],stats[k])
@@ -29,6 +31,10 @@ for(const mode of ['classic','french','dutch']){
   for(let j=0;j<=m.full*54;j++){
     m.advance(j/54)
     const k=m.k,n=Math.floor(k)
+    check()
+    if(j/54<=m.count+1)for(const l of m.main){
+      for(let h=l.grip+1;h<l.n;h++)assert(l.p[h][1]-l.p[h-1][1]<.05,'换手时自由端反折')
+    }
     if(k>=0&&k<=m.count&&Number.isInteger(k)){
       const xs=m.main.map(l=>l.p[l.grip][0])
       assert.deepEqual([0,1,2].sort((a,b)=>xs[a]-xs[b]),order(k))
@@ -36,15 +42,34 @@ for(const mode of ['classic','french','dutch']){
     }
     if(k>0&&k<m.count&&Math.abs(k-n-.5)<.014){
       const ids=order(n),at=i=>{const L=m.main[ids[i]];return L.p[L.edge]}
+      crosses.add(n)
       const a=at(n%2?0:2),b=at(1)
       assert(Math.abs(a[0]-b[0])<.48)
       assert((a[2]-b[2])*(m.under?-1:1)>.59)
     }
   }
+  assert.equal(crosses.size,m.count)
   assert(m.feeds.every(l=>l.gather===1))
-  m.release(true);run(m,180);check()
+  for(const A of m.main)for(const B of m.main.slice(A.id+1)){
+    for(let j=9;j<A.edge-2;j++)for(let h=8;h<B.edge-2;h++)minGap=Math.min(minGap,dist(A.p[j],B.p[h]))
+  }
+  assert(minGap>.7)
+  console.log(mode,'收尾时辫身主束节点最小间距（略去束口）',minGap)
+  m.release(true);for(let i=0;i<180;i++){m.advance();check()}
   assert(Math.max(...m.main.map((l,i)=>dist(l.p[l.tape],m.main[(i+1)%3].p[m.main[(i+1)%3].tape])))<2.1)
-  assert(worst.max<.065&&worst.total<.002)
+  assert(worst.max<.012&&worst.total<.001)
+  const realTime=new Hair(mode)
+  let least=1
+  for(let tick=0;tick<90*(m.count+1);tick++){
+    const u=tick/90,k=Math.floor(u)
+    realTime.advance(k+ease(u-k))
+    for(const l of realTime.main){
+      const total=(l.n-1-l.grip)*l.r
+      if(total>0)least=Math.min(least,(l.p[l.grip][1]-l.p.at(-1)[1])/total)
+    }
+  }
+  assert(least>.93,'换手期间发梢过度缩聚')
+  console.log('每手一秒，握点以下自然垂高与对应静长的最小比值',least)
   console.log(mode,m.count,'手',m.all.length,'绺，检查点最大相对误差',worst)
 }
 const bun=new Hair()

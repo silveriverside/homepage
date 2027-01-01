@@ -52,6 +52,12 @@ async function exercise(browser,mobile){
   await wait(0)
   assert(await page.locator('#mirror').evaluate(c=>!!c.getContext('webgl2')))
   await shot('start')
+  if(!mobile){
+    await click('#help');await click('#photos')
+    assert.equal(await page.locator('#gallery img').evaluateAll(img=>img.filter(i=>i.naturalWidth>100).length),4)
+    await shot('gallery')
+    await click('#shut');await click('#close')
+  }
   await tap();await wait(1);await page.waitForTimeout(350)
   await drag(await marker(),-56,-9);await wait(2)
   await click('#color');await tap();await wait(3)
@@ -77,10 +83,18 @@ async function exercise(browser,mobile){
   await click('[data-mode=classic]');await wait(0)
   await move(15);await wait(15);await click('#next');await wait(16)
   await shot('bound')
-  await click('#next');await wait(17);await click('#next');await wait(18)
+  await click('#next')
+  if(mobile){await page.waitForTimeout(1110);await page.screenshot({path:path.join(dir,'wind.png')})}
+  await wait(17);await click('#next');await wait(18)
   await click('#next');await wait(19,'pinned');await shot('bun')
   await click('#next');await wait(16,'free');await page.waitForTimeout(3100);await shot('drop')
   await click('#next');await wait(16)
+  if(!mobile){
+    await page.goto(src+'?play=1')
+    await wait(1)
+    await page.waitForFunction(()=>document.body.dataset.hand==='pinned',null,{timeout:180000})
+    await shot('autoplay')
+  }
   console.log(suffix,'加发、上压下穿同手对照、发圈、绕髻、塞尾、上夹、撤夹和再握通过')
   await page.close()
 }

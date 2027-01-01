@@ -56,6 +56,7 @@
   <button class="bubble" data-icon="close" id="close" aria-label="关闭"></button>
   <div class="eyebrow">绾 <i></i> 操作说明</div>
   <h2>慢慢来，随时可以停</h2>
+  <button id="photos" class="photo-link">看实拍对照 <span data-icon="arrow"></span></button>
   <dl>
     <dt>用手编</dt><dd>轻点马尾分束，按白点的提示，把外束拖到中间。也可以直接点那一束，或按下方的动作键。另一只手会替你握住。</dd>
     <dt>取侧发</dt><dd>法式和荷兰式先编两手。看到提示时先取同侧的一绺，再把合好的外束压过或穿到中间。两个页签可以在同一步对照。</dd>
@@ -64,6 +65,39 @@
     <dt>用键盘</dt><dd>左右键退一步、进一步，空格播放或暂停。按 Esc 退出净景。</dd>
   </dl>
   <p>这是一台带引导的编发练习。握持和绕髻按预设手势运动，松开后用发束约束和重力近似。细发丝跟随发束，未模拟真实手指或逐丝摩擦。</p>
+</dialog>
+<dialog id="gallery" aria-labelledby="gallery-title">
+  <button class="bubble" data-icon="close" id="shut" aria-label="关闭实拍对照"></button>
+  <div class="eyebrow">绾 <i></i> 实拍对照</div>
+  <h2 id="gallery-title">同一绺，从哪面走？</h2>
+  <div class="photos">
+    <figure>
+      <img src="refs/french-2.jpg" width="500" height="667" alt="法式辫，浅色侧发从上方压向中间">
+      <figcaption><b>法式辫</b>看两侧的发片。外层有一条宽宽的光带，一直铺向中间。</figcaption>
+      <a href="https://commons.wikimedia.org/wiki/File:French_Braid_Close-up.JPG" target="_blank" rel="noopener">French Braid Close-up</a> · Stilfehler · <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>
+    </figure>
+    <figure>
+      <img src="refs/dutch-2.jpg" width="500" height="667" alt="荷兰辫，侧发潜入凸起的辫脊下方">
+      <figcaption><b>荷兰辫</b>同一处的侧发从下方穿入，辫脊浮在发面上。</figcaption>
+      <a href="https://commons.wikimedia.org/wiki/File:Dutch_Braid_Close-up.JPG" target="_blank" rel="noopener">Dutch Braid Close-up</a> · Stilfehler · <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>
+    </figure>
+    <figure>
+      <img src="refs/plait.jpg" alt="剪下的三股辫，发梢的粉色发圈朝上">
+      <figcaption><b>三股辫</b>照片里发梢在上面。由蓝发圈向上看，辫子渐渐变细。</figcaption>
+      <a href="https://commons.wikimedia.org/wiki/File:Braid-cut-off.jpg" target="_blank" rel="noopener">Braid-cut-off</a> · Edoderoo · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>
+    </figure>
+    <figure>
+      <img src="refs/bun.jpg" alt="多条贴头辫汇入后颈的低髻，右后侧视角">
+      <figcaption><b>低髻侧面</b>这里用了多条贴头辫。只对照髻在后颈的位置和藏尾的厚度。</figcaption>
+      <a href="https://commons.wikimedia.org/wiki/File:Cornrows_Into_Braided_Bun.JPG" target="_blank" rel="noopener">Cornrows Into Braided Bun</a> · Stilfehler · <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>
+    </figure>
+  </div>
+  <p>四张均为 Wikimedia Commons 预览，未改绘。点击来源、许可或下方图解会在浏览器打开外站，需联网。<br>
+    <a href="https://www.instructables.com/How-to-Braid-Your-Own-Hair/#step3" target="_blank" rel="noopener">分三束与换手</a>　·　
+    <a href="https://www.instructables.com/Dutch-Braiding-Your-Own-Hair/#step5" target="_blank" rel="noopener">取侧发</a>　·　
+    <a href="https://www.hairromance.com/1-minute-hairstyle-braided-bun-in-curly-hair-new-video-tutorial/" target="_blank" rel="noopener">三股绕髻</a>　·　
+    <a href="https://www.hairromance.com/braided-bun-hairstyle-tutorial/" target="_blank" rel="noopener">另一种反编卷髻</a>
+  </p>
 </dialog>
 <div id="error" hidden>这个浏览器没能启动 WebGL 2。请检查硬件加速，或用新版桌面浏览器重新打开。</div>
 <script src="three.min.js"></script>

@@ -172,7 +172,7 @@ function decoration(ctx,metals){
   root.position.set(0,.39,10.35);root.rotation.x=PI/2;root.scale.y=.79
   const clip=new T.Group();scene.add(clip)
   for(const s of [-1,1]){
-    pipe(clip,brass,[[-3.7,.31*s,-.68],[-1,.26*s,-.03],[1.4,.39*s,0],[3,.4*s,0],[3.46,.22*s,0],[3.54,0,0]].map(p=>new V(...p)),.104)
+    pipe(clip,brass,[[-2.25,.28*s,-2.31],[-.92,.27*s,-1.42],[1.4,.39*s,-.19],[3,.4*s,0],[3.46,.22*s,0],[3.54,0,0]].map(p=>new V(...p)),.104)
   }
   for(let k=0;k<5;k++){
     const a=TAU*k/5
@@ -205,6 +205,7 @@ function tress(ctx,L){
   const fly=wisps(group,fil,strands.length,26,.014)
   const frames=range(steps+1,()=>({p:new V(),x:new V(),z:new V(),t:new V()}))
   const tmp=new V(),ortho=new V()
+  const seams=range(steps+1,()=>range(2,()=>({normal:new V(),s:0})))
   function update(m,trace,focus){
     const f=side?L.gather:0
     const pigment=trace?swatches[id]:chestnut.map((a,k)=>a*(1+.05*(id-1))*(side?.96:1))
@@ -275,9 +276,36 @@ function tress(ctx,L){
       F.x.crossVectors(F.z,t)
       last=F.x
     }
+    // 每个截面朝相邻主束的一侧近似压扁。只在显示层挤压软发片，中心线的位置不变。
+    if(!side){
+      for(let k=0;k<=steps;k++){
+        const F=frames[k]
+        for(let h=0;h<2;h++){
+          const seam=seams[k][h],o=m.main[(L.id+h+1)%3]
+          seam.s=0
+          if(k<13||k>2*L.edge+5||k>2*L.tape-3)continue
+          const j=Math.round(o.edge*k/(L.edge*2||1))
+          let d=2.72
+          for(let b=max(1,j-10);b<=min(o.n-1,j+10);b++){
+            const u=tmp.set(...o.p[b]).sub(F.p),l=u.length()
+            if(l<d){d=l;seam.normal.copy(u)}
+          }
+          if(d>=2.72||d<.1)continue
+          const normal=seam.normal.normalize()
+          normal.addScaledVector(F.t,-normal.dot(F.t)).normalize()
+          const width=Math.hypot(normal.dot(F.x)*F.r,normal.dot(F.z)*F.b)
+          seam.s=clamp(1-(d*.5+.035)/width,0,.45)*ease((2*L.edge+5-k)/9)
+        }
+      }
+    }
     function point(j,a,loft,tip=0){
       const F=frames[j]
-      return tmp.copy(F.p).addScaledVector(F.x,cos(a)*(F.r+loft)).addScaledVector(F.z,sin(a)*(F.b+loft)).addScaledVector(F.t,tip)
+      tmp.copy(F.x).multiplyScalar(cos(a)*(F.r+loft)).addScaledVector(F.z,sin(a)*(F.b+loft))
+      if(!side)for(const seam of seams[j])if(seam.s){
+        const k=tmp.dot(seam.normal)
+        if(k>0)tmp.addScaledVector(seam.normal,-k*seam.s)
+      }
+      return tmp.add(F.p).addScaledVector(F.t,tip)
     }
     mass.update((u,v,j)=>{
       const a=TAU*u+.052*sin(11*v+id)+.04*sin(v*24+5*u)

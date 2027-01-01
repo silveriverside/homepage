@@ -195,7 +195,7 @@ class Hair {
   hold(l,q,end,init){
     const P=l.p[end],dx=q[end][0]-P[0],dy=q[end][1]-P[1],dz=q[end][2]-P[2]
     if(!init&&this.restore>=1)for(let j=end+1;j<l.n;j++){
-      const a=.96/(1+.001*(j-end))
+      const a=.88/(1+.012*(j-end))
       for(const p of [l.p[j],l.old[j]]){p[0]+=dx*a;p[1]+=dy*a;p[2]+=dz*a}
     }
     for(let j=0;j<=end;j++){
@@ -235,6 +235,7 @@ class Hair {
       }
       if(band)for(let j=-1;j<=1;j++)join(A.p[A.tape+j],B.p[B.tape+j],.99)
       if(pin){
+        for(let j=A.tape+4;j<A.n;j+=4)this.fixed.push([A.p[j],A.p[j].slice()])
         for(const rate of [.18,.46,.78,1]){
           const j=round(rate*A.tape)
           this.fixed.push([A.p[j],A.p[j].slice()])
@@ -277,7 +278,7 @@ class Hair {
         if(this.drag?.line===l&&this.drag.j>lock)pull(p[this.drag.j],this.drag.to,.31)
         if(it%2===0)this.body(l)
       }
-      if(it%3===0)this.separate()
+      if(!this.pin&&it%3===0)this.separate()
       if(awake){
         for(const [a,b,d,w] of this.links)project(a,b,d,w)
         for(const [a,b] of this.fixed)pull(a,b,.84)
@@ -286,7 +287,7 @@ class Hair {
     }
     for(const l of this.all){
       // 受力向下游传递。投影位移随父节点一起带走，避免把调长产生的速度再次积分。
-      const start=awake?max(0,(this.band?l.tape:l.edge)||0):l.lock
+      const start=this.pin?l.end:awake?max(0,(this.band?l.tape:l.edge)||0):l.lock
       const p=l.p
       if(awake)for(let j=1;j<=min(start,l.end);j++){
         const a=p[j],x=a[0],y=a[1],z=a[2]
@@ -295,9 +296,13 @@ class Hair {
         o[0]+=a[0]-x;o[1]+=a[1]-y;o[2]+=a[2]-z
       }
       if(l.gather===1)continue
+      let cx=0,cy=0,cz=0
       for(let j=start+1;j<=l.end;j++){
         const a=p[j-1],b=p[j],o=l.old[j],r=this.rest(l,j)
         const x=b[0],y=b[1],z=b[2]
+        // 父段修正时同步搬运下游材料，不能把累计的多余长度全挤进最后几段。
+        const loose=!awake&&!this.wrap&&this.drag?.line!==l
+        if(loose){b[0]+=cx;b[1]+=cy;b[2]+=cz}
         if(this.drag?.line!==l||this.drag.j<j){
           // 剩余发长造成下拉，相邻切线间弯曲阻力抑制高频回折。
           const d=min(.046,.002*(l.end-j+1))
@@ -308,6 +313,7 @@ class Hair {
           }
         }
         project(a,b,r,1,0)
+        if(loose){cx=(b[0]-x)*.89;cy=(b[1]-y)*.99;cz=(b[2]-z)*.89}
         o[0]+=(b[0]-x)*.92;o[1]+=(b[1]-y)*.92;o[2]+=(b[2]-z)*.92
       }
     }
