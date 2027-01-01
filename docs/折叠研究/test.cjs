@@ -4,7 +4,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const shots=process.env.FOLD_SHOTS||join(__dirname,'../../shots/folding');fs.mkdirSync(shots,{recursive:true});
 const online=process.argv.includes('--live'),full=process.argv.includes('--all');
 const url=online?'https://silveriverside.github.io/homepage/docs/折叠研究/index.html':pathToFileURL(join(__dirname,'index.html')).href;
-const agents=['__foldMotion','__paperLayers','__foldLandscape','__paperCrane','__sheetRelax','__chainClocks','__metalMemory','__paperSlip','__hiddenTurn','__releasing','__vortexShell','__snapback','__chainMemory','__freePages','__pleatedLeaf',null,'__clnTrajectory'];
+const agents=['__foldMotion','__paperLayers','__foldLandscape','__paperCrane','__sheetRelax','__chainClocks','__metalMemory','__paperSlip','__hiddenTurn','__releasing','__vortexShell','__snapback','__chainMemory','__freePages','__pleatedLeaf',null,'__clnTrajectory','__sampledTime'];
 const errors=[];
 async function page(browser,width,height,q){
  const p=await browser.newPage({viewport:{width,height},hasTouch:width<500,isMobile:width<500,deviceScaleFactor:1});
@@ -46,6 +46,29 @@ function snap(p,name,fullPage=false){
 (async()=>{
  const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
  try{
+   if(process.argv.includes('--switch'))return await (async (b)=>{
+ const p=await page(b,1274,824,'study=03');
+ await check(p,3,0);
+ let transitions=0;
+ for(let i=0;i<4;i++){
+   for(const id of [0,1,2,3]){
+     await p.click('[data-study="'+id+'"]');
+     const count=await p.evaluate(id=>studies[id].modes.length,id);
+     for(let mode=0;mode<count;mode++){
+       await p.locator('#views button').nth(mode).click();
+       const frame=await check(p,id,mode);transitions++;
+       const error=await frame.evaluate(async()=>{
+         await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+         const v=Array.from(document.querySelectorAll('canvas')).map(c=>c.getContext('webgl2')).filter(Boolean);
+         return v.map(gl=>gl.getError());
+       });
+       assert.ok(error.length&&error.every(v=>v===0),'WebGL 错误 '+id+' '+mode+' '+error.join(' '));
+     }
+   }
+   console.log('快速切换 '+transitions+' 次，控制台和 WebGL 返回值已核对');
+ }
+ await p.close();assert.deepEqual(errors,[]);
+})(b);
    const p=await page(b,1432,896,'study=03');await check(p,3,0);await snap(p,'paper');await snap(p,'all',true);
    const ids=await p.evaluate(()=>studies.map((s,i)=>s?[i,s.default,s.modes.length]:null).filter(Boolean));
    for(const [i,d,n] of ids){
@@ -73,6 +96,7 @@ function snap(p,name,fullPage=false){
    await m.tap('[data-study="13"]');await check(m,13,0);await snap(m,'phone-edges');
    await m.tap('[data-study="14"]');await check(m,14,0);await snap(m,'phone-leaf');
    await m.tap('[data-study="16"]');await check(m,16,0);await snap(m,'phone-cln');
+   await m.tap('[data-study="17"]');await check(m,17,0);await snap(m,'phone-cadence');
    await m.close();
    const e=await page(b,768,512,'embed=1&study=04&view=1');await check(e,4,1);
    assert.equal(await e.locator('header').isVisible(),false);await snap(e,'embed');await e.close();
