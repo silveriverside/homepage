@@ -4,7 +4,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const shots=process.env.FOLD_SHOTS||join(__dirname,'../../shots/folding');fs.mkdirSync(shots,{recursive:true});
 const online=process.argv.includes('--live'),full=process.argv.includes('--all');
 const url=online?'https://silveriverside.github.io/homepage/docs/折叠研究/index.html':pathToFileURL(join(__dirname,'index.html')).href;
-const agents=['__foldMotion','__paperLayers','__foldLandscape','__paperCrane','__sheetRelax','__chainClocks','__metalMemory','__paperSlip','__hiddenTurn','__releasing','__vortexShell','__snapback','__chainMemory','__freePages','__pleatedLeaf','__slowRelease','__clnTrajectory','__sampledTime','__leafDepth','__doubleReading','__curvedPleats','__returnYield','__longVisit','__fourCreases','__ridgeShift','__panelClearance','__sixPlates','__phaseOverlap'];
+const agents=['__foldMotion','__paperLayers','__foldLandscape','__paperCrane','__sheetRelax','__chainClocks','__metalMemory','__paperSlip','__hiddenTurn','__releasing','__vortexShell','__snapback','__chainMemory','__freePages','__pleatedLeaf','__slowRelease','__clnTrajectory','__sampledTime','__leafDepth','__doubleReading','__curvedPleats','__returnYield','__longVisit','__fourCreases','__ridgeShift','__panelClearance','__sixPlates','__phaseOverlap','__copperCollar'];
 const errors=[];
 async function page(browser,width,height,q){
  const p=await browser.newPage({viewport:{width,height},hasTouch:width<500,isMobile:width<500,deviceScaleFactor:1});
@@ -21,16 +21,27 @@ async function page(browser,width,height,q){
  }
  return p;
 }
+async function chooseMobile(page,selector){
+ const nav=page.locator('#nav'),chooser=page.locator('#chooser');
+ if(!(await nav.isVisible()))await chooser.tap();
+ assert.equal(await chooser.getAttribute('aria-expanded'),'true');
+ await page.tap(selector);
+ assert.equal(await chooser.getAttribute('aria-expanded'),'false');
+}
 async function check(p,id,mode){
  await p.waitForFunction(([i,m])=>{
    const a=window.__foldResearch;
    return a?.ready&&a.state().current===i&&a.state().view===m;
  },[id,mode]);
- assert.equal(await p.locator('#supplement').isVisible(),(id===5||id===14||id===18||id===19||id===20||id===23||id===24)&&!(await p.locator('body').evaluate(b=>b.classList.contains('embed'))));
+ assert.equal(await p.locator('#supplement').isVisible(),(id===5||id===14||id===18||id===19||id===20||id===23||id===24||id===28)&&!(await p.locator('body').evaluate(b=>b.classList.contains('embed'))));
  assert.ok(await p.evaluate(([i,m])=>{
     const a=studies[i],b=a.modes[m][2]||{};
     return document.querySelector('#question').textContent===(b.title??a.title)&&['lead','cue','fact','caption'].every(k=>document.getElementById(k).textContent===(b[k]??a[k]));
  },[id,mode]),'图注未跟着画面改变');
+ if(!online)assert.ok(await p.evaluate(()=>[...document.querySelectorAll('#nav .topic')].every(g=>{
+    const a=g.querySelector('b').getBoundingClientRect(),b=g.querySelector('button').getBoundingClientRect();
+    return !a.width||b.left>a.right+3||b.top>=a.bottom;
+ })),'栏目名和实验名重叠');
  const loc=p.locator('#scene'),frame=await (await loc.elementHandle()).contentFrame();
  assert.deepEqual(errors,[]);
  await frame.waitForFunction(api=>window[api]?.ready,agents[id]);
@@ -97,6 +108,9 @@ function snap(p,name,fullPage=false){
    if(wanted){
      const [id,d,n]=sample[0];await p.reload();await check(p,id,full&&n>1?(d===n-1?n-2:n-1):d);await p.close();
      const phone=await page(b,360,740,'study='+id);await check(phone,id,d);
+     await snap(phone,'short-'+id+'-front');
+     await phone.tap('#chooser');assert.equal(await phone.locator('#nav').isVisible(),true);await snap(phone,'short-'+id+'-list');
+     await phone.tap('#chooser');assert.equal(await phone.locator('#nav').isVisible(),false);
      if(full)for(let k=0;k<n;k++){
        if(k===d)continue;
        await phone.locator('#views button').nth(k).tap();await check(phone,id,k);await snap(phone,'short-'+id+'-'+k);
@@ -108,29 +122,31 @@ function snap(p,name,fullPage=false){
    await p.locator('#views button').nth(1).click();await check(p,1,1);
    await p.reload();await check(p,1,1);await p.close();
    const m=await page(b,390,844,'');await check(m,3,0);await snap(m,'phone');
-   await m.tap('[data-study="4"]');await check(m,4,0);await snap(m,'phone-metal');
-   await m.setViewportSize({width:360,height:740});await m.tap('[data-study="5"]');await check(m,5,0);await snap(m,'phone-chain');
-   await m.tap('[data-study="7"]');await check(m,7,0);await snap(m,'phone-slip');
-   await m.tap('[data-study="8"]');await check(m,8,0);await snap(m,'phone-hidden');
-   await m.tap('[data-study="9"]');await check(m,9,0);await snap(m,'phone-release');
-   await m.tap('[data-study="10"]');await check(m,10,0);await snap(m,'phone-vortex');
-   await m.tap('[data-study="11"]');await check(m,11,0);await snap(m,'phone-snap');
-   await m.tap('[data-study="12"]');await check(m,12,0);await snap(m,'phone-memory');
-   await m.tap('[data-study="13"]');await check(m,13,0);await snap(m,'phone-edges');
-   await m.tap('[data-study="14"]');await check(m,14,0);await snap(m,'phone-leaf');
-   await m.tap('[data-study="16"]');await check(m,16,0);await snap(m,'phone-cln');
-   await m.tap('[data-study="17"]');await check(m,17,0);await snap(m,'phone-cadence');
-   await m.tap('[data-study="18"]');await check(m,18,0);await snap(m,'phone-depth');
-   await m.tap('[data-study="19"]');await check(m,19,0);await snap(m,'phone-blend');
-   await m.tap('[data-study="20"]');await check(m,20,0);await snap(m,'phone-curves');
-   await m.tap('[data-study="15"]');await check(m,15,0);await snap(m,'phone-ramp');
-   await m.tap('[data-study="21"]');await check(m,21,0);await snap(m,'phone-return');
-   await m.tap('[data-study="22"]');await check(m,22,0);await snap(m,'phone-visit');
-   await m.tap('[data-study="23"]');await check(m,23,0);await snap(m,'phone-corners');
-   await m.tap('[data-study="24"]');await check(m,24,0);await snap(m,'phone-ridges');
-   await m.tap('[data-study="25"]');await check(m,25,0);await snap(m,'phone-panel');
-   await m.tap('[data-study="26"]');await check(m,26,0);await snap(m,'phone-six');
-   await m.tap('[data-study="27"]');await check(m,27,0);await snap(m,'phone-phase');
+   await chooseMobile(m,'[data-study="4"]');await check(m,4,0);await snap(m,'phone-metal');
+   await m.setViewportSize({width:360,height:740});await chooseMobile(m,'[data-study="5"]');await check(m,5,0);await snap(m,'phone-chain');
+   await chooseMobile(m,'[data-study="7"]');await check(m,7,0);await snap(m,'phone-slip');
+   await chooseMobile(m,'[data-study="8"]');await check(m,8,0);await snap(m,'phone-hidden');
+   await chooseMobile(m,'[data-study="9"]');await check(m,9,0);await snap(m,'phone-release');
+   await chooseMobile(m,'[data-study="10"]');await check(m,10,0);await snap(m,'phone-vortex');
+   await chooseMobile(m,'[data-study="11"]');await check(m,11,0);await snap(m,'phone-snap');
+   await chooseMobile(m,'[data-study="12"]');await check(m,12,0);await snap(m,'phone-memory');
+   await chooseMobile(m,'[data-study="13"]');await check(m,13,0);await snap(m,'phone-edges');
+   await chooseMobile(m,'[data-study="14"]');await check(m,14,0);await snap(m,'phone-leaf');
+   await chooseMobile(m,'[data-study="16"]');await check(m,16,0);await snap(m,'phone-cln');
+   await chooseMobile(m,'[data-study="17"]');await check(m,17,0);await snap(m,'phone-cadence');
+   await chooseMobile(m,'[data-study="18"]');await check(m,18,0);await snap(m,'phone-depth');
+   await chooseMobile(m,'[data-study="19"]');await check(m,19,0);await snap(m,'phone-blend');
+   await chooseMobile(m,'[data-study="20"]');await check(m,20,0);await snap(m,'phone-curves');
+   await chooseMobile(m,'[data-study="15"]');await check(m,15,0);await snap(m,'phone-ramp');
+   await chooseMobile(m,'[data-study="21"]');await check(m,21,0);await snap(m,'phone-return');
+   await chooseMobile(m,'[data-study="22"]');await check(m,22,0);await snap(m,'phone-visit');
+   await chooseMobile(m,'[data-study="23"]');await check(m,23,0);await snap(m,'phone-corners');
+   await chooseMobile(m,'[data-study="24"]');await check(m,24,0);await snap(m,'phone-ridges');
+   await chooseMobile(m,'[data-study="25"]');await check(m,25,0);await snap(m,'phone-panel');
+   await chooseMobile(m,'[data-study="26"]');await check(m,26,0);await snap(m,'phone-six');
+   await chooseMobile(m,'[data-study="27"]');await check(m,27,0);await snap(m,'phone-phase');
+   await chooseMobile(m,'[data-study="28"]');await check(m,28,0);await snap(m,'phone-collar');
+   await m.tap('#recent');await check(m,ids.at(-1)[0],ids.at(-1)[1]);
    await m.close();
    const e=await page(b,768,512,'embed=1&study=04&view=1');await check(e,4,1);
    assert.equal(await e.locator('header').isVisible(),false);await snap(e,'embed');await e.close();
