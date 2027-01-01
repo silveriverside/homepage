@@ -182,7 +182,7 @@ function run(){
   }
   if(errors)process.exitCode=1
   else if(csv){
-    assert.equal(table.length,151)
+    assert.equal(table.length,1+items.length*modes.length)
     require('node:fs').writeFileSync(require('node:path').join(__dirname,'拉放数据.csv'),'\ufeff'+table.join('\n')+'\n')
   }
   console.log('单元与独立线段距离检查完成，异常 '+errors)

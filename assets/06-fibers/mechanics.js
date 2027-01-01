@@ -487,6 +487,16 @@ class Simulation {
       this.collide(false)
       this.obstacles(true)
     }
+    // 紧密合股时，夹点前的短段容易承受整条线的拉伸。沿全股再传递张力，
+    // 只投影接触法向，避免重复累积摩擦。直芯被外圈围住，改用交替的局部扫掠。
+    if(this.model.spin){
+      const core=this.model.id==='wrapped-yarn'
+      for(let j=0;j<(core?16:4);j++){
+        if(core)this.constraints(1,.0018,j%2===0)
+        else this.stretchLine(.0018,.84)
+        this.collide(false)
+      }
+    }
     let high=0
     for(let i=0;i<this.n;i++){
       const a=3*i

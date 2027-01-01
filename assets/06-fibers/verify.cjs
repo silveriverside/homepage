@@ -237,7 +237,7 @@ function checkStructure(it,s) {
 function checkAssembly(it,s,paths){
   const lines=s.model.lines
   const a=plan(s,paths)
-  if(!((it.n>=9&&it.n<=14)||(it.n>=21&&it.n<=44))){
+  if(!((it.n>=9&&it.n<=14)||(it.n>=21&&it.n<=44)||(it.n>50&&lines.length>1))){
     assert.equal(lines.length,1)
     assert.equal(a,null)
     return
@@ -400,9 +400,9 @@ function trial(it,full) {
 }
 module.exports={projection,trial,knotDeterminant}
 if(require.main===module){
-  assert.deepEqual(groups.map((_,i)=>items.filter(t=>t.group===i).length),[20,10,10,10])
-  assert.equal(new Set(items.map(t=>t.id)).size,50)
-  assert.equal(references.length,50)
+  assert.deepEqual(groups.map((_,i)=>items.filter(t=>t.group===i).length),[20,10,10,10,10,5,5])
+  assert.equal(new Set(items.map(t=>t.id)).size,70)
+  assert.equal(references.length,items.length)
   const photos=references.flatMap(r=>r.photos)
   for(const r of references){
     assert.ok(r.photos.length && r.links.length>=2)

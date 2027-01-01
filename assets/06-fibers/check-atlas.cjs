@@ -34,20 +34,20 @@ async function check(){
     assert.deepEqual(links,it.n<=20?['tie.html#'+it.id]:[])
   }
   try{
-    assert.equal(comparison.length,50)
+    assert.equal(comparison.length,items.length)
     await p.goto(base+'#carrick')
-    assert.equal(await p.locator('#directory a').count(),50)
+    assert.equal(await p.locator('#directory a').count(),items.length)
     let count=0
     for(const it of items){
       await turn(it)
       count+=references[it.n-1].photos.length+2
-      if([1,8,12,22,33,48].includes(it.n))await snap('desktop-'+it.num)
+      if([1,8,12,22,33,48,51,56,58,60,64,65,66,68,69,70].includes(it.n))await snap('desktop-'+it.num)
     }
     console.log(items.length+' 项图册、'+count+' 张大图')
     await p.click('#after')
     await p.waitForSelector('#plate-overhand')
     await p.keyboard.press('ArrowLeft')
-    await p.waitForSelector('#plate-herringbone')
+    await p.waitForSelector('#plate-'+items.at(-1).id)
     await p.click('[data-g="3"]')
     assert.equal(await p.locator('#directory a').count(),10)
     await p.fill('#search','鱼骨辫')
@@ -77,9 +77,9 @@ async function check(){
         await p.locator('#directory a').first().click()
         assert.ok(await p.locator('#catalog').isHidden())
       }
-      for(const n of [6,12,22,33,38,39,43,50]){
+      for(const n of [6,12,22,33,38,39,43,50,51,56,58,59,60,63,65,66,68,69,70]){
         await turn(items[n-1])
-        if([12,22,43].includes(n))await snap(width+'-'+n)
+        if([12,22,43,56,64,68,69].includes(n))await snap(width+'-'+n)
       }
     }
     await p.setViewportSize({width:1230,height:820})
@@ -122,7 +122,7 @@ async function check(){
       }
       await p.pdf({path:path.join(out,'线的走法-正反面对照图册.pdf'),preferCSSPageSize:true,printBackground:true,tagged:true,outline:true})
     }
-    assert.equal(a.plates,50)
+    assert.equal(a.plates,items.length)
     assert.deepEqual(a.issues,[])
     assert.deepEqual(errors,[])
   } finally {

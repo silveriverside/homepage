@@ -45,7 +45,7 @@ async function pixels(p){
   })
 }
 async function verifyAll(p,embed){
-  const ids=full?items:[12,24,38,42,48].map(i=>items[i-1])
+  const ids=full?items:[12,24,38,42,48,51,56,57,58,60,61,64,65,66,68,69,70].map(i=>items[i-1])
   let loaded=0,small=1e6
   for(const it of ids){
     const info=await p.evaluate(async({id,embed})=>{
@@ -78,12 +78,16 @@ async function verifyAll(p,embed){
 async function gallery(p){
   await p.click('#all')
   const cards=p.locator('#tiles .tile')
-  assert.equal(await cards.count(),50)
+  assert.equal(await cards.count(),items.length)
   await p.evaluate(()=>Promise.all(Array.from(document.querySelectorAll('#tiles img')).map(e=>{
     e.loading='eager'
     return e.decode()
   })))
   await snap(p,'gallery')
+  for(const [word,n] of [['棒针',8],['钩针',5],['经编',2],['针织',10],['纺纱',5],['纺织',30],['C4B',1]]){
+    await p.fill('#query',word)
+    assert.equal(await cards.count(),n,word)
+  }
   await p.fill('#query','Carrick')
   assert.equal(await cards.count(),1)
   await cards.first().click()

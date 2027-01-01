@@ -11,7 +11,7 @@ const icon=name=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>'
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const gallery=$('gallery'),drawer=$('drawer'),help=$('instructions'),lightbox=$('lightbox')
 const startItem=()=>find(location.hash.slice(1))||find(params.get('sample'))||find(params.get('id'))||find(12)
-const preferred=[12,21,32,41]
+const preferred=[12,21,32,41,51,61,66]
 let item,studio,lab,raf=0,prevTime=0,paused=firstPause,play=false,trace=false,position=0,active=0,look='normal',viewTween=null
 let events=null,lastCue='',lastScale=''
 let lastMsg,held=null,pinch=null,dragged=false,captureKind=null,previousTap=null
@@ -239,7 +239,7 @@ function select(it,changeUrl=true){
   const form=studio.form
   $('itemName').textContent=it.name;$('en').textContent=it.en
   $('type').textContent=it.type
-  $('serial').textContent=it.num+'  /  50'
+  $('serial').textContent=it.num+'  /  '+items.length
   setGround(true)
   const split=document.querySelector('[data-look="strand"]')
   split.textContent=form.lines.length>1?'分股':'分段'
@@ -279,7 +279,7 @@ function shift(dir) {
 }
 function showTiles(){
   const q=$('query').value.toLowerCase().trim()
-  const list=items.filter(it=>(it.num+' '+it.id+' '+it.name+' '+it.en+' '+it.type+' '+groups[it.group]).toLowerCase().includes(q))
+  const list=items.filter(it=>FiberBook.matches(it,q))
   $('tiles').innerHTML=groups.map((g,i)=>{
     const matches=list.filter(r=>r.group===i)
     return matches.length?'<h3>'+g+'</h3><div class="grid">'+matches.map(card).join('')+'</div>':''
@@ -325,7 +325,7 @@ function saveImage(){
   message('已生成当前视角的图片')
 }
 function bindControls() {
-  $('categories').innerHTML=groups.map((g,i)=>'<button data-group="'+i+'">'+g+'<small>'+(i?'10':'20')+'</small></button>').join('')
+  $('categories').innerHTML=groups.map((g,i)=>'<button data-group="'+i+'">'+g+'<small>'+items.filter(t=>t.group===i).length+'</small></button>').join('')
   $('categories').onclick=e=>{
     const el=e.target.closest('[data-group]');if(el)select(find(preferred[+el.dataset.group]))
   }
@@ -382,7 +382,7 @@ function bindControls() {
       case 'b':if(studio.ground)setGround(!studio.ground.visible);break
       case '+':case '=':zoomBy(1.22);break
       case '-':zoomBy(.82);break
-      case '1':case '2':case '3':case '4':select(find(preferred[+e.key-1]));break
+      case '1':case '2':case '3':case '4':case '5':case '6':case '7':select(find(preferred[+e.key-1]));break
       case 'f':reverse();break
       case 'r':reset();break
       case ' ':if(trace)setPlay(!play);else freeze(!paused);break

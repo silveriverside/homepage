@@ -34,7 +34,7 @@ nav button[aria-pressed=true]::after{content:"";position:absolute;bottom:-1px;le
 .intro{position:absolute;top:48%;transform:translateY(-50%);left:var(--side);width:var(--intro);z-index:2;pointer-events:none}
 .intro>*{pointer-events:auto}
 .overline{font-size:13px;line-height:1.35;letter-spacing:.11em;color:#706a61;gap:14px}
-#serial{font:500 14px var(--latin);font-variant-numeric:tabular-nums;color:var(--accent)}
+#serial{white-space:nowrap;font:500 14px var(--latin);font-variant-numeric:tabular-nums;color:var(--accent)}
 .overline i{width:26px;height:1px;background:#c6bbae}
 h1{font:700 clamp(38px,3.46vw,68px)/1.26 var(--display);letter-spacing:.035em;margin:23px 0 5px;text-wrap:balance}
 #en{font:italic clamp(18px,1.52vw,29px)/1.26 var(--latin);color:#8a6550}
@@ -255,7 +255,9 @@ figcaption,.caption,#byline{font-size:12px;color:#746d63;margin-top:8px;overflow
  h1{font-size:26px;margin-top:11px}
  #en{font-size:15px}
  #feature{font-size:12px;line-height:1.6}
- .overline,#serial{font-size:11px}
+ .overline,#serial{font-size:11px;letter-spacing:.026em}
+ .overline{gap:8px}
+ .overline i{width:14px}
  .introBtns{gap:12px}
  #sources{font-size:0;gap:0;width:32px}
  .primary{height:33px}
@@ -292,7 +294,7 @@ figcaption,.caption,#byline{font-size:12px;color:#746d63;margin-top:8px;overflow
  h1{font-size:21px}
  #en{font-size:13px}
  .introBtns{gap:3px}.primary{padding:0 7px}
- .overline{letter-spacing:0;gap:4px}
+ .overline{letter-spacing:0;gap:4px;font-size:10px}
  nav{gap:10px}nav button{font-size:12px}
  .shelf>.ico{display:none}
  #stage{left:calc(var(--side) + var(--intro) - 3px)}
@@ -309,6 +311,8 @@ figcaption,.caption,#byline{font-size:12px;color:#746d63;margin-top:8px;overflow
 @media(max-height:590px) and (orientation:portrait){
  :root{--header:70px;--shelf:83px;--entry:70px;--bench:48px}
  .mast{grid-template-rows:35px auto}
+ .mast .brand svg,.mast .headtools .ico,.mast #all,.mast #drawLink{height:32px}
+ .mast #help{width:32px;margin-right:-5px}
  .intro{padding-top:5px}
  .views .ico{height:28px}
 }
@@ -427,3 +431,37 @@ figcaption,.caption,#byline{font-size:12px;color:#746d63;margin-top:8px;overflow
  #drawLink svg{width:19px}
 }
 @media(min-width:701px) and (max-width:760px) and (orientation:landscape){nav{gap:12px}}
+/* 七类在大屏保留计数，小屏改为一排等距文字。 */
+@media(min-width:881px) and (max-width:1490px), (min-width:701px) and (orientation:landscape) and (min-height:501px){
+ .mast{grid-template-columns:auto 1fr auto}
+ nav{justify-self:center;gap:clamp(14px,1.8vw,30px)}
+}
+@media(max-width:1190px){
+ nav button small{display:none}
+ nav button{font-size:15px;letter-spacing:.03em}
+}
+@media(max-width:960px){
+ nav button{font-size:14px}
+}
+@media(max-width:700px) and (min-height:501px), (max-width:880px) and (orientation:portrait){
+ nav{justify-self:stretch;padding:0;gap:0}
+ nav button{font-size:clamp(13px,3.58vw,16px);padding:0 2px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .mast{grid-template-columns:auto 1fr auto}
+ nav{justify-self:center;gap:clamp(5px,1.5vw,14px)}
+ nav button{font-size:clamp(12px,1.9vw,14px)}
+}
+@media(max-width:540px) and (orientation:landscape){
+ #drawLink,.mast .brand svg{display:none}
+ #tieLink svg{display:none}
+ #tieLink{padding:0 7px}
+ .mast .brand strong{font-size:13px}
+ nav{gap:5px}
+}
+@media(max-width:454px) and (orientation:landscape){
+ .mast .brand svg{display:block}
+ .mast .brand strong{display:none}
+ .mast .headtools{gap:1px}
+ .mast #help{width:31px}
+}

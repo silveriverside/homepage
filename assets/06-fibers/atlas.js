@@ -37,7 +37,7 @@ function plate(it){
   const walk=(printing?host:'index.html')+'?walk=1#'+it.id
   const tying=it.n<=20?'<a class="tying" href="'+(printing?host:'')+'tie.html#'+it.id+'">打结过程　↗</a>':''
   const pull=it.n<=4||it.id==='slip'?'<a href="'+(printing?host:'')+'draw.html?play=1&amp;a='+(it.n<=4?it.id:'overhand')+'&amp;from='+it.id+'">牵引对照　↗</a>':''
-  const arrangement=[3,5,14,19,21,26,30,38,42].includes(it.n)?'tall':'wide'
+  const arrangement=[3,5,14,19,21,26,30,38,42,51,52,53,54,55,57,58,59,60,66,67,68].includes(it.n)?'tall':'wide'
   return '<article class="plate" id="plate-'+it.id+'">'+
     '<div class="phead"><a href="#contents">线的走法　/　正反面对照图册</a>'+tying+pull+'<a href="'+walk+'">沿线看　↗</a><a href="'+hosted(it)+'">打开在线三维模型　↗</a></div>'+
     '<div class="heading"><div><div class="meta"><strong>'+it.num+'</strong><i></i>'+groups[it.group]+'　·　'+it.type+'</div>'+
@@ -48,15 +48,15 @@ function plate(it){
     '<section><h2>看图对照</h2><p>'+esc(it.compare)+'</p><p>'+esc(it.watch)+'</p></section></div>'+
     '<div class="related"><button id="compare-'+it.id+'">'+icon('pair')+'与「'+rel.name+'」并排看</button><a href="#'+(printing?'plate-':'')+rel.id+'">翻到第 '+rel.num+' 页'+icon('next')+'</a><a href="'+walk+'">沿线看'+icon('out')+'</a>'+tying+pull+'</div>'+
     '<footer><section><h2>参考图署名与许可</h2><ul>'+sources+'</ul></section><section><h2>延伸图解</h2>'+tabs+'</section></footer>'+
-    '<div class="pfoot"><span>模型用于辨认结构，未标定材料或承载性能。</span><span>'+it.num+'　/　50</span></div>'+
+    '<div class="pfoot"><span>模型用于辨认结构，未标定材料或承载性能。</span><span>'+it.num+'　/　'+items.length+'</span></div>'+
     '</article>'
 }
 function title(){
-  return '<section id="contents"><div class="phead"><span>线的走法　/　正反面对照图册</span><span>50 件三维样本</span></div>'+
+  return '<section id="contents"><div class="phead"><span>线的走法　/　正反面对照图册</span><span>'+items.length+' 件三维样本</span></div>'+
     '<h1>线的走法</h1><p class="sub">盯住一根线，看它在哪里绕回，又从哪一股下面穿过。</p>'+
-    '<div class="columns">'+[0,0,1,2,3].map((g,j)=>{
+    '<div class="columns">'+[0,0,1,2,3,4,5].map((g,j)=>{
       const t=items.slice(j*10,j*10+10)
-      return '<div><div class="platePic"><img src="'+file(find([2,12,22,38,48][j]))+'" alt=""></div><h2>'+groups[g]+(g===0?(j===0?'　上':'　下'):'')+'</h2>'+
+      return '<div><div class="platePic"><img src="'+file(find([2,12,22,38,48,56,67][j]))+'" alt=""></div><h2>'+(g===5?'钩编 · 纺纱':groups[g])+(g===0?(j===0?'　上':'　下'):'')+'</h2>'+
         t.map(o=>'<a href="#plate-'+o.id+'"><span>'+o.num+'</span>'+o.name+'</a>').join('')+'</div>'
     }).join('')+'</div><p class="pfoot">点目录跳至对应页。A、B 是同一模型的两个视角，C 为对照资料。每页可点选图源、许可和外站图解。</p></section>'
 }
@@ -68,7 +68,7 @@ if(printing){
 function displayList(reset=false){
   const input=$('search').value.trim().toLowerCase()
   const matches=items.filter(it=>(group<0||it.group===group)&&
-    (it.num+it.name+it.type+it.id+it.en+groups[it.group]).toLowerCase().includes(input))
+    FiberBook.matches(it,input))
   $('jump').innerHTML=['全部',...groups].map((t,i)=>'<button data-g="'+(i-1)+'" aria-pressed="'+(group===i-1)+'">'+t+'</button>').join('')
   $('directory').innerHTML=groups.map((name,j)=>{
     const a=matches.filter(o=>o.group===j)
@@ -92,7 +92,7 @@ function menu(on){
 function activePage(){
   item=find(location.hash.slice(1))||find(12)
   document.title=item.name+' · 正反面对照图册'
-  $('page').textContent=item.num+' / 50'
+  $('page').textContent=item.num+' / '+items.length
   $('start').href=link(item)
   document.querySelector('.brand').href=link(item)
   $('spread').innerHTML=plate(item)
