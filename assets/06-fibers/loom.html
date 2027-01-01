@@ -103,6 +103,7 @@
     <span>中间一针</span>
     <button data-mid="course">成圈</button><button data-mid="miss">滑针</button><button data-mid="tuck">集圈</button>
     <output id="caught"></output>
+    <button id="continueKnit" title="保留已形成的线圈，由蓝纱再织一行">接织一行</button>
   </div>
   <div class="hud settings">
     <div id="layers">
@@ -146,7 +147,7 @@
   <div class="dh"><h2 id="guideTitle"></h2><button data-close aria-label="关闭"><svg><use href="#close"/></svg></button></div>
   <div id="intro"></div>
   <ol id="sequence"></ol>
-  <div id="refs"><a id="evidence" target="_blank" rel="noopener noreferrer"></a><a id="pair" href="atlas.html#stockinette"></a><a id="chartGuide" href="swatch.html">画一片针织小样</a></div>
+  <div id="refs"><a id="evidence" target="_blank" rel="noopener noreferrer"></a><a id="pair" href="atlas.html#stockinette"></a><a id="chartGuide" href="swatch.html">画一片针织小样</a><a id="paper" href="https://journals.sagepub.com/doi/10.1177/00405175241306133" target="_blank" rel="noopener noreferrer" hidden>线圈接合与集圈的下一行 ↗</a></div>
   <h3>怎样读画面</h3>
   <p id="explain"></p>
   <p>点亮「夹点」看驱动位置。深绿圈是持点，橙圈是工作端或临时辅助点。针和转盘按指定行程运动。每秒算 120 步，逐步求解伸长、弯曲、线与线之间的接触及摩擦。工具接触按光滑面近似。点「看钩口」看针钩中央的侧向剖面，色圆取自线芯交点，斜穿时也用圆截面表示。应变按小段当前长度与静长的差比计算，红色伸长，蓝色缩短。</p>
@@ -163,6 +164,7 @@
 <script src="studio.js"></script>
 <script src="tie-physics.js"></script>
 <script src="formation.js"></script>
+<script src="courses.js"></script>
 <script src="formation-3d.js"></script>
 <script src="loom.js"></script>
 </body>

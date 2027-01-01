@@ -1,4 +1,4 @@
-/* global FiberBook, FiberFormation, FormationGraphics, THREE, TiePhysics */
+/* global FiberBook, FiberFormation, FormationGraphics, FiberCourses, THREE, TiePhysics */
 (function(){
 'use strict'
 const F=FiberFormation,{STEP}=TiePhysics
@@ -59,7 +59,10 @@ function buildGuide(){
   const sample=FiberBook.find(lesson.sample)
   const {name,evidence,notes}=lesson
   $('guideTitle').textContent=name
-  $('intro').textContent=notes
+  $('paper').hidden=!plan.bed
+  $('intro').textContent=plan.second?
+    (plan.hold?lesson.id==='miss'?'第一行的中针没有接红纱。蓝纱要穿的是更早留下的旧圈。':'中针的红色悬弧先和旧圈一起挂住。第二行，蓝纱的同一个线弯要穿过这两层。':'第一行的三个红圈都没有离开求解器。第二行把蓝纱从这三个圈里带出来。')+
+    ' 两行分别用一段连续的纱，蓝纱从开头就在等候。第一行完成后用柔性夹点整理织片，短铜杆近似托纱边。动作经过放大，织片转位和牵拉从简。':notes
   $('evidence').textContent=evidence[0]+' ↗';$('evidence').href=evidence[1]
   $('pair').textContent='对照 '+sample.num+' · '+sample.name
   $('chart').href=$('chartGuide').href='swatch.html'+(sample.n>=51&&sample.n<=55?'#'+sample.id:'')
@@ -70,7 +73,9 @@ function buildGuide(){
     const label=document.createElement('b')
     label.textContent=q.label;b.prepend(label);li.append(b);return li
   }))
-  $('explain').textContent=plan.bed?
+  $('explain').textContent=plan.second?
+    '中间一针的三个选项控制第一行。第二行的三枚针都成圈。换行前数红纱穿过的旧圈，换行后数蓝纱穿过的圈口。集圈时穿过四个圈口，只产生三个新圈。「撤针」保留第一行，从第二行升针前撤去全部三枚针。两边的送纱、夹持和托纱边相同。':
+    plan.bed?
     '任一时刻切换中间一针，比较三种行程。两侧针按同一轨迹运动，端点送纱量按三针的行程计算。穿点统计穿去又穿回的一对交点。「中钩」在针舌闭合时，测量有哪些线段穿过钩口。撤去三枚针后仍保留托纱边界，按原端点轨迹复算。':
     plan.gateCount?
     '「针具」只管可见性。「撤针」从第一帧移走针具，仍按同一组夹点轨迹送线。「并排看」在同一时刻和视角显示两次计算。程序用一条虚线把截开的旧圈闭合，数工作纱从圈口穿去又穿回的成对交点。金圈标出交点。这是局部判据，不能保证整个织片的结构。':
@@ -101,7 +106,8 @@ function load(it,opts={}){
   if(direction)settings.direction=direction
   if(turns)settings.turns=turns
   const prior=!change||plan?.bed&&it.group===4?[g.yaw,g.pitch,g.zoom,g.pan]:null
-  plan=F.make(lesson.id,settings)
+  const follow=lesson.group===4&&(opts.courses!==undefined?+opts.courses===2:!!plan?.second)
+  plan=follow?FiberCourses.make(lesson.id):F.make(lesson.id,settings)
   tool=F.start(plan)
   remove=plan.gateCount?F.start(plan,{noNeedle:true}):null
   g.use(plan)
@@ -113,6 +119,11 @@ function load(it,opts={}){
   $('en').textContent=it.en
   $('compare').hidden=!plan.gateCount
   $('middle').hidden=!plan.bed
+  $('continueKnit').textContent=follow?'回到单行':'接织一行'
+  $('continueKnit').title=follow?'只看第一行':'保留已形成的线圈，由蓝纱再织一行'
+  $('middle').querySelector('span').textContent=follow?'首行中针':'中间一针'
+  document.querySelector('[data-view="remove"]').title=follow?'仅在第二行撤去针具，从头复算':'去掉针具，保留夹持与送线行程，从头复算'
+  document.querySelector('main').classList.toggle('continuing',follow)
   document.querySelector('main').classList.toggle('withBed',!!plan.bed)
   all('[data-mid]').forEach(el=>pressed(el,it.id===el.dataset.mid))
   $('spin').hidden=!plan.turns
@@ -138,6 +149,8 @@ function load(it,opts={}){
 function address(){
   const params=new URLSearchParams(location.search)
   params.delete('t');params.delete('compare');params.delete('direction');params.delete('turns')
+  if(plan.second)params.set('courses','2')
+  else params.delete('courses')
   if(mode!=='tool')params.set('compare',mode)
   if(plan.turns){
     params.set('direction',Math.sign(plan.turns))
@@ -196,8 +209,12 @@ function update(j){
     const q=plan.phases[ix]
     $('chapter').textContent=two(ix+1)+' / '+two(plan.phases.length)
     $('stepName').textContent=q.label
-    $('detail').textContent=mode==='remove'?'已撤去针具，送线与持点维持原行程。观察工作纱能否独自穿过旧圈。':q.detail
-    for(const [i,el] of Array.from($('chapters').children).entries())current(el,i===ix)
+    const off=mode==='remove'&&(!plan.secondStep||j>=plan.secondStep)
+    $('detail').textContent=off?'已撤去针具，送线与持点维持原行程。观察工作纱能否独自穿过旧圈。':q.detail
+    for(const [i,el] of Array.from($('chapters').children).entries()){
+      if(plan.second)el.hidden=(i>=6)!==(ix>=6)
+      current(el,i===ix)
+    }
   }
   $('prev').disabled=j===0
   $('next').disabled=j===tool.total
@@ -262,6 +279,7 @@ function section(frame){
   $('sectionTag').textContent=held?'钩内 '+held.reduce((a,b)=>a+b,0)+' 段纱':hasLatch?'针舌打开':names.length?'剖面可见 '+names.length+' 段纱':'线在框外'
 }
 function intersect(frame){
+  if(plan.cuts)return plan.cuts(frame.p,frame.step)
   return lesson.id==='bind'?[F.passages(frame.p,plan.model.lines[0],plan.model.lines[1])]:F.gates(plan,frame.p)
 }
 function marks(el,frame,cuts){
@@ -305,6 +323,7 @@ function reading(frame,cuts,other){
   if(options.strain)return '应变峰值 '+(frame.peak*100).toFixed(2)+'%'+(other?' / '+(other.peak*100).toFixed(2)+'%':'')
   if(lesson.id==='draft')return '搭接 '+F.overlap(plan,p).toFixed(2)+' · 转盘 '+turns
   if(plan.turns)return '转盘 '+turns+' · 实绕 '+abs(F.angle(p,lines[0],lines[1])).toFixed(2)
+  if(plan.second)return (frame.step>=plan.secondStep?'蓝纱 ':'红纱 ')+F.pairs(cuts)+' / '+cuts.length+' 圈'
   if(mode==='both')return frame.step===0?'相同送线路径':'同一时刻 · 各自求解'
   if(cuts.length)return '穿过 '+F.pairs(cuts)+' / '+cuts.length+' 圈'
   return '夹持 '+count+' 处'
@@ -315,9 +334,10 @@ function render(){
   if(!frame||b&&!other)return
   const cuts=intersect(frame)
   const paint=(el,f,removed,test,peer)=>{
-    g.render(f,{tools:options.tools,heat:options.strain,full:!!b,peer,removed})
+    const wait=removed&&plan.secondStep&&f.step<plan.secondStep
+    g.render(f,{tools:options.tools,heat:options.strain,full:!!b,peer,removed:removed&&!wait})
     if(!embed)marks(el,f,test)
-    if(mode!=='tool')el.querySelector('.badge').textContent=(removed?'撤针':'有针')+' · 穿过 '+F.pairs(test)+' / '+test.length+' 圈'
+    if(mode!=='tool')el.querySelector('.badge').textContent=(wait?'下一行撤针':removed?'撤针':'有针')+' · 穿过 '+F.pairs(test)+' / '+test.length+' 圈'
   }
   if(other){
     paint($('b'),other,true,intersect(other),frame)
@@ -328,7 +348,9 @@ function render(){
   $('reading').textContent=reading(frame,cuts,other)
   if(plan.bed){
     const inHook=F.contents(plan,frame.p,g.state)
-    $('caught').textContent=mode==='remove'?'撤针后无钩口':!inHook?'中钩打开':
+    const off=mode==='remove'&&(!plan.secondStep||k>=plan.secondStep)
+    $('caught').textContent=off?'撤针后无钩口':!inHook?'中钩打开':
+      plan.second?(inHook[4]?'中钩 · 蓝纱':inHook[1]&&inHook[3]?'中钩 · 旧圈和红纱':inHook[1]?'中钩 · 旧圈':inHook[3]?'中钩 · 红纱':'中钩 · 空'):
       inHook[1]&&inHook[3]?'中钩 · 旧圈和新纱':inHook[1]?'中钩 · 旧圈':inHook[3]?'中钩 · 新纱':'中钩 · 空'
   }
   update(k)
@@ -417,6 +439,12 @@ function changeMiddle(q){
   if(q!==lesson)load(q,{t:goal*STEP,view:mode,play:playing})
 }
 for(const el of all('[data-mid]'))el.onclick=()=>changeMiddle(F.lesson(el.dataset.mid))
+$('continueKnit').onclick=()=>{
+  const back=!!plan.second
+  const t=back?min(plan.start,goal*STEP):tool.total*STEP
+  load(lesson,{courses:back?1:2,view:'tool',t,play:!back})
+  address()
+}
 function respin(opts){
   const t=goal*STEP
   load(lesson,{...opts,t,play:playing})
@@ -511,5 +539,5 @@ if(rate&&Array.from($('rate').options).some(o=>+o.value===+rate)){
   $('rate').value=sel.value;selectedSpeed=+sel.value
 }
 load(goTo(location.hash),{view:args.get('compare'),t:+args.get('t'),play:auto,
-  direction:+args.get('direction'),turns:+args.get('turns')})
+  direction:+args.get('direction'),turns:+args.get('turns'),courses:+args.get('courses')})
 })()

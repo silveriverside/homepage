@@ -35,15 +35,16 @@ async function testLayout(p){
     await p.setViewportSize({width,height})
     const v=await p.evaluate(()=>{
       const bad=[]
-      for(const lesson of FiberFormation.lessons){
-        __loom.select(lesson.id,{view:'both'})
-        for(const selector of ['body','header','main','#top','.settings','.caption','footer','.timeline','#chapters','.transport','#layers']){
+      const list=FiberFormation.lessons
+      for(const [j,lesson] of [...list,...list.slice(-3)].entries()){
+        __loom.select(lesson.id,{view:'both',courses:j>=list.length?2:1})
+        for(const selector of ['body','header','main','#top','#middle','.settings','.caption','footer','.timeline','#chapters','.transport','#layers']){
           const el=document.querySelector(selector)
           if(el.scrollWidth>el.clientWidth+2)bad.push([lesson.id,selector,el.scrollWidth-el.clientWidth])
         }
         const canvas=document.querySelector('#view')
         if(canvas.clientHeight<119||!canvas.width||canvas.clientWidth<205)bad.push([lesson.id,'画布',canvas.clientWidth,canvas.clientHeight])
-        for(const el of document.querySelectorAll('header a,#top button,.settings button,footer button,footer input,footer select,.vertical button')){
+        for(const el of document.querySelectorAll('header a,#top button,#middle button,.settings button,footer button,footer input,footer select,.vertical button')){
           if(!el.offsetWidth)continue
           const r=el.getBoundingClientRect(),q=document.elementFromPoint(r.x+r.width*.5,r.y+r.height*.5)
           if(r.x<-.25||r.right>innerWidth+.25||r.y<-.25||r.bottom>innerHeight+.25||!el.contains(q))
@@ -54,7 +55,7 @@ async function testLayout(p){
     })
     if(v.length)violations.push([width,height,v.length,v.slice(0,3)])
   }
-  console.log('布局',sizes.length*F.lessons.length,'项',JSON.stringify(violations))
+  console.log('布局',sizes.length*(F.lessons.length+3),'项',JSON.stringify(violations))
   assert.deepEqual(violations,[])
 }
 async function samples(p,embed){
@@ -156,6 +157,76 @@ async function control(p){
   }
   console.log('图层、撤针、进退、键盘、慢放、转数、相机与三针联动通过。')
 }
+async function cutLayout(p){
+  await load(p,'?paused=1&cut=1&measure=1&courses=2#tuck')
+  await p.evaluate(()=>__loom.at(__loom.total))
+  const sizes=[[320,568],[360,640],[375,667],[390,844],[412,873],[480,770],[600,895],[768,1024],[959,721],[1024,768],[1152,784],[1376,854],[1536,830],[1920,1080],[568,320],[667,375],[844,390],[960,480]]
+  const errors=[]
+  for(const [width,height] of sizes){
+    await p.setViewportSize({width,height});await ready(p)
+    const bad=await p.evaluate(()=>{
+       const rect=sel=>document.querySelector(sel).getBoundingClientRect()
+       const canvas=rect('#a')
+       const out=[]
+       for(const sel of ['#sectionBox','.vertical']){
+         const v=rect(sel)
+         if(v.width===0||v.height===0||v.top<0||v.left<0||v.right>innerWidth||v.bottom>innerHeight||
+            (v.left<canvas.right-.5&&v.right>canvas.left+.5&&v.top<canvas.bottom-.5&&v.bottom>canvas.top+.5))out.push(sel)
+       }
+       for(const sel of ['#middle','#sectionBox','#chapters','footer']){
+          const el=document.querySelector(sel)
+          if(el.scrollWidth>el.clientWidth+2||el.scrollHeight>el.clientHeight+2)out.push([sel,el.scrollWidth-el.clientWidth,el.scrollHeight-el.clientHeight])
+       }
+       if(canvas.height<115||canvas.width<200)out.push([canvas.width,canvas.height])
+       return out
+    })
+    if(bad.length)errors.push([width,height,...bad])
+    if([320,390,844].includes(width))await snap(p,'side-'+width)
+  }
+  console.log('接织第二行剖面',sizes.length,JSON.stringify(errors))
+  assert.deepEqual(errors,[])
+}
+async function secondRow(p){
+  await load(p,'?paused=1&cut=1&measure=1#tuck')
+  await p.click('#continueKnit')
+  await p.waitForFunction(()=>__loom.plan.second&&__loom.step>=1029)
+  await p.evaluate(()=>__loom.at(1029))
+  assert.ok(p.url().includes('courses=2'))
+  assert.equal(await p.locator('#sectionTag').innerText(),'钩内 2 段纱')
+  await p.evaluate(()=>__loom.at(__loom.total))
+  assert.equal(await p.locator('#sectionTag').innerText(),'钩内 1 段纱')
+  assert.equal(await p.locator('#caught').innerText(),'中钩 · 蓝纱')
+  assert.equal(await p.locator('#reading').innerText(),'蓝纱 4 / 4 圈')
+  assert.equal(await p.locator('#a .pass').count(),8)
+  await snap(p,'two-tuck')
+  await p.click('[data-view=both]');await ready(p)
+  assert.equal(await p.locator('#b .pass').count(),0)
+  assert.equal(await p.locator('#a .pass').count(),8)
+  await snap(p,'two-compare')
+  await p.click('#grips')
+  await p.evaluate(()=>__loom.at(1260))
+  assert.equal(await p.locator('#b .pass').count(),4)
+  assert.equal(await p.locator('#a .pass').count(),4)
+  await p.click('[data-view=tool]')
+  await p.click('#grips')
+  await p.evaluate(()=>__loom.at(__loom.total))
+  for(const id of ['miss','course']){
+    await p.click('[data-mid='+id+']')
+    await ready(p)
+    const status=await p.evaluate(()=>{
+      const a=__loom,q=a.plan.chart(a.frame.p)
+      return [a.step,a.total,FiberFormation.pairs(q.before),FiberFormation.pairs(q.after),FiberFormation.pairs([q.keep])]
+    })
+    assert.deepEqual(status,id==='miss'?[2622,2622,2,2,1]:[2622,2622,3,3,0])
+    await snap(p,'two-'+id)
+  }
+  await p.click('#continueKnit');await ready(p)
+  assert.equal(await p.evaluate(()=>__loom.total),1029)
+  assert.ok(!p.url().includes('courses=2'))
+  await load(p,'?embed=1&courses=2&paused=1&t=21.85#tuck')
+  assert.deepEqual(await p.evaluate(()=>[__loom.step,__loom.total,document.querySelector('#middle').clientWidth]),[2622,2622,0])
+  console.log('两行接织、保留第一行的撤针实验和嵌入通过。')
+}
 async function mobile(browser){
   const p=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce',offline:true})
   watch(p)
@@ -177,6 +248,13 @@ async function mobile(browser){
   await p.setViewportSize({width:844,height:390})
   await ready(p)
   await snap(p,'landscape')
+  await p.setViewportSize({width:390,height:844})
+  await load(p,'?paused=1#miss')
+  await p.tap('#continueKnit');await p.waitForFunction(()=>__loom.plan.second)
+  await p.evaluate(()=>__loom.at(__loom.total))
+  await p.tap('[data-mid=tuck]');await ready(p)
+  assert.equal(await p.locator('#reading').innerText(),'蓝纱 4 / 4 圈')
+  await snap(p,'two-touch')
   await p.close()
   console.log('触摸模拟与横屏通过。')
 }
@@ -193,11 +271,12 @@ async function main(){
     assert.equal(await p.evaluate(()=>document.querySelectorAll('[id]').length===new Set([...document.querySelectorAll('[id]')].map(b=>b.id)).size),true)
     assert.equal(F.lessons.length,16)
     for(const it of items.slice(50))assert.equal(F.lesson(it.motion).id,it.motion)
-    if(layout)await testLayout(p)
+    if(layout){await testLayout(p);await cutLayout(p)}
     else{
       await control(p)
       await samples(p,false)
       await samples(p,true)
+      await secondRow(p)
       await p.close()
       await mobile(b)
     }
