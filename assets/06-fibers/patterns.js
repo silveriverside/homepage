@@ -770,6 +770,11 @@ function create(id) {
     line(steps,r,color,{style:'silk',name:'绣线',spacing:r*.78,tip:id==='satin-stitch'?'satin':'',
       width:(t,p)=>id==='cross'?.62+.38*smooth(abs(p[2])/.188):1,pin:(p,i,ps)=>abs(p[2])<=.052||(i>0&&ps[i-1][2]*p[2]<0)})
   }
+  const needles=typeof module!=='undefined'&&module.exports?require('./knitting.js'):root.FiberKnitting
+  if(needles?.ids.includes(id)){
+    needles.knit(model,line)
+    return model
+  }
   if(['plait','french','dutch','lace','twist','fishtail','four-hair','five-hair','bubble','waterfall'].includes(id))hair()
   else if(['cordage','three-cord','four-round','five-flat','kumihimo','cobra','spiral','net','hitch-row','box'].includes(id))cord()
   else if(['plain','basket','twill','satin-weave'].includes(id))weave()
