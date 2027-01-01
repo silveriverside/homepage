@@ -4,7 +4,7 @@
 
 一块看起来已经折好的材料，能否从指定的起点到达这里？换一种路径，留下的层序、接触和形状有什么不同？
 
-[四道折痕](../../assets/32-four-creases/index.html)　·　[一次靠近](../../assets/31-long-visit/index.html)　·　[折痕里的空白](../../assets/30-return-yield/index.html)　·　[错开的折线](../../assets/29-curved-pleats/index.html)　·　[平均读数](../../assets/28-double-reading/index.html)　·　[量一片叶子](../../assets/27-leaf-depth/index.html)　·　[两点之间](../../assets/26-sampled-time/index.html)　·　[靠近的两端](../../assets/25-cln-trajectory/index.html)　·　[松手的节奏](../../assets/24-slow-release/index.html)　·　[叶脉之间](../../assets/23-pleated-leaf/index.html)　·　[纸边停在哪里](../../assets/22-free-pages/index.html)　·　[多记哪一项](../../assets/21-chain-memory/index.html)　·　[撤力的一瞬](../../assets/20-snapback/index.html)　·　[旋涡与回弹](../../assets/19-vortex-shell/index.html?end&compare=1)　·　[松开的次序](../../assets/18-releasing/index.html)　·　[相同接触](../../assets/17-hidden-turn/index.html)　·　[书页之间](../../assets/16-paper-slip/index.html?piece=1&t=1)　·　[松手以后](../../assets/15-metal-memory/index.html)　·　[同一条链的两种走法](../../assets/14-chain-clocks/index.html?step=61)　·　[折面里的伸缩](../../assets/13-sheet-relaxation/index.html?end)　·　[一纸成鹤](../../assets/12-paper-crane/index.html)　·　[折叠的能谷](../../assets/11-fold-landscape/index.html)　·　[纸的次序](../../assets/10-paper-layers/index.html)　·　[17 件成形演示](../../assets/09-fold-motion/index.html)　·　[基线复核](00-面内形变.md)　·　[原始统计](09-基线.csv)
+[纸脊换向](../../assets/33-ridge-shift/index.html)　·　[四道折痕](../../assets/32-four-creases/index.html)　·　[一次靠近](../../assets/31-long-visit/index.html)　·　[折痕里的空白](../../assets/30-return-yield/index.html)　·　[错开的折线](../../assets/29-curved-pleats/index.html)　·　[平均读数](../../assets/28-double-reading/index.html)　·　[量一片叶子](../../assets/27-leaf-depth/index.html)　·　[两点之间](../../assets/26-sampled-time/index.html)　·　[靠近的两端](../../assets/25-cln-trajectory/index.html)　·　[松手的节奏](../../assets/24-slow-release/index.html)　·　[叶脉之间](../../assets/23-pleated-leaf/index.html)　·　[纸边停在哪里](../../assets/22-free-pages/index.html)　·　[多记哪一项](../../assets/21-chain-memory/index.html)　·　[撤力的一瞬](../../assets/20-snapback/index.html)　·　[旋涡与回弹](../../assets/19-vortex-shell/index.html?end&compare=1)　·　[松开的次序](../../assets/18-releasing/index.html)　·　[相同接触](../../assets/17-hidden-turn/index.html)　·　[书页之间](../../assets/16-paper-slip/index.html?piece=1&t=1)　·　[松手以后](../../assets/15-metal-memory/index.html)　·　[同一条链的两种走法](../../assets/14-chain-clocks/index.html?step=61)　·　[折面里的伸缩](../../assets/13-sheet-relaxation/index.html?end)　·　[一纸成鹤](../../assets/12-paper-crane/index.html)　·　[折叠的能谷](../../assets/11-fold-landscape/index.html)　·　[纸的次序](../../assets/10-paper-layers/index.html)　·　[17 件成形演示](../../assets/09-fold-motion/index.html)　·　[基线复核](00-面内形变.md)　·　[原始统计](09-基线.csv)
 
 ## 研究方法
 
@@ -47,6 +47,7 @@
   - [只改一个参数](../../assets/30-return-yield/index.html?tune=0&delta=1&close)　面弯曲系数增大约 0.5421%，正中刚好触界。同比调节两种刚度，无阻尼时空白不变。若阻尼同时按刚度倍数的平方根调整，换算时间后，动态路径也能重合。[事前安排](21-中央是否相接.md)　·　[回到有阻尼的试样](../../assets/30-return-yield/恢复阻尼.csv)
 - **[22 · 一次靠近](../../assets/31-long-visit/NOTES.md)**　同一条记录可能贡献大量相邻的起点。前 300 ns，0.5 ns 采样、1 ns 跨度，按窗统计的遗漏比例 4.88%，按每段等权计为 50.66%，按观测跨度加权为 5.87%。[计算前的安排](22-按段与按窗.md)　·　[检查相位](../../assets/31-long-visit/锚点与相位.csv)　·　[重算三种权重](../../assets/31-long-visit/加权汇总.csv)
 - **[23 · 四道折痕](../../assets/32-four-creases/NOTES.md)**　同一圆片上的四道折痕，复现四组扭簧对应的 2、3、4、5 个停点。d 组的支路 I 从平片静止松手，恒定非负阻尼到不了 105.87° 的浅谷。在 71.62° 增大一次阻尼后能进去。[复现前的安排](23-两条路.md)　·　[补加的对照](23-从平片能否到达.md)　·　[几何与动能界限](23-一片圆纸三种落点.md)　·　[纸样](../../assets/32-four-creases/四道折痕-圆片纸样.pdf)
+- **[24 · 纸脊换向](../../assets/33-ridge-shift/NOTES.md)**　将同一个四折痕顶点铺成整张纸，沿两支检查可达范围。15,376 组裁边条件里，既有少掉两个停点的，也有多出一个的。保留四角、夹持格、总质量和势能，仅移动两道横折痕，速度阻尼为 0.141 时可分别落入三个位置。[事前问题](24-把折点铺开.md)　·　[追加对照](24-固定同一格.md)　·　[几何与动能界限](24-两行和三个落点.md)　·　[七页纸样](../../assets/33-ridge-shift/纸脊换向-整片纸样.pdf)
 
 ## 复查与接续
 
@@ -60,4 +61,4 @@
 4. 下一轮优先处理最影响结论的缺口。给出能判断改进是否成立的指标。
 
 
-仓库根目录用 `node docs/折叠研究/test.cjs --all` 打开每个对照画面。`--live` 改为检查已部署页面。`--switch` 重复切换前四轮的 16 个画面，共 64 次，同时检查控制台和每个 WebGL 上下文的错误码。脚本需要仓库约定的 Playwright 路径。用 `--all --study=23` 可单独检查第 23 轮的桌面与窄屏全部视图。阅读和操作模型本身不需要安装工具。
+仓库根目录用 `node docs/折叠研究/test.cjs --all` 打开每个对照画面。`--live` 改为检查已部署页面。`--switch` 重复切换前四轮的 16 个画面，共 64 次，同时检查控制台和每个 WebGL 上下文的错误码。脚本需要仓库约定的 Playwright 路径。用 `--all --study=24` 可单独检查第 24 轮的桌面与窄屏全部视图。阅读和操作模型本身不需要安装工具。
