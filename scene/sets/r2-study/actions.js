@@ -1,18 +1,54 @@
 // 在原件里，抓取、转动、灼烧、折叠都由它自己接管。每次退出拆掉子页，恢复父镜头和焦点。
+import { openGlass } from './peephole.js';
+
+// 退回父镜头时只取物件朝向和刻度。信纸、原件和问句的内容都不读，不留存输入框的文字。
+function mark(kind,view){
+  if(kind==='turtle'){
+    const state=view?.__shell?.state();
+    if(state)return {face:state.flip,cracks:state.cracks,tilt:state.yaw};
+  }
+  if(kind==='quantum'){
+    const state=view?.__qf?.info();
+    if(state)return {mass:state.m2,real:state.mode==='real'};
+  }
+  return null;
+}
+
+
+// 只在退出的那一帧，取量子场自己的 WebGL 表面。不取控件、不取龟甲，也不发请求或写入存储。
+// 某些设备关掉了缓冲保留。在原件自己的下一次帧回调之后取，若没能取得可见像素，保留原件小像。
+function surface(view) {
+  const source=view?.document.getElementById('gl');
+  if(!source?.width||!source.height)return null;
+  const width=Math.min(source.width,source.height);
+  const size=Math.min(768,width);
+  const frame=document.createElement('canvas');
+  frame.width=frame.height=size;
+  const g=frame.getContext('2d');
+  if(!g)return null;
+  g.drawImage(source,.5*(source.width-width),.5*(source.height-width),width,width,0,0,size,size);
+  const sample=g.getImageData(0,(size/2)|0,size,1).data;
+  for(let i=0;i<sample.length;i+=16){
+    if(sample[i]+sample[i+1]+sample[i+2]>59)return frame;
+  }
+  return null;
+}
+
 const works={
   turtle:['龟甲占卜','03-turtle-shell/index.html?embed=1','__shell'],
   quantum:['量子场','04-quantum-field/index.html?ui=1','__qf'],
   crane:['一张纸','12-paper-crane/index.html','__paperCrane'],
 };
 
-export function roomActions(ctx,advance,post,read) {
+export function roomActions(ctx,advance,post,read,remember) {
   const { canvas, story }=ctx;
   const abort=new AbortController(),signal=abort.signal;
   const q=id=>document.querySelector(id);
   const actions=q('#actions'),reader=q('#reader'),back=reader.querySelector('button');
   const station=q('#station'),input=q('#sentence'),next=q('#advance'),write=q('#write');
   const entries=[...actions.querySelectorAll('[data-piece]')];
-  let showing='',trigger,session;
+  let showing='',trigger,session,glass=null,closing=false;
+  const entry=kind=>entries.find(btn=>btn.dataset.piece===kind);
 
   function hold(value) {
     if(value) trigger=document.activeElement;
@@ -24,36 +60,83 @@ export function roomActions(ctx,advance,post,read) {
       trigger=null;
     }
   }
-  function close() {
+  function finish() {
     if(!showing) return;
     session.abort();
     input.value='';
     delete reader.dataset.pieceName;
-    reader.querySelector('iframe')?.remove();
-    reader.classList.remove('ready');
+    reader.querySelector('.port')?.remove();
+    reader.classList.remove('ready','opening','folding');
+    reader.removeAttribute('style');
     reader.hidden=station.hidden=true;
+    closing=false;
+    glass=null;
     showing='';
     hold(false);
+    ctx.redraw();
+  }
+  function close() {
+    if(!showing||closing)return;
+    closing=true;
+    if(!glass){finish();return;}
+    const child=reader.querySelector('iframe');
+    if(!reader.classList.contains('ready')||showing==='crane'||!child){
+      glass.fold(finish);return;
+    }
+    const view=child.contentWindow;
+    const state=mark(showing,view);
+    child.inert=true;
+    const {signal}=session;
+    let ended=false;
+    const returnHome=(take=false)=>{
+      if(ended||signal.aborted)return;
+      ended=true;
+      let shot=null;
+      if(take) {
+        try {shot=surface(view);}catch{/* 受限的画布仍沿用小像。 */}
+      }
+      try {
+        if(state)remember(showing,state,shot);
+        ctx.refresh();
+      } finally {glass.fold(finish);}
+    };
+    if(showing==='quantum' && view && !document.hidden && state) {
+      // 即使原作暂停、切到后台或帧率很低，仍能退出。
+      view.requestAnimationFrame(()=>returnHome(true));
+      const timeout=setTimeout(returnHome,129);
+      signal.addEventListener('abort',()=>clearTimeout(timeout),{once:true});
+    } else returnHome();
   }
   function escape(e) {
-    if(!showing||e.key!=='Escape'||e.isComposing||e.repeat) return;
+    if(!showing||closing||e.key!=='Escape'||e.isComposing||e.repeat) return;
     // 折纸台的说明、参数与原纸都有自己的对话框。第一下 Esc 先交还原件。
     if(e.target?.ownerDocument?.querySelector('dialog[open]'))return;
     e.preventDefault();e.stopImmediatePropagation();close();
   }
   function open(kind) {
     if(showing || !Object.hasOwn(works,kind)) return;
+    const btn=entry(kind);
+    const {left,top,width,height}=btn.getBoundingClientRect();
+    if(btn.hidden||!width||!height)return;
+    const origin={
+      x:(left+width*.5)/innerWidth,y:(top+height*.5)/innerHeight,
+      r:Math.min(width,height)*.438/Math.min(innerWidth,innerHeight)
+    };
     hold(true);
+    trigger=btn;
     showing=kind;
     const local=window.__CHENG_ASSETS?.[kind];
     const [title,path,key]=works[kind];
     reader.dataset.pieceName=kind;
     reader.setAttribute('aria-label',title);
-    story.visited.add(kind);
     session=new AbortController();
     const {signal}=session;
     const child=document.createElement('iframe');
+    const port=document.createElement('div');
+    port.className='port';
     child.title=title;
+    child.inert=true;
+    glass=openGlass(reader,port,child,origin,signal);
     child.addEventListener('load',()=>{
       if(signal.aborted) return;
       const doc=child.contentDocument;
@@ -64,14 +147,18 @@ export function roomActions(ctx,advance,post,read) {
       function firstFrame(){
         if(signal.aborted) return;
         if(key&&!view?.[key]?.ready && performance.now()-start<4500) requestAnimationFrame(firstFrame);
-        else reader.classList.add('ready');
+        else {
+          if(view?.[key]?.ready)story.visited.add(kind);
+          glass.reveal();
+        }
       }
       requestAnimationFrame(firstFrame);
     },{signal});
     if(local) child.srcdoc=local;
     else child.src='../assets/'+path;
     reader.hidden=false;
-    reader.append(child);
+    port.append(child);
+    reader.append(port);
     back.focus({preventScroll:true});
   }
   function letter() {
@@ -85,7 +172,6 @@ export function roomActions(ctx,advance,post,read) {
     const words=input.value.trim();
     if(words) post(/^别那么阴沉。?$/.test(words)?'sg':'beta');
     close();
-    ctx.redraw();
   }
   const listen=(el,type,fn)=>el.addEventListener(type,fn,{signal});
   window.addEventListener('keydown',escape,{capture:true,signal});
@@ -120,7 +206,7 @@ export function roomActions(ctx,advance,post,read) {
       }
     },
     dispose(){
-      close();
+      finish();
       abort.abort();
       for(const b of entries) b.hidden=true;
       write.hidden=next.hidden=true;

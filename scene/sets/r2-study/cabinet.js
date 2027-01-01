@@ -1,4 +1,5 @@
-// 两扇物镜只陈列原作的 preview.png。内部没有模拟副本或额外滤镜，点击后交还全视口。
+// 两扇物镜初次陈列原作的 preview.png。内部没有模拟副本或额外滤镜，点击后交还全视口。
+import { memoryDial, orrery } from './memory-dial.js';
 import { project } from './splice.js';
 import * as T from 'three';
 import { V, TAU, Batch, smooth, random, lamp } from '../../lib/geometry.js';
@@ -82,11 +83,6 @@ function wall(root,wood,metal) {
     fittings.box(gold,0,y+.016,-.982,2.71,.009,.009);
   }
   oak.box(0x15202a,0,2.36,-2.17,2.62,1.57,.084);
-  for(const r of [.61,.65,.73]) ring(fittings,r,r===.65?.012:.005,bronze,0,2.365,-2.105);
-  for(let i=0;i<32;i++){
-    const t=TAU*i/32;
-    fittings.box(edge,.67*Math.sin(t),2.365+.67*Math.cos(t),-2.101,.007,i%4?.043:.11,.012,-t);
-  }
   oak.mesh(root,wood,false);
   fittings.mesh(root,metal,false);
 }
@@ -167,6 +163,7 @@ function objective(kind,root,metal,glow,map,ready) {
   marks.box(rim,0,r+.066,.021,.029,.022,.003,.785);
   flange.mesh(hub,metal,false);
   const index=marks.mesh(hub,glow,false);
+  const memory=memoryDial(kind,hub,r,face);
   const light=lamp(hub,map,V(warm?-.19:.089,.072,.027),.95,warm?.15:.11,warm?0xffbd63:0x85d5ff);
   root.add(hub);
   const mount=post.mesh(root,metal,false);
@@ -184,7 +181,7 @@ function objective(kind,root,metal,glow,map,ready) {
   const shoe=slider.mesh(root,metal,false);
   const poster=new T.Vector3(), outer=new T.Vector3();
   const button=document.querySelector('[data-piece="'+kind+'"]');
-  function pose(t,lift,pull,camera) {
+  function pose(t,lift,pull,camera,age,motion,active) {
     const tilt=smooth(.35,2.21,t);
     hub.position.set(x,1.992+(warm?.276:.36)*tilt+.044*lift,-1.42+1.581*pull+.071*lift);
     hub.rotation.x=-1.09*(1-tilt)-.14+.027*lift;
@@ -195,7 +192,8 @@ function objective(kind,root,metal,glow,map,ready) {
     mount.position.copy(pivot);
     mount.scale.y=(pivot.y-base.y-.049)/.92;
     shoe.position.copy(base);
-    light.material.opacity=.1+.032*Math.sin(t*2+x);
+    light.material.opacity=.057+.024*Math.sin(age*2+x)*motion;
+    memory.update(tilt,lift);
     index.rotation.z=(warm?1:-1)*(.61*(1-tilt)+.073*lift);
     hub.updateWorldMatrix(true,false);
     // 点击区域跟随镜头投影，最小 44 像素，外缘仍交给立体命中。
@@ -205,15 +203,16 @@ function objective(kind,root,metal,glow,map,ready) {
     const left=(poster.x+1)*innerWidth*.5, top=(1-poster.y)*innerHeight*.5;
     button.style.transform='translate('+left.toFixed(2)+'px,'+top.toFixed(2)+'px) translate(-50%,-50%)';
     button.style.width=button.style.height=size.toFixed(2)+'px';
-    button.hidden=t<.45 || t>5.27;
+    button.hidden=t<.45 || !active;
   }
   const volume=new T.Sphere(hub.position,r+.092);
-  return {pose, circle:camera=>project(camera,hub.position,r),hit:ray=>!button.hidden && ray.intersectsSphere(volume)};
+  return {pose, memory,circle:camera=>project(camera,hub.position,r),hit:ray=>!button.hidden && ray.intersectsSphere(volume)};
 }
 
 export function cabinet(root,map,wood,glow,redraw) {
   const metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.39,metalness:.29,side:T.DoubleSide});
   wall(root,wood,metal);
+  const clock=orrery(root,glow);
   const shadow=vignette(), tray=new T.Group(), body=new Batch(), trim=new Batch();
   root.add(tray);
   // 同一只长屉托起两枚物镜。前沿、衬布、导轨、转轴互相遮挡。
@@ -241,7 +240,7 @@ export function cabinet(root,map,wood,glow,redraw) {
   ring(trim,.096,.014,gold,0,1.666,.3);
   body.mesh(tray,wood,false);trim.mesh(tray,metal,false);
   const surround=new Batch();
-  surround.box(0x17131c,0,.514,-1.968,14,12,.24);
+  surround.box(0x17131c,0,.514,-2.944,14,12,.24);
   surround.box(0x24151c,0,.448,1.124,11,.915,.991);
   // 另一节木作接住竖屏上下沿。避免近处桌板后面露出渲染器的清屏色。
   for(let i=0;i<9;i++) {
@@ -258,7 +257,7 @@ export function cabinet(root,map,wood,glow,redraw) {
   const side=new T.PointLight(0xffaa48,4.6,3.7), sky=new T.PointLight(0x89befe,2.3,3.94);
   const gleam=new T.PointLight(0xffbe70,1.8,2.58);
   root.add(side,sky,gleam);
-  shade(root,shadow,0,2.04,-2.041,3.6,1.92,.84);
+  shade(root,shadow,0,1.81,-1.79,3.6,1.52,.51);
   const pool=shade(root,shadow,0,1.031,-.591,4.64,2.37,.86,-Math.PI*.5);
   shade(tray,shadow,0,1.723,-.49,2.89,1.07,.96,-Math.PI*.5);
   for (const s of [-1,1]) {
@@ -267,13 +266,16 @@ export function cabinet(root,map,wood,glow,redraw) {
   }
   const eye=V(),target=V();
   return {
+    remember:(kind,state,shot)=>(kind==='turtle'?turtle:quantum).memory.remember(state,shot),
+    state:()=>({turtle:turtle.memory.state(),quantum:quantum.memory.state()}),
+    release:()=>quantum.memory.release(),
     circles:camera=>[turtle.circle(camera),quantum.circle(camera)],
     hit(ray) {
       if(turtle.hit(ray))return 'asset:turtle';
       if(quantum.hit(ray))return 'asset:quantum';
       return false;
     },
-    update(t,camera){
+    update(t,camera,age=0,motion=0,active=false){
       const pull=smooth(.37,2.04,t), lift=smooth(1.47,2.78,t);
       const push=smooth(.52,4.37,t);
       const narrow=1-smooth(.44,1.44,camera.aspect);
@@ -292,8 +294,9 @@ export function cabinet(root,map,wood,glow,redraw) {
       const horizontal=(2.81+.76*(1-push))/(2*depth);
       camera.fov=Math.max(42-8.26*push,T.MathUtils.radToDeg(2*Math.atan(horizontal/camera.aspect)));
       camera.updateProjectionMatrix();camera.updateMatrixWorld();
-      turtle.pose(t,lift,pull,camera);
-      quantum.pose(t,lift,pull,camera);
+      clock(pull,age,motion);
+      turtle.pose(t,lift,pull,camera,age,motion,active);
+      quantum.pose(t,lift,pull,camera,age,motion,active);
     }
   };
 }

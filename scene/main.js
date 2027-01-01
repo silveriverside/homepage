@@ -199,6 +199,10 @@ async function start() {
     if (!visible()) halt();
     else run();
   };
+  // 退出原件前，重画一次物镜用于回切。不能提前走钟、恢复声音或触发下一次输入。
+  ctx.refresh = () => {
+    if (paused && active && stage.ready) tick(0);
+  };
   ctx.redraw = () => {
     if (stage.ready && !running && !paused) tick(0);
   };

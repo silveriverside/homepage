@@ -79,6 +79,9 @@ async function main(){
       rect.x+rect.width*.5>0&&rect.x+rect.width*.5<p.viewportSize().width);
     if(keys) await btn.press('Enter');else await btn.click();
     await p.waitForSelector('#reader.ready iframe');
+    const mask=await p.locator('#reader .port').evaluate(el=>[
+      getComputedStyle(el).maskImage,getComputedStyle(el).clipPath,el.querySelector('iframe').inert]);
+    check(kind+' 交接后不再有裁剪与输入遮挡',mask[0]==='none'&&mask[1]==='none'&&!mask[2]);
     const child=p.frames().find(f=>f.parentFrame()===p.mainFrame());
     await child.waitForSelector('canvas');
     const alive=await child.evaluate(()=>{
@@ -95,6 +98,7 @@ async function main(){
       }).map(el=>el.id||el.tagName);
     },{kind,back});
     check(kind+' 返回按钮让开原件的操作和读数',overlaps.length===0,overlaps);
+    let mass;
     if(kind==='crane'){
       await child.locator('#help').click();
       await child.waitForSelector('#info[open]');
@@ -112,6 +116,7 @@ async function main(){
       await child.locator('#m2').press(before>.46?'ArrowLeft':'ArrowRight');
       const after=await child.evaluate(()=>__qf.info().m2);
       await child.locator('#mE').click();
+      mass=await child.evaluate(()=>__qf.info().m2);
       check('原实时演化、滑杆与欧氏切换都能操作',before!==after&&await child.evaluate(()=>__qf.info().mode==='euclid'));
     }else {
       const [x,y]=await child.evaluate(()=>__shell.screenOf(...__shell.platePoint(.04,-.04)));
@@ -127,6 +132,16 @@ async function main(){
     else await p.locator('#reader button').click();
     await p.waitForSelector('#reader',{state:'hidden'});
     const after=await info(p);
+    if(kind==='quantum'){
+      const dial=after.state.dials.quantum;
+      check('还记得退出时的参数，画布可取时留下原波面',
+        dial.mass===mass&&!dial.real&&(quiet||dial.surface),dial);
+    }
+    if(kind==='turtle'){
+      const dial=after.state.dials.turtle;
+      check('龟甲只取镜圈刻度，不复制原页',
+        Object.keys(dial).sort().join(',')==='cracks,face,surface,tilt'&&!dial.surface);
+    }
     check(kind+' 退出时释放原页并恢复入口焦点和声场',
       await p.locator('#reader iframe').count()===0&&await btn.evaluate(el=>document.activeElement===el)&&!after.audio.away);
     check('从 '+kind+' 返回时刻与世界线不变',before.time===after.time&&after.set===before.set&&

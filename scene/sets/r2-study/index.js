@@ -199,7 +199,7 @@ export function prepare(ctx,previous) {
     book=fetchBook();
     book.capture();
     Object.assign(exit,{lake:source.lake,stroke:source.stroke});
-    ui=roomActions(ctx,advance,post,()=>read());
+    ui=roomActions(ctx,advance,post,()=>read(),(kind,state,shot)=>cabinetScene.remember(kind,state,shot));
     canvas.classList.remove('reading');
     label();
   }
@@ -441,7 +441,7 @@ export function prepare(ctx,previous) {
       index++;
       place=names[index];
       if(index===1)fetchCabinet();
-      if(index===2)fetchFilm();
+      if(index===2){cabinetScene.release();fetchFilm();}
       if(index===3)fetchCoins();
       age=t=0;
       approach=0;exitAt=null;press=null;
@@ -465,7 +465,7 @@ export function prepare(ctx,previous) {
       token=book.project(-.53,.01);
       token[2]=book.project(-.2,.01)[0];
     } else if(index===1){
-      cabinetScene.update(Math.min(t,4.56),camera);
+      cabinetScene.update(Math.min(t,4.56),camera,age,ctx.motion,!auto&&exitAt===null);
     } else if(index===2) {
       if(auto) {
         if(story.note && t>=4.16 && !story.visited.has('letter')) post(story.note==='sg'?'sg':'beta');
@@ -516,6 +516,7 @@ export function prepare(ctx,previous) {
     debug:()=>({
       place,t,age,ready,dissolve:transition.active(),reading,unfold,seal,dragging,tension,turn:book.turned,approach,opacity,inspect,rotation,side,landed:object?.landed()??Infinity,
       stroke:source.stroke.count(),world:story.world,seen:[...story.visited],strikes:film?.count()??0,
+      ...(index===1?{dials:cabinetScene.state()}:{}),
       ...(index===2?film.debug(camera):{}),
       ...(index===3?{coin:projected.copy(object.center).project(camera).toArray(),poses:object.debug(),...beyond.state()}:{}),token,
       base:source.study.rest.toArray()
