@@ -214,7 +214,7 @@ function contents(plan,p,state,j=1){
     }
     return ok
   }
-  return plan.model.lines.map(line=>{
+  return (plan.parts||plan.model.lines).map(line=>{
     let count=0
     for(let i=line.start*3;i<3*(line.stop-1);i+=3){
       if((p[i]<x)===(p[i+3]<x))continue
@@ -614,19 +614,15 @@ function make(key,settings={}){
   return plan
 }
 // 将截开的旧圈两端暂时以直线闭合，以质心作扇形三角剖分。圈口仅用于读数，不向材料施力。
-function passages(p,gate,thread){
-  let x=0,y=0,z=0
-  const n=gate.stop-gate.start
-  for(let i=gate.start;i<gate.stop;i++){x+=p[3*i]/n;y+=p[3*i+1]/n;z+=p[3*i+2]/n}
+function passages(p,gate,thread,strip=false){
   const cuts=[]
-  for(let i=gate.start;i<gate.stop;i++){
-    const a=i*3,b=(i===gate.stop-1?gate.start:i+1)*3
+  function triangle(x,y,z,a,b){
     const ax=p[a]-x,ay=p[a+1]-y,az=p[a+2]-z
     const bx=p[b]-x,by=p[b+1]-y,bz=p[b+2]-z
     const nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx
     const aa=ax*ax+ay*ay+az*az,ab=ax*bx+ay*by+az*bz,bb=bx*bx+by*by+bz*bz
     const den=aa*bb-ab*ab
-    if(den<1e-13)continue
+    if(den<1e-13)return
     let k=thread.start*3,last=(p[k]-x)*nx+(p[k+1]-y)*ny+(p[k+2]-z)*nz
     for(;k<3*(thread.stop-1);k+=3){
       const d=(p[k+3]-x)*nx+(p[k+4]-y)*ny+(p[k+5]-z)*nz
@@ -639,6 +635,18 @@ function passages(p,gate,thread){
       const u=(bb*ua-ab*ub)/den,v=(aa*ub-ab*ua)/den
       if(u>=-1e-7&&v>=-1e-7&&u+v<=1+1e-7)cuts.push({at:k/3+t,dir:Math.sign(d-prior),x:x+dx,y:y+dy,z:z+dz})
     }
+  }
+  if(strip){
+    // 对折的圈口从圈根向圈顶逐级连接两侧材料点，避免一个扇心聚集很多窄三角形。
+    for(let l=3*gate.start,h=3*(gate.stop-1);l+3<h;l+=3,h-=3){
+      triangle(p[l],p[l+1],p[l+2],l+3,h)
+      if(l+6<h)triangle(p[h],p[h+1],p[h+2],l+3,h-3)
+    }
+  }else{
+    let x=0,y=0,z=0
+    const n=gate.stop-gate.start
+    for(let i=gate.start;i<gate.stop;i++){x+=p[3*i]/n;y+=p[3*i+1]/n;z+=p[3*i+2]/n}
+    for(let i=gate.start;i<gate.stop;i++)triangle(x,y,z,i*3,(i===gate.stop-1?gate.start:i+1)*3)
   }
   return cuts.sort((a,b)=>a.at-b.at).filter((q,j,l)=>!j||q.at-l[j-1].at>.001)
 }

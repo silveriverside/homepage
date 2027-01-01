@@ -131,6 +131,21 @@ function implement(st,bar){
     else mesh.position.fromArray(q.points[0])
   }
 }
+// 给同一条管网格按材料坐标染三段颜色。跨色处沿用原顶点、法线和毛羽，只有两只实体线尾。
+function dye(fibers,parts){
+ const f=fibers.lines[3],a=parts[3],b=parts[4],bridge=parts[5]
+ const srgb=hex=>[1,3,5].map(k=>parseInt(hex.slice(k,k+2),16)/255)
+ const gold=srgb(bridge.color),blue=srgb(b.color)
+ for(const node of [fibers.mesh,fibers.fluff]){
+   if(!node)continue
+   const {tint,position}=node.geometry.attributes
+   for(let i=0;i<position.count;i++){
+     const u=(position.getX(i)-f.offset)/f.sub+a.start
+     if(u>=bridge.start)tint.setXYZ(i,...(u>=b.start?blue:gold))
+   }
+   tint.needsUpdate=true
+ }
+}
 class Graphics{
   constructor(el,quality=1){
     this.st=new FiberStudio(el,quality)
@@ -141,6 +156,7 @@ class Graphics{
     this.spin=!!plan.turns
     const sim=new FiberDynamics.Simulation(plan.model,{dress:false})
     s.use(plan.model.id,sim)
+    if(plan.edge)dye(s.fibers,plan.parts)
     s.body.position.set(0,0,0)
     this.tools=plan.rig(0).tools.map(bar=>implement(s,bar))
     this.rotor=this.spin?spinner(s):null

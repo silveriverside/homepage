@@ -47,7 +47,9 @@ function select(item,write=true){
   $('tie').href='tie.html#'+(n<=20?id:'overhand')
   $('draw').href='draw.html?play=1'+(n<=4?'&a='+id:'')
   $('loom').href=(it.motion&&it.motion!=='tuck'&&it.motion!=='miss')?'loom.html#'+it.motion:
-    'loom.html?courses=2&measure=1#'+(it.motion||'tuck')
+    'loom.html?courses=2&edge=1&measure=1#'+(it.motion||'tuck')
+  $('loom').querySelector('small').textContent=it.motion==='tuck'||it.motion==='miss'?'同一根线折返，接织两行':
+    group===6?'改一改捻向，观察线股怎样抱合':group===5?'看钩上的线弯怎样穿过旧圈':'看针尖带线穿圈，也能撤针重算'
   if(write&&location.hash!=='#'+id)history.replaceState(null,'','#'+id)
   if(studio)studio.use(id)
   turn(false)

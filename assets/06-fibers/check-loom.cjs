@@ -36,8 +36,8 @@ async function testLayout(p){
     const v=await p.evaluate(()=>{
       const bad=[]
       const list=FiberFormation.lessons
-      for(const [j,lesson] of [...list,...list.slice(-3)].entries()){
-        __loom.select(lesson.id,{view:'both',courses:j>=list.length?2:1})
+      for(const [j,lesson] of [...list,...list.slice(-3),...list.slice(-3)].entries()){
+        __loom.select(lesson.id,{view:'both',courses:j>=list.length?2:1,edge:j>=list.length+3})
         for(const selector of ['body','header','main','#top','#middle','.settings','.caption','footer','.timeline','#chapters','.transport','#layers']){
           const el=document.querySelector(selector)
           if(el.scrollWidth>el.clientWidth+2)bad.push([lesson.id,selector,el.scrollWidth-el.clientWidth])
@@ -55,7 +55,7 @@ async function testLayout(p){
     })
     if(v.length)violations.push([width,height,v.length,v.slice(0,3)])
   }
-  console.log('布局',sizes.length*(F.lessons.length+3),'项',JSON.stringify(violations))
+  console.log('布局',sizes.length*(F.lessons.length+6),'项',JSON.stringify(violations))
   assert.deepEqual(violations,[])
 }
 async function samples(p,embed){
@@ -158,7 +158,7 @@ async function control(p){
   console.log('图层、撤针、进退、键盘、慢放、转数、相机与三针联动通过。')
 }
 async function cutLayout(p){
-  await load(p,'?paused=1&cut=1&measure=1&courses=2#tuck')
+  await load(p,'?paused=1&cut=1&measure=1&courses=2&edge=1#tuck')
   await p.evaluate(()=>__loom.at(__loom.total))
   const sizes=[[320,568],[360,640],[375,667],[390,844],[412,873],[480,770],[600,895],[768,1024],[959,721],[1024,768],[1152,784],[1376,854],[1536,830],[1920,1080],[568,320],[667,375],[844,390],[960,480]]
   const errors=[]
@@ -227,6 +227,53 @@ async function secondRow(p){
   assert.deepEqual(await p.evaluate(()=>[__loom.step,__loom.total,document.querySelector('#middle').clientWidth]),[2622,2622,0])
   console.log('两行接织、保留第一行的撤针实验和嵌入通过。')
 }
+async function returnCourse(p){
+  await load(p,'?paused=1&courses=2&measure=1&t=21.85#tuck')
+  await p.click('#returnYarn')
+  await ready(p)
+  assert.ok(p.url().includes('edge=1'))
+  assert.equal(await p.locator('#returnYarn').getAttribute('aria-pressed'),'true')
+  for(const id of ['tuck','course','miss']){
+    await p.click('[data-mid='+id+']');await ready(p)
+    const data=await p.evaluate(()=>{
+      const a=__loom,{plan,g,frame}=a,mesh=g.st.fibers.mesh
+      const {position,tint}=mesh.geometry.attributes
+      const {offset,cnt,sub}=g.st.fibers.lines.at(-1)
+      const colors=new Set()
+      let first=Infinity,last=0
+      for(let i=0;i<position.count;i++){
+        const x=position.getX(i)
+        if(x<offset)continue
+        const v=[tint.getX(i),tint.getY(i),tint.getZ(i)]
+        colors.add(v.map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join(''))
+        if(position.getZ(i)!==0){first=Math.min(first,x);last=Math.max(last,x)}
+      }
+      const cuts=plan.cuts(frame.p,frame.step)
+      return [a.id,a.step,plan.model.lines.length,g.st.fibers.lines.length,FiberFormation.pairs(cuts),
+        colors.size,first===offset&&last===offset+cnt-1,sub>0,plan.parts[3].stop<plan.parts[4].start]
+    })
+    assert.deepEqual(data,[id,2622,4,4,id==='tuck'?4:3,3,true,true,true])
+    await snap(p,'return-'+id)
+  }
+  await p.click('[data-mid=tuck]');await ready(p)
+  await p.click('[data-view=both]');await ready(p)
+  assert.equal(await p.locator('#a .pass').count(),8)
+  assert.equal(await p.locator('#b .pass').count(),0)
+  await snap(p,'return-compare')
+  await p.click('#returnYarn');await ready(p)
+  assert.ok(!p.url().includes('edge=1'))
+  assert.equal(await p.evaluate(()=>__loom.plan.model.lines.length),5)
+  await load(p,'?edge=1&embed=1&t=21.85#tuck')
+  assert.deepEqual(await p.evaluate(()=>[__loom.step,__loom.plan.edge,__loom.plan.model.lines.length,document.querySelector('#middle').clientWidth]),[2622,true,4,0])
+  await load(p,'?paused=1#miss')
+  await p.click('#returnYarn')
+  await p.waitForFunction(()=>__loom.plan.edge)
+  await p.evaluate(()=>__loom.at(__loom.total))
+  assert.equal(await p.locator('#reading').innerText(),'返程 3 / 3 圈')
+  await p.click('#continueKnit');await ready(p)
+  assert.ok(!p.url().includes('edge=1')&&!p.url().includes('courses=2'))
+  console.log('同一根纱折返，三个针程、分段染色、两只线尾、撤针与嵌入通过。')
+}
 async function mobile(browser){
   const p=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce',offline:true})
   watch(p)
@@ -255,6 +302,9 @@ async function mobile(browser){
   await p.tap('[data-mid=tuck]');await ready(p)
   assert.equal(await p.locator('#reading').innerText(),'蓝纱 4 / 4 圈')
   await snap(p,'two-touch')
+  await p.tap('#returnYarn');await ready(p)
+  assert.equal(await p.locator('#reading').innerText(),'返程 4 / 4 圈')
+  await snap(p,'return-touch')
   await p.close()
   console.log('触摸模拟与横屏通过。')
 }
@@ -277,6 +327,7 @@ async function main(){
       await samples(p,false)
       await samples(p,true)
       await secondRow(p)
+      await returnCourse(p)
       await p.close()
       await mobile(b)
     }

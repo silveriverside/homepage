@@ -63,9 +63,9 @@ async function test(p){
   await p.evaluate(()=>__desk.select('tuck'))
   await click(p,'#loom','loom')
   await p.evaluate(()=>__loom.at(__loom.total))
-  assert.deepEqual(await p.evaluate(()=>[__loom.id,__loom.step,document.querySelector('#reading').textContent]),['tuck',2622,'蓝纱 4 / 4 圈'])
+  assert.deepEqual(await p.evaluate(()=>[__loom.id,__loom.step,document.querySelector('#reading').textContent]),['tuck',2622,'返程 4 / 4 圈'])
   await p.click('[data-mid=miss]');await ready(p,'loom')
-  assert.ok(p.url().includes('app=loom')&&p.url().includes('courses=2'))
+  assert.ok(p.url().includes('app=loom')&&p.url().includes('courses=2')&&p.url().includes('edge=1'))
   await click(p,'#model','index')
   assert.equal(await p.evaluate(()=>__fibers.id),'slip-knit')
   await click(p,'a.brand','start')
@@ -104,7 +104,7 @@ async function test(p){
   await p.keyboard.press('Escape')
   console.log('两行接织、关联样本、打结、图册和牵引对照通过，核对 330 张图及 3 张数据表')
   for(const app of ['start','index','swatch','loom','tie','draw']){
-    const suffix=app==='loom'?'&courses=2&cut=1&measure=1&t=21.85#tuck':''
+    const suffix=app==='loom'?'&courses=2&edge=1&cut=1&measure=1&t=21.85#tuck':''
     await go(p,'?app='+app+'&embed=1&paused=1'+suffix,app)
     assert.ok(await p.evaluate(()=>Array.from(document.querySelectorAll('canvas')).some(c=>c.clientWidth>100&&c.clientHeight>130)))
     if(app==='loom')assert.equal(await p.evaluate(()=>__loom.step),2622)

@@ -380,3 +380,15 @@ dialog::backdrop{background:#21241c47;backdrop-filter:blur(7px)}
   #middle button{font-size:12px;padding-inline:5px}
   #middle button#continueKnit{padding-inline:5px}
 }
+#middle #returnYarn{white-space:nowrap;gap:0}
+#returnYarn em{margin:0;font:inherit;color:inherit}
+@media(max-width:454px){
+  #returnYarn em{display:none}
+  .withBed #middle{gap:2px;padding-inline:7px}
+  .withBed #middle button{padding-inline:5px}
+  .withBed #middle output{font-size:11px;letter-spacing:0}
+}
+@media(max-width:348px){
+  .withBed #middle{padding-inline:4px}
+  .withBed #middle button,.withBed #middle #continueKnit{padding-inline:4px;font-size:11px}
+}
