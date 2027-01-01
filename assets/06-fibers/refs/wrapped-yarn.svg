@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 540" height="540" width="840" role="img" aria-labelledby="ttl desc">
+  <title id="ttl">芯纱直行，外纱包缠</title><desc id="desc">接近轴线和从端头看一根直行芯纱，以及一根金色包缠纱。虚线代表包缠纱从背面走过的部分。</desc>
+  <style>
+    text{fill:#254840;font:26px "Microsoft YaHei","PingFang SC",sans-serif;text-anchor:middle}
+    .head{font-size:34px;font-weight:600;letter-spacing:2px}
+    .sub{font-size:23px;fill:#756b5a}
+    .track{fill:none;stroke:#81978d;stroke-width:2;stroke-dasharray:7 7}
+    .guide{stroke:#315851;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+  </style>
+  <rect width="840" height="540" fill="#fcf9f0"/>
+  <text class="head" x="420" y="66">芯纱直行，外纱包缠</text>
+  <path stroke="#d6cfb8" d="M40 96H800"/>
+  <defs>
+    <g id="half" stroke-width="15" stroke-linecap="round">
+      <path stroke="#e0a341" d="M87 0C87 12 -87 29 -87 41"/>
+    </g>
+  </defs>
+  <g transform="translate(190 138)" fill="none">
+    <rect x="-71" width="142" height="262" rx="7" fill="#226a72"/>
+    <path d="M0-14V276" stroke="#acc8bd" stroke-width="2" stroke-dasharray="9 7"/>
+    <g stroke="#eef1d9" stroke-width="9" stroke-dasharray="10 12">
+      <path d="M-87 80C-87 92 87 109 87 121M-87 162C-87 174 87 191 87 203"/>
+    </g>
+    <use href="#half" y="39"/><use href="#half" y="121"/><use href="#half" y="203"/>
+  </g>
+  <path class="guide" d="M279 258h80l24-26M262 353h99l14 14"/>
+  <text x="406" y="216">外纱</text><text x="407" y="395">芯纱</text>
+  <g transform="translate(635,265)">
+    <circle class="track" r="113"/><circle fill="#226a72" r="92"/>
+    <circle fill="#e0a341" cx="113" r="19.5"/>
+    <path class="guide" d="M-113 0A113 113 0 0 1 93-64m-16-2 16 2-2-16"/>
+  </g>
+  <text x="190" y="447">侧面 · Z 捻</text><text x="635" y="447">从上端向下看</text>
+  <text class="sub" x="420" y="505">虚线示意芯纱后方的回绕  /  螺距拉开</text>
+</svg>

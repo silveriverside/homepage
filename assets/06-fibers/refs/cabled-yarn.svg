@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 540" height="540" width="840" role="img" aria-labelledby="ttl desc">
+  <title id="ttl">先合股，再复捻</title><desc id="desc">端面从上向下看。左边两对各自作 S 捻，右边两对一起作 Z 捻。圆弧箭头表示沿纱向下追踪的方向。</desc>
+  <style>
+    text{fill:#254840;font:26px "Microsoft YaHei","PingFang SC",sans-serif;text-anchor:middle}
+    .head{font-size:34px;font-weight:600;letter-spacing:2px}
+    .sub{font-size:23px;fill:#756b5a}
+    .track{fill:none;stroke:#81978d;stroke-width:2;stroke-dasharray:7 7}
+    .guide{stroke:#315851;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+  </style>
+  <rect width="840" height="540" fill="#fcf9f0"/>
+  <text class="head" x="420" y="66">先合股，再复捻</text>
+  <path stroke="#d6cfb8" d="M40 96H800"/>
+  <defs>
+    <g id="s">
+      <circle class="track" r="77"/>
+      <path class="guide" d="M-77 0a77 77 0 0 1 77-77a77 77 0 0 1 48 17m-16-1 16 1-6-16" transform="scale(-1 1)"/>
+    </g>
+    <g id="red"><circle cx="-33" r="32.5" fill="#b4482e"/><circle cx="33" r="32.5" fill="#e7b355"/></g>
+    <g id="teal"><circle cx="-33" r="32.5" fill="#226a72"/><circle cx="33" r="32.5" fill="#668a68"/></g>
+  </defs>
+  <g transform="translate(126,261)"><use href="#red" transform="rotate(24)"/><use href="#s"/></g>
+  <g transform="translate(314,261)"><use href="#teal" transform="rotate(-38)"/><use href="#s"/></g>
+  <path class="guide" d="M415 261H478m-16-13 16 13-16 13"/>
+  <g transform="translate(646,261)">
+    <use href="#red" transform="translate(-44 -41) rotate(-32)"/>
+    <use href="#teal" transform="translate(44 41) rotate(-32)"/>
+    <circle class="track" r="128"/>
+    <path class="guide" d="M-128 0 A128 128 0 0 1 98-82m-18-4 18 4-4-18"/>
+  </g>
+  <text x="218" y="421">两对单纱 · 各自 S 捻</text>
+  <text x="646" y="421">两条股线 · 合为 Z 捻</text>
+  <text class="sub" x="420" y="494">从上端向下追踪  /  每个色圆代表一根单纱</text>
+</svg>
