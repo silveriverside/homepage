@@ -1,10 +1,14 @@
 # 线的走法
 
-[三维操作台](index.html)　·　[纺织补录](纺织补录.md)　·　[打结过程](tie.html)　·　[动作和验算](打结过程.md)　·　[牵引对照](draw.html)　·　[正反面对照图册](atlas.html)　·　[逐件图片、署名与来源](图录.md)
+[总览](start.html)　·　[三维操作台](index.html)　·　[成圈与加捻](loom.html)　·　[小样织图](swatch.html)　·　[成圈复算](成圈与加捻.md)　·　[纺织补录](纺织补录.md)　·　[打结过程](tie.html)　·　[动作和验算](打结过程.md)　·　[牵引对照](draw.html)　·　[正反面对照图册](atlas.html)　·　[逐件图片、署名与来源](图录.md)
 
-整个目录可以离线复制。在支持 WebGL2 的浏览器里双击 `index.html`。无须服务器、npm、字体下载或外部脚本。浏览器没有 WebGL2 时打开 `atlas.html`，仍可查阅资料、放大图片、比较两件样本。外站图解和许可页只在点选时联网。
+整个目录可以离线复制。在支持 WebGL2 的浏览器里双击 `start.html`。先翻看七类样本，点「试一试」进入相应的三维操作台，也可以直接用下方的链接。各页左上角的标志回到总览。无须服务器、npm、字体下载或外部脚本。浏览器没有 WebGL2 时打开 `atlas.html`，仍可查阅资料、放大图片、比较两件样本。外站图解和许可页只在点选时联网。
 
 ## 打开与操作
+
+- 在[总览](start.html#stockinette)上拖动样本旋转，双击复位。点类别名或按数字键 1 至 7 换类，按左右箭头逐件翻看，F 翻面。选择一个样本后再打开图册，可以看到对应的正反面、参考图、图片说明和出处。
+- [动作分解](loom.html#knit)包含十六个局部动作。从[上下针的穿向](loom.html?t=4.55&compare=both&measure=1#knit)到[三针同纱往返](loom.html?edge=1&measure=1&cut=1#tuck)，可以在指定行程下撤针复算。钩针有过一、二、三圈的演示。牵伸加捻可更换捻向，合股还能改转数。输入条件、分段与线芯检查见[成圈与加捻](成圈与加捻.md)。
+- 在[小样织图](swatch.html#diamond)中用正面格子画针法，点行号看手上的实际针法，沿线追踪整行。可以拖拉三维织片，保存正反面和逐行织法。它按上下针重建小样，未逐针模拟整幅起织。
 
 - 双击 [tie.html](tie.html) 看 20 个绳结从松绳到收紧。可以先看 [单结穿圈](tie.html?pair=1&t=4.42#overhand)、[活结抽脱](tie.html?release=1&t=11#slip) 和 [加自重的闭环绕杆](tie.html?weight=1#prusik)。点「单步播放」只看当前一步。「双面」或 B 从相反方向同步看穿孔，「自重」或 W 保持夹持动作不变，重算到同一时刻。中途点「松手试验」可放开夹具再操作。每个结的动作入口、图解和数值检查见[打结过程说明](打结过程.md)。
 - 三维操作台默认打开 12 号卡里克结。`index.html#french` 和 `index.html?sample=22` 都是法式辫。`?embed=1#chain` 只显示可操作的画布，`?paused=1` 暂停动力学，`?still=1` 关闭视角过渡和走线自动播放。
@@ -15,7 +19,7 @@
 - B 键显示或隐藏绣布，穿布约束始终保留。F 翻面，R 全部复位，P 轻拨，空格暂停或继续。数字 1 至 7 换类别，左右箭头换同类样本。走线时空格和方向键用于走线。
 - 「分股」用六色循环标识不同线芯。单股时改为按原长等分六段的「分段」。应变视图把变短显示为蓝色、变长显示为红色。图例显示当前色标及平滑后的局部绝对峰值。
 - 点暂停键右边的调节图标或按 L 进入实验。打开「约束点」看固定和受控节点。可调抗弯、摩擦与回形，四分之一倍速观察，或单步前进。点击 CSV 可保存最近三秒的数据。
-- 右上角「牵引对照」进入双画布实验。试试 [单结与活结](draw.html?play=1)，或在 [两条双单结](draw.html?a=3&match=1&t=8) 上对照不同摩擦。两画面各按自己的初长归一化，共同缩放。拖动下方曲线任看一个时刻，方向键每次移动 0.1 秒，配合 Shift 一步一步查看。可导出完整八秒的 CSV。`draw.html?embed=1` 只显示两个同步视图。加 `&paused=1` 或 `&still=1` 关闭自动播放。
+- 右上角「牵引对照」进入双画布实验。第 51 至 55 件在这一位置显示「小样织图」，牵引对照可以从总览或帮助页进入。试试 [单结与活结](draw.html?play=1)，或在 [两条双单结](draw.html?a=3&match=1&t=8) 上对照不同摩擦。两画面各按自己的初长归一化，共同缩放。拖动下方曲线任看一个时刻，方向键每次移动 0.1 秒，配合 Shift 一步一步查看。可导出完整八秒的 CSV。`draw.html?embed=1` 只显示两个同步视图。加 `&paused=1` 或 `&still=1` 关闭自动播放。
 - 图册按名称、编号或英文查找。点 A、B、C 栏图片后可按方向键查看同组大图。「并排看」可选择任意两件样本并同步翻面。每页附可回到对应模型的链接。
 
 ## 样本和依据
@@ -92,6 +96,10 @@ $env:NODE_PATH = 'D:/Projects/mypage/.tools/node_modules'
 $env:PLAYWRIGHT_BROWSERS_PATH = 'D:/Projects/mypage/.tools/browsers'
 node verify.cjs --full
 node validate-textiles.cjs
+node validate-formation.cjs --sweep --csv
+node validate-courses.cjs --csv
+node validate-courses.cjs --edge --csv
+node validate-swatch.cjs --full
 node validate-physics.cjs --extremes --csv
 node validate-draw.cjs --csv
 node validate-tie.cjs --csv
@@ -107,10 +115,26 @@ node check.cjs --full
 node check-draw.cjs --hardware
 node check-draw.cjs
 node check-atlas.cjs --book
+node check-start.cjs --hardware
+node check-start.cjs
+node check-loom.cjs --hardware --layout
+node check-loom.cjs --hardware
+node check-loom.cjs
+node check-swatch.cjs --hardware --layout
+node check-swatch.cjs --hardware
+node check-swatch.cjs
+node bundle-library.cjs
+node check-library.cjs
 ```
 
 `validate-physics.cjs` 的 `--csv` 选项会在三组实验全部通过后更新汇总表。第 67 件曾在高摩擦高抗弯组卸载后，把应变集中在固定端前的短线段。增加整股长度迭代后，用同样的档位、步数、时间步和初形，峰值从 39.83% 降到 0.88% 以下。第 70 件的直芯与缠绕线接触密集，改用正反交替短段修正。
 
-`node bundle-tie.cjs` 输出[单文件交互版](打结过程.md#单文件交互版)，内含二十个结的动作、参考图、模型正反面和检查数据。`node check-pocket.cjs` 检查断网打开和无 WebGL 的图册。`node export-tie.cjs --proof` 可生成打结各步骤中点的审片帧。要导出二十章的完整影片，另需 FFmpeg，见[导出影片](打结过程.md#导出影片)。
+### 单文件与离线影片
+
+`node bundle-library.cjs` 将总览、六个分页面、运行脚本、Three.js 许可、330 张图片和三份可下载的检查表合成 `shots/fibers/线的走法-70件交互版.html`。生成后可单独复制。各页面在同一份文件里用 `?app=` 区分，原有井号、织图码和嵌入参数仍可用。例如在文件名后加 `?app=loom&edge=1&t=21.85&measure=1#tuck` 看第二行末尾。图片按需解码，原图页和延伸阅读仍由用户主动打开。测试用 `node check-library.cjs`，包括断网往返、核对导出内容、重载织图和关闭 WebGL 的情况。要查看源文件、验算脚本或全部数据表，请保留本目录。
+
+`node export-loom.cjs` 导出《成圈与加捻》。加 `--rows` 单独导出《一根纱织两行》。画面均从程序求解的位置渲染，镜头和播放速度按教学段落调整，见[成圈影片的导出说明](成圈与加捻.md#本地复算与影片)。
+
+`node bundle-tie.cjs` 输出[打结单文件交互版](打结过程.md#单文件交互版)，内含二十个结的动作、参考图、模型正反面和检查数据。`node check-pocket.cjs` 检查断网打开和无 WebGL 的图册。`node export-tie.cjs --proof` 可生成打结各步骤中点的审片帧。要导出二十章的完整影片，另需 FFmpeg，见[导出影片](打结过程.md#导出影片)。
 
 如需重建，`node render.cjs --hardware` 输出缩略图，加 `--views` 改为输出正反面，末尾可跟空格分隔的编号。未加 `--hardware` 使用 SwiftShader。`node make-guide.cjs` 更新资料图录。内置 Three.js r187 按需打包，保留 [MIT 许可](THREE-LICENSE.txt)。仅更换本地库时需要 `bundle-three.cjs` 注明的依赖。
