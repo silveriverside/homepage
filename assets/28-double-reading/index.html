@@ -1,0 +1,1360 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light"><link rel="icon" href="data:,">
+<title>没有出现的那张纸 · 折叠研究 19</title>
+<script>if(new URLSearchParams(location.search).get('embed')==='1')document.documentElement.className='embed';</script>
+<style>
+:root{--warm:#f7f5ee;--ink:#213833;--teal:#0c5a4c;--rust:#a7441d;--blue:#364a85;--muted:#6a645b;--edge:#d5d2c6;--song:Georgia,'Songti SC',STSong,SimSun,serif;--text:'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif}
+*{box-sizing:border-box}body,html{margin:0;background:var(--warm);font:14px/1.5 var(--text);color:var(--ink);font-variant-numeric:tabular-nums}
+h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--song);font-weight:600}h1{font-size:24px;letter-spacing:.04em}h2{font-size:20px}h3{font-size:17px}button,select,input{font:inherit;color:inherit}button,select,input[type=number]{min-height:33px;background:#fffdf678;border:1px solid #cac7ba;border-radius:5px;padding:4px 9px}button,select,input[type=range]{cursor:pointer}button:not(:disabled):hover,select:hover{border-color:#47766a}button:active:not(:disabled){transform:translateY(1px)}button.on,.primary{background:var(--teal);color:#fffcf2;border-color:var(--teal)}button:disabled{opacity:.5;cursor:default}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--rust);outline-offset:2px}input[type=range]{accent-color:var(--teal);margin:0;min-width:0;width:100%}input[type=number]{min-width:0;width:100%;padding:3px 6px}.dim,small{color:var(--muted);font-size:13px}a{color:var(--teal);text-underline-offset:3px}button.link{border-color:transparent;background:transparent;color:var(--teal);padding:2px}
+.group,.row,header,.actions{display:flex;gap:7px;align-items:center}.row{justify-content:space-between}
+#app{height:100dvh;min-height:590px;display:grid;grid-template-areas:"bar bar" "study panel";grid-template-columns:minmax(0,1fr) clamp(358px,30%,438px);grid-template-rows:61px minmax(0,1fr)}
+#bar{grid-area:bar;border-bottom:1px solid var(--edge);padding:0 24px;gap:20px;white-space:nowrap}#bar .group{margin-left:auto}#bar>.series{letter-spacing:.14em;color:var(--teal);font-size:13px}
+#study{grid-area:study;min-width:0;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto auto}
+#stage{min-height:0;position:relative;overflow:hidden;touch-action:none;user-select:none;cursor:grab}#stage:active{cursor:grabbing}#leaf,#guide{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}#status{position:absolute;left:6%;top:42%;padding:10px 19px;background:var(--warm)}
+#compare{display:block;width:100%;height:clamp(172px,27dvh,260px);touch-action:none;cursor:crosshair;border-block:1px solid var(--edge);background:#fbfaf5}
+#footer{padding:12px 20px 14px;display:grid;align-items:center;gap:9px}#footer .group{gap:5px}#footer .row{flex-wrap:wrap}#footer button{white-space:nowrap}
+.slider{display:grid;grid-template-columns:65px minmax(50px,1fr) 76px;align-items:center;gap:9px;min-height:30px;font-size:13px}.slider output{text-align:right;font-variant-numeric:tabular-nums}
+#panel{grid-area:panel;overflow:auto;border-left:1px solid var(--edge);padding:0 clamp(16px,1.5vw,28px) 13px;scrollbar-width:thin}
+#panel section{padding:11px 0 11px;border-bottom:1px solid var(--edge);display:grid;gap:6px}#panel section:last-child{border:0}#panel p{font-size:13px;line-height:1.68}#panel .slider{grid-template-columns:61px minmax(0,1fr) 72px;gap:8px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.presets{display:grid;grid-template-columns:1fr 1fr;gap:6px}.presets button{text-align:left;padding:7px 10px}.presets small{font-size:11px;float:right;padding-top:2px}.presets .on small{color:#e6e3ce}
+#masks label{font-size:13px;font-weight:500}#masks label:nth-child(1){color:var(--teal)}#masks label:nth-child(2){color:var(--rust)}#masks label:nth-child(3){color:var(--blue)}#masks input{font:600 22px/1.3 Georgia,serif;margin-top:4px}#ratio{display:flex;gap:1px;height:5px;border-radius:1px;overflow:hidden}#ratio div{background:var(--teal);flex:auto}#ratio div+div{background:var(--rust)}
+.big{font:600 32px/1 var(--song);color:var(--teal);margin-right:4px}#numbers{display:grid;grid-template-columns:1fr auto;gap:3px;align-items:baseline;font-size:13px}#numbers strong{font-size:16px;font-weight:500;text-align:right}#report{min-height:29px;color:var(--teal)}
+#boundary{display:block;width:100%;height:105px;cursor:crosshair;touch-action:none}#epsilon{font-size:16px;color:var(--teal);font-weight:600}
+.actions{flex-wrap:wrap}.actions>*{flex:1 1 auto}.actions button{padding:4px 5px;font-size:13px}#range{font-size:13px}
+dialog{max-width:min(730px,95vw);max-height:88dvh;width:710px;color:var(--ink);background:#fdfbf5;border:1px solid #cec9b9;border-radius:9px;padding:0;overflow:auto}dialog::backdrop{background:#1c2a2a99}dialog header{position:sticky;top:0;z-index:1;justify-content:space-between;padding:13px 21px;background:#fdfbf5;border-bottom:1px solid var(--edge)}#body{padding:18px 22px 24px;line-height:1.75}#body>*+*{margin-top:12px}#body h3{margin-top:19px}#body p{font-size:14px}#body table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}#body td,#body th{border-bottom:1px solid var(--edge);text-align:right;padding:6px 4px}#body td:first-child,#body th:first-child{text-align:left}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px;max-height:42dvh;overflow:auto;padding-right:3px}
+#body button{font-size:13px}#body .bad{color:var(--rust)}#body .ok{color:var(--teal)}#body output{font:600 25px/1.4 var(--song);color:var(--blue)}
+@media(max-width:1170px){.subtitle{display:none}#bar{gap:15px}#footer{padding:9px 14px 12px}#footer button{font-size:13px;padding:4px 8px}}
+@media(min-width:961px) and (max-height:740px){#compare{height:154px}#footer{gap:3px}#app{grid-template-rows:52px minmax(0,1fr)}}
+@media(max-width:960px){#app{display:block;min-height:100dvh;height:auto}#bar{height:54px;padding:0 16px;gap:12px}#study{height:clamp(560px,78dvh,810px)}#panel{border:0;border-top:1px solid var(--edge);padding:0 20px 20px;display:grid;grid-template-columns:1fr 1fr;gap:0 20px}#panel section:first-child{grid-column:1/-1}.presets{grid-template-columns:repeat(4,1fr)}h1{font-size:22px}.series{display:none}}
+@media(max-width:690px){#panel{display:block;padding:3px 16px 18px}.presets{grid-template-columns:1fr 1fr}#study{height:clamp(612px,83dvh,725px)}#compare{height:160px}#bar{height:51px;padding:0 12px;gap:9px}#bar .group{gap:5px}#bar .group button{font-size:13px}#bar select{max-width:81px;font-size:12px;padding:4px}h1{font-size:19px;letter-spacing:0}#topTable{display:none}#footer{padding:8px 11px;gap:4px}#footer .row{gap:5px}#footer button{padding:3px 7px;font-size:12px}.slider{gap:5px;grid-template-columns:60px minmax(0,1fr) 70px}#footer .group{gap:4px}#footer .group:last-child{margin-left:auto}#body{padding:12px}dialog header{padding:9px 12px}#body table{font-size:12px}#body th,#body td{padding:5px 2px}#body h3{font-size:16px}}
+@media(max-width:385px){#bar select{display:none}#footer button{padding:4px}.presets small{font-size:10px}#body th{font-weight:500}}
+.embed .hud,.embed #compare{display:none!important}.embed #app{min-height:0;display:block}.embed #study{height:100dvh}.embed.lens #compare{display:block!important;height:clamp(114px,34dvh,213px)}
+#ratioChart{display:block;width:100%;height:171px}#fractionRow{grid-template-columns:62px minmax(48px,1fr) 132px}#body #deltaLabel{font:inherit}#fractionRow span{text-align:right}#ratioNumbers{font-size:20px!important}
+@media(max-width:795px){#topRatio{display:none}}
+@media(max-width:405px){#body table{font-size:11.5px}.actions button{font-size:12px;padding:3px 4px}#fractionRow{grid-template-columns:52px 1fr 118px;font-size:12px}dialog h2{font-size:16px}dialog header button{white-space:nowrap}#body output{font-size:20px}}
+</style></head>
+<body>
+<main id="app">
+<header id="bar" class="hud"><span class="series">19　/　折纸</span><h1>没有出现的那张纸</h1><span class="dim subtitle">两个姿态，一组平均读数</span>
+<div class="group"><button id="topRatio">比例偏差</button><button id="topTable">对照读数</button><select id="paper" aria-label="纸色"><option>三色纸</option><option>原纸</option><option>竹青</option><option>赭黄</option><option>靛蓝</option></select><button id="help" class="link">读图</button></div></header>
+<div id="study">
+ <div id="stage" aria-label="两种来源和一张候选纸。拖动旋转，点按单独查看，滚轮或双指缩放。"><canvas id="leaf"></canvas><canvas id="guide"></canvas><p id="status">正在对齐三张纸…</p></div>
+ <canvas id="compare" aria-label="混合深度与单张纸深度，沿纸面拖动四个测点"></canvas>
+ <div id="footer" class="hud">
+ <div class="row"><div class="group"><button id="play" class="primary">移动测点</button><button id="fold">从平纸折起</button></div>
+ <div class="group"><button id="tilt">并排</button><button id="plan">俯视</button><button id="side">侧面</button><button id="resetView">复位</button></div></div>
+ <label class="slider">点位偏移<input type="range" min="0" max="20" step=".01" id="r"><output id="rOut"></output></label>
+ <label class="slider">中线半角<input type="range" min="0" max="72" step=".1" id="q"><output id="qOut"></output></label>
+ </div>
+</div>
+<aside id="panel" class="hud">
+ <section><div class="row"><h2>两种折法，一次读数</h2><button id="reset" class="link">重新开始</button></div>
+ <div class="presets" id="presets"><button>原位置<small>恰好相同</small></button><button>移近叶柄<small>各占一半</small></button><button>改变比例<small>至少 25%</small></button><button>反向折纸<small>寻找来源</small></button></div>
+ <p id="intro"></p></section>
+ <section>
+  <div id="masks" class="grid"><label>来源甲<input type="number" step="1" min="0" max="255"></label><label>来源乙<input type="number" step="1" min="0" max="255"></label><label>单张丙<input type="number" step="1" min="0" max="255"></label></div>
+  <div id="ratio"><div></div><div></div></div>
+  <label class="slider">甲的比例<input type="range" min="10" max="90" step="1" id="w"><output id="wOut"></output></label>
+  <div class="row"><span class="dim">混合与丙的最大单点差</span><span><b id="gap" class="big"></b>mm</span></div>
+  <p id="report" aria-live="polite"></p>
+  <div class="actions"><button id="pick">找最近的丙</button><button id="table">对照读数</button><button id="sources">反查来源</button><button id="ratioTest">比例偏差</button></div>
+ </section>
+ <section>
+  <div class="row"><h3>能排除所有混合吗？</h3><button id="proof" class="link">如何计算 ↗</button></div>
+  <div class="row"><span>两种各占</span><select id="range" aria-label="混合中每种至少占多大比例"><option value=".5">一半</option><option value=".4">至少 40%</option><option value=".25">至少 25%</option><option value=".1">至少 10%</option></select>
+  <select id="free" aria-label="零点与测点数"><option>四点 · 零点已知</option><option>五点 · 零点未知</option></select></div>
+  <canvas id="boundary" aria-label="随点位偏移改变的误差界限。可点选任一位置"></canvas>
+  <div id="numbers"><span id="within">允许的误差须小于</span><strong id="epsilon"></strong></div>
+  <label class="slider">单点误差<input id="eps" type="range" min="0" max="4" step=".01"><output id="epsOut"></output></label>
+  <p id="boundNote"></p>
+  <div class="actions"><button id="best">移到最佳点位</button><button id="worst">看最难的一例</button></div>
+ </section>
+</aside>
+</main>
+<dialog id="box"><header><h2 id="title"></h2><button id="close">返回</button></header><section id="body"></section></dialog>
+<script>
+'use strict';
+
+// 叶形纸开始
+const {sin,cos,atan2,atan,tan,sqrt,abs,exp,PI,pow,floor,round,ceil,min,max,hypot}=Math;
+const rad=PI/180,clamp=(v,l,h)=>max(l,min(h,v)),mix=(a,b,t)=>a+(b-a)*t;
+const settings=[30,40,50,70,80,0],blades=8,ds=1/(blades+1),density=100;
+const countBits=mask=>mask.toString(2).split('1').length-1;
+const shapeName=a=>a?a+'°':'50° → 30°';
+function rimHeight(x){
+ if(x<=0||x>=1)return 0;
+ const f=x*36-floor(x*36),a=min(f/.75,(1-f)/.25);
+ return pow(sin(PI*x),.838)*(.209+.046*cos(PI*x)+.0065*a);
+}
+function crop(poly,cot,x,l){
+ const points=[];
+ if(!poly.length)return points;
+ const dist=([u,v])=>l*((u-x)-cot*v);
+ let prev=poly.at(-1),d=dist(prev);
+ for(const p of poly){
+   const h=dist(p);
+   if((h<0)!==(d<0)){
+     const t=d/(d-h);points.push([mix(prev[0],p[0],t),mix(prev[1],p[1],t)]);
+   }
+   if(h>=0)points.push(p);
+   prev=p;d=h;
+ }
+ return points;
+}
+// 在原纸上按斜线裁分。每个四边形只在自己所属的面片内三角化。
+// 同时累加二次矩。横向取绝对值，面积已乘左右两半。
+function paper(alpha=50){
+ const creases=Array.from({length:blades},(_,j)=>{
+   const a=rad*(alpha||50-20*j/(blades-1));
+   return {j,a,t:tan(a),cot:1/tan(a),c:cos(a),s:sin(a),x:ds*(j+1),y:0,length:0};
+ });
+ const rim=Array.from({length:36*8+1},(_,i)=>[i/288,rimHeight(i/288)]);
+ const parts=Array.from({length:blades+1},(_,j)=>({j,x:j*ds,m:new Float64Array(6),tris:[]}));
+ for(const part of parts){
+   const {j,x,m,tris}=part,a=creases[j-1],b=creases[j];
+   for(let i=1;i<rim.length;i++){
+     const L=rim[i-1],R=rim[i];
+     if(R[0]<x)continue;
+     let points=[[L[0],0],[R[0],0],R,L];
+     if(a)points=crop(points,a.cot,a.x,1);
+     if(b)points=crop(points,b.cot,b.x,-1);
+     for(const p of points)for(const e of [a,b]){
+       if(e&&abs(p[0]-e.x-e.cot*p[1])<1e-12)e.y=max(e.y,p[1]);
+     }
+     for(let k=2;k<points.length;k++){
+       const [A,B,C]=[points[0],points[k-1],points[k]];
+       const area=(B[0]-A[0])*(C[1]-A[1])-(C[0]-A[0])*(B[1]-A[1]);
+       if(area<=1e-16)continue;
+       tris.push([A,B,C]);
+       const u=A[0]-x,v=B[0]-x,w=C[0]-x,r=A[1],s=B[1],t=C[1];
+       const X=u+v+w,Y=r+s+t;
+       m[0]+=area;m[1]+=area*X/3;m[2]+=area*Y/3;
+       m[3]+=area*(X*X+u*u+v*v+w*w)/12;
+       m[4]+=area*(X*Y+u*r+v*s+w*t)/12;
+       m[5]+=area*(Y*Y+r*r+s*s+t*t)/12;
+     }
+   }
+ }
+ for(const a of creases){a.length=a.y/a.s;a.end=[a.x+a.cot*a.y,a.y]}
+ return {alpha,parts,creases,rim,area:parts.reduce((v,p)=>v+p.m[0],0)};
+}
+function strip(p,x,y){
+ for(const a of p.creases)if(x-a.x<=a.cot*abs(y))return a.j;
+ return blades;
+}
+function point(kin,x,y,j=strip(kin.paper,x,y),mode=0){
+ const o=kin.bands[j],r=o[mode],s=x-o.x,u=abs(y);
+ return [r[0]+s*r[2]+u*r[4],y*r[6],r[1]+s*r[3]+u*r[5]];
+}
+function aligned(pt,beta){
+ const c=cos(beta),s=sin(beta);
+ return [pt[0]*c+pt[2]*s,pt[1],pt[2]*c-pt[0]*s];
+}
+// 每段的中线切向 T 和向外的面内单位向量 U；跨过活动斜线才交换 σ。
+// 切向的方向由相邻片共边唯一配合。坐标系固定在叶柄端第一段。
+// 二阶导数只用于计算广义质量的导数，力矩直接按转轴能量求导。
+function mechanism(p,mask=255,ratio=.2,eta=.04){
+ const side=p.creases;
+ const flags=side.map((a,j)=>!!(mask&(1<<j)));
+ function evaluate(q,save=false){
+   const s=sin(q),c=cos(q),beta=atan(side[0].t*s);
+   let PX=0,PZ=0,pX=0,pZ=0,oX=0,oZ=0;
+   let phi=0,v=0,w=0,sign=1;
+   let M=0,DM=0,U=2*q*q,R=4*q,D=4,area=0;
+   const bands=save?[]:null;
+   for(let j=0;j<=blades;j++){
+     const A=p.parts[j],m=A.m;
+     const X=cos(phi),Z=sin(phi);
+     const Vx=-v*Z,Vz=v*X,Wx=-w*Z-v*v*X,Wz=w*X-v*v*Z;
+     const Hx=-sign*s*Z,Hz=sign*s*X;
+     const Kx=-sign*(c*Z+s*Vz),Kz=sign*(c*X+s*Vx);
+     const Lx=-sign*(-s*Z+2*c*Vz+s*Wz),Lz=sign*(-s*X+2*c*Vx+s*Wx);
+     const a=m[0],b=m[1],d=m[2],e=m[3],f=m[4],g=m[5];
+     const h0=a*pX+b*Vx+d*Kx,h1=a*pZ+b*Vz+d*Kz;
+     const h2=b*pX+e*Vx+f*Kx,h3=b*pZ+e*Vz+f*Kz;
+     const h4=d*pX+f*Vx+g*Kx,h5=d*pZ+f*Vz+g*Kz;
+     M+=pX*h0+pZ*h1+Vx*h2+Vz*h3+Kx*h4+Kz*h5+s*s*g;
+     DM+=oX*h0+oZ*h1+Wx*h2+Wz*h3+Lx*h4+Lz*h5+s*c*g;
+     area+=a*cos(phi-beta)*c;
+     if(save){
+       bands.push({j,x:A.x,phi,sign,0:[PX,PZ,X,Z,Hx,Hz,c],1:[pX,pZ,Vx,Vz,Kx,Kz,-s],2:[oX,oZ,Wx,Wz,Lx,Lz,-c]});
+     }
+     PX+=ds*X;PZ+=ds*Z;pX+=ds*Vx;pZ+=ds*Vz;oX+=ds*Wx;oZ+=ds*Wz;
+     if(j<blades&&flags[j]){
+       const a=side[j],k=a.t,den=1+k*k*s*s;
+       phi+=2*sign*atan(k*s);
+       v+=2*sign*k*c/den;
+       w-=2*sign*k*s*(1+2*k*k*c*c/den)/den;
+       sign=-sign;
+       const delta=2*atan2(s,a.c*c),slope=2*a.c/(s*s+a.c*a.c*c*c);
+       const l=2*ratio*a.length;
+       U+=.5*l*delta*delta;R+=l*delta*slope;D+=l*slope*slope;
+     }
+   }
+   const value={q,beta,M:M*density,DM:2*DM*density,U,R,C:eta*D,area:area/p.area};
+   if(save)Object.assign(value,{bands,paper:p,mask});
+   return value;
+ }
+ function acceleration(q,u){
+   const z=evaluate(q);
+   return -(z.R+z.C*u+.5*z.DM*u*u)/z.M;
+ }
+ return {p,mask,ratio,eta,flags,evaluate,acceleration};
+}
+
+// 高度以第一段末点为零。先在平纸上选点，横坐标是沿中线的里程，单位 mm。
+// 每一段的方向符号与折线掩码互相唯一决定。
+const masks=Array.from({length:256},(_,j)=>j);
+function profile(m){
+ let sign=-1;
+ const y=[1,0];
+ for(let j=0;j<8;j++){
+   if((m>>j)&1)sign=-sign;
+   y.push(y.at(-1)+sign);
+ }
+ return y;
+}
+const levels=masks.map(profile);
+const scaleH=(alpha,q)=>20*sin(atan(tan(alpha*rad)*sin(abs(q)*rad)));
+function depth(m,x,h=1){
+ x=clamp(x,0,180);
+ const j=min(8,floor(x/20)),z=levels[m];
+ return h*(z[j]+(z[j+1]-z[j])*(x-j*20)/20);
+}
+// 叶形纸结束
+// 读数计算开始
+const offset=a=>a/(1+a);
+const stepsOf=m=>Array.from({length:8},(_,j)=>levels[m][j+2]-levels[m][j+1]);
+function maskOf(steps){
+ let m=0,s=-1;
+ for(let j=0;j<steps.length;j++){if(steps[j]!==s)m+=1<<j;s=steps[j]}
+ return m;
+}
+function sitesAt(r,free=false){
+ const v=[40,80,120,160].map(x=>x+20*r);
+ return free?[10,...v]:v;
+}
+const record=(m,xs,h=1)=>xs.map(x=>depth(m,x,h));
+function mixed(m,w,xs,h=1){
+ return xs.map(x=>w*depth(m[0],x,h)+(1-w)*depth(m[1],x,h));
+}
+function distance(y,z,free=false){
+ let lo=Infinity,hi=-Infinity;
+ for(let i=0;i<y.length;i++){
+   const d=y[i]-z[i];lo=min(lo,d);hi=max(hi,d);
+ }
+ // shift 加在单张记录上，两个记录的误差盒可相交的临界半径等于距离的一半。
+ const shift=free?(lo+hi)/2:0;
+ return {shift,d:max(hi-shift,shift-lo)};
+}
+function dataOf(m,w,r,h,free=false){
+ const xs=sitesAt(r,free),values=m.map(k=>record(k,xs,h)),mean=mixed(m,w,xs,h);
+ const diff=distance(mean,values[2],free);
+ const z=values[2].map(x=>x+diff.shift);
+ const common=mean.map((v,i)=>.5*(v+z[i]));
+ const residual=mean.map((v,i)=>v-z[i]);
+ return {xs,values,mean,z,common,residual,...diff};
+}
+function nearest(m,w,r,h,free=false){
+ const xs=sitesAt(r,free),mean=mixed(m,w,xs,h);
+ return masks.map(k=>({id:k,...distance(mean,record(k,xs,h),free)})).sort((a,b)=>abs(a.d-b.d)<1e-10?a.id-b.id:a.d-b.d);
+}
+// 单段对深度差的一半的贡献为 b+xw，x 非零当且仅当两种来源的方向不同。
+const choices=[];
+for(const A of [-1,1])for(const B of [-1,1])for(const C of [-1,1])
+ choices.push({A,B,C,b:(B-C)/2,x:(A-B)/2});
+const pairs=[];
+for(const p of choices)for(const q of choices)if(p.x||q.x)pairs.push([p,q]);
+function least(r,a=.5,free=false,h=1){
+ let best=Infinity,v;
+ for(const [p,q]of pairs){
+   const x=p.x+r*q.x,b=p.b+r*q.b;
+   const w=abs(x)>1e-14?clamp(-b/x,a,1-a):a;
+   const gap=abs(b+w*x);
+   if(gap<best-1e-13){
+     best=gap;
+     v={w,p,q};
+   }
+ }
+ const prefix=stepsOf(85).slice(0,6);
+ const m=['A','B','C'].map(k=>maskOf([...prefix,v.p[k],v.q[k]]));
+ const d=(free?1:2)*h*best;
+ return {w:v.w,m,d,eps:d/2};
+}
+function compatibleSources(m,w,r,h,free,limit=0){
+ // 这里比较来源对与当前混合读数。对两条记录各允许 limit 的误差。
+ const xs=sitesAt(r,free);
+ const y=mixed(m,w,xs,h),t=masks.map(k=>record(k,xs,h)),v=new Float64Array(xs.length);
+ const out=[];
+ for(let i=0;i<256;i++)for(let j=abs(w-.5)<1e-12?i+1:0;j<256;j++){
+   if(i===j)continue;
+   for(let k=0;k<v.length;k++)v[k]=t[i][k]*w+t[j][k]*(1-w);
+   const {d,shift}=distance(y,v,free);
+   if(d<=2*limit+1e-9)out.push({i,j,d,shift});
+ }
+ out.sort((a,b)=>abs(a.d-b.d)<1e-9?a.i-b.i||a.j-b.j:a.d-b.d);
+ return out;
+}
+function sourceSurvey(r,w){
+ const xs=sitesAt(r),ym=masks.map(k=>record(k,xs)),signatures=new Map();
+ const singles=new Map(ym.map((row,k)=>[row.map(x=>round(x*1e8)).join(),k]));
+ let pairs=0,hits=0;
+ for(let a=0;a<256;a++)for(let b=abs(w-.5)<1e-9?a+1:0;b<256;b++){
+   if(a===b)continue;
+   const key=ym[a].map((v,j)=>round(1e8*(w*v+(1-w)*ym[b][j]))).join();
+   signatures.set(key,(signatures.get(key)||0)+1);
+   if(singles.has(key))hits++;
+   pairs++;
+ }
+ const v=[...signatures.values()];
+ return {pairs,hits,groups:v.length,unique:v.filter(k=>k===1).length,largest:max(...v)};
+}
+// 比例误差。固定 1:3 的名义值和 44、84、124、164 mm，比较两对不同来源。
+// 每两段的甲乙方向共有十六种。c 是名义读数，k 是小份比例的导数。
+const localLetters=[];
+for(const a of [-1,1])for(const b of [-1,1])for(const u of [-1,1])for(const v of [-1,1]){
+ const k=a-b+.2*(u-v),c=.25*(a+.2*u)+.75*(b+.2*v);
+ localLetters.push({a,b,u,v,k,c});
+}
+const prefixCases=(()=>{
+ const cases=new Map();
+ for(let i=0;i<729;i++){
+   let code=i,t=0,M=0;
+   const A=[],B=[];
+   for(let j=0;j<6;j++){
+     const s=code%3-1;code=floor(code/3);
+     const sign=j%4<2?1:-1;
+     A.push(s||sign);B.push(-s||sign);
+     if(j%2)M=max(M,abs(t+.4*s));
+     t+=2*s;
+   }
+   cases.set(t+'|'+round(5*M),{K:t,M,A,B});
+ }
+ return [...cases.values()];
+})();
+function proportion(delta,same=false){
+ const center=.25;
+ let best=Infinity,pick;
+ for(const prefix of prefixCases){
+   const {K,M}=prefix;
+   for(const p of localLetters)for(const q of localLetters){
+     if(q.c<=p.c||(!M&&(!p.k||!q.k)))continue;
+     const x=K+p.k,y=K+q.k,g=q.c-p.c;
+     const A=g-abs(x-y)*delta,B=x*y>0&&!same?min(abs(x),abs(y)):0;
+     const d=max(0,A-2*B*delta,B?M*A/(M+B):0);
+     if(d<best-1e-11){best=d;pick={prefix,p,q,x,y,B,g}}
+   }
+ }
+ const {prefix:{A,B:other,M},p,q,x,y,B,g}=pick;
+ // 取一个实际达到最小距离的比例组合。优先同移，然后在许可范围内分开。
+ let s=x>=y?delta:-delta,t=s;
+ const reach=B?(M>1e-12?min(2*delta,best/M):2*delta):0;
+ if(B){
+   if(abs(x)>abs(y))t=s-Math.sign(y)*reach;
+   else if(abs(x)<abs(y))s=t+Math.sign(x)*reach;
+   else{s=Math.sign(x)*reach/2;t=-s}
+ }
+ const adjust=x*s-y*t;
+ if(adjust>g&&adjust>0){s*=g/adjust;t*=g/adjust}
+ const build=e=>[maskOf([...A,e.a,e.u]),maskOf([...other,e.b,e.v])];
+ const ab=build(p),cd=build(q);
+ const pos=sitesAt(.2),u=mixed(ab,center+s,pos),v=mixed(cd,center+t,pos);
+ return {d:best,ab,cd,w:clamp(center+s,center-delta,center+delta),v:clamp(center+t,center-delta,center+delta),first:u,last:v};
+}
+// 读数计算结束
+
+
+
+// 印色纹理。以原纸坐标绘制主脉、斜线和细小支脉，屏幕上随每个面片一起运动。
+function leafPrint(p){
+ const cv=document.createElement('canvas');cv.width=2304;cv.height=1152;
+ const g=cv.getContext('2d');
+ g.scale(cv.width,-cv.width);g.translate(0,-.25);
+ const set=(k,a)=>'rgba('+k+','+k+','+k+','+a+')';
+ let seed=9631;
+ function ran(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+ const stroke=(k,w,a)=>{g.lineCap='round';g.lineJoin='round';g.lineWidth=w;g.strokeStyle=set(k,a);g.stroke()};
+ function path(x,y){g.beginPath();g.moveTo(x,y)}
+ function line(x,y,u,v,k,w,a){path(x,y);g.lineTo(u,v);stroke(k,w,a)}
+ const gradient=g.createLinearGradient(0,-.21,.68,.23);
+ for(const [offset,n]of [[0,126],[.27,137],[.65,125],[1,134]])gradient.addColorStop(offset,set(n,1));
+ g.fillStyle=gradient;g.fillRect(0,-.25,1,.5);
+ for(let i=0;i<3800;i++){
+   const x=ran(),y=ran()*.5-.25,sz=ran()**3*.021+.0006;
+   g.fillStyle=set(ran()<.48?24:250,.042*ran());
+   g.beginPath();g.ellipse(x,y,sz,sz*.6,ran()*PI,0,2*PI);g.fill();
+ }
+ for(const r of [1,-1]){
+   // 纸缘内侧的两圈留白。
+   for(const [n,w,a,b]of [[28,.0035,.6,0],[212,.002,.77,.003],[248,.00085,.54,.0062]]){
+     g.beginPath();for(const [x,y]of p.rim)g.lineTo(x,r*max(0,y-b));stroke(n,w,a);
+   }
+   const ref=[{x:0,y:.17,cot:p.creases[0].cot},...p.creases,{x:1,y:.01,cot:p.creases.at(-1).cot}];
+   for(let j=0;j<9;j++){
+     const A=ref[j],B=ref[j+1],first=j===0;
+     // 填满折痕间的细脉。采用局部坐标，宽度随相邻两条折痕的间距改变。
+     const at=(t,y)=>[mix(A.x+y*A.cot,B.x+y*B.cot,t),r*y];
+     for(let k=0;k<31;k++){
+       const d=(k+.3+.3*ran())/31;
+       const y=min(mix(A.y,B.y,d),.25);
+       let q=0;
+       for(let i=1;i<=16;i++){
+         const f=i/16,dx=sin(6*f+d*3)*.03+ran()*.006;
+         const v=at(d+q,(i-1)*y/16),u=at(d+dx,i*y/16);
+         line(...v,...u,k%3?223:36,.00032+.00015*ran(),.23+.12*ran());q=dx;
+       }
+     }
+     for(let k=0;k<16;k++){
+       const y=(k+.6+.1*ran())/16*.226;
+       const v=at(.01,y),u=at(.94,y+.019+.009*ran()),c=at(.5,y+.014);
+       path(...v);g.quadraticCurveTo(...c,...u);stroke(k%3?229:39,k%3?.0005:.0007,.5);
+       for(let i=0;i<15;i++){
+         const f=ran(),k2=y+.024*f;
+         const n=at(f,k2),end=at(f-.03+.22*ran(),k2+.009);
+         line(...n,...end,ran()<.38?20:248,.00038,.26);
+       }
+     }
+     if(first){
+       for(let i=1;i<7;i++){
+         const x=i/7*.11;
+         path(x,0);
+         const ux=x-.04+i*.025;
+         g.quadraticCurveTo(x+.01,r*.05,ux,r*.192);
+         stroke(234,.0007,.72);
+       }
+     }
+   }
+   for(const e of p.creases){
+     const [x,y]=e.end,length=e.length;
+     const color=(e.j%2)?246:235;
+     line(e.x,0,x,r*y,12,.0062,.24);
+     line(e.x-.0011,0,x-.0007,r*y,65,.0021,.8);
+     for(let j=0;j<56;j++){
+       const t=j/56,A=[mix(e.x,x,t),y*t*r],B=[mix(e.x,x,t+1/56),y*(t+1/56)*r];
+       line(...A,...B,color,.0024*(1-.65*t),.92);
+     }
+     for(let j=0;j<23;j++){
+       const t=(j+.2)/23;if(t>.975)continue;
+       for(const i of [1,-1]){
+         const x0=mix(e.x,x,t),y0=t*y*r;
+         path(x0,y0);const amount=(1-.43*t)*(.012+.013*ran());
+         g.quadraticCurveTo(x0+e.c*amount*.52,y0+r*e.s*amount*.32,x0+e.c*amount-i*amount*.52*e.s,y0+r*(e.s*amount+i*e.c*amount*.52));
+         stroke(225,.00066,.88);
+       }
+     }
+   }
+ }
+ for(let i=0;i<34;i++){
+   const x=ran()*.96+.02,y=(.045+.12*ran())*(ran()>.5?1:-1);
+   for(let j=0;j<18;j++){
+     const a=x+(ran()-.5)*.032,b=y+(ran()-.5)*.026,sz=.00044+.00152*ran();
+     g.fillStyle=set(240,.62*ran());g.beginPath();g.ellipse(a,b,sz,sz*.91,0,0,PI*2);g.fill();
+   }
+ }
+ for(const r of [-1,1]){
+   for(const e of [{x:0,y:.161,cot:.468,s:.89,c:.47},...p.creases]){
+     for(let m=0;m<10;m++){
+       const t=.023+m*.089,y=e.y*t,x=e.x+e.cot*y;
+       for(const dir of [-1,1]){
+         const ext=.025+.034*ran(),k=e.c+dir*.81*e.s,l=e.s-dir*.81*e.c;
+         const bx=x+.54*ext*(.91*k+.09*e.c),by=y+.51*ext*(.89*l+.11*e.s);
+         const xx=x+k*ext,yy=y+l*ext;
+         path(x,r*y);g.quadraticCurveTo(bx,r*by,xx,r*yy);stroke(234,.00092,.67);
+         for(let j=1;j<=4;j++){
+           const a=j*.19,kx=mix(x,xx,a),ky=mix(y,yy,a);
+           line(kx,r*ky,kx+.009*e.c,r*(ky+.017*e.s),233,.00055,.52);
+         }
+       }
+     }
+   }
+ }
+ for(const e of p.creases)for(const r of [-1,1]){
+    // 斜脉末端渐细，中心白线和暗色边稳定在材料坐标上。
+    const [x,y]=e.end;
+    path(e.x-.0022,0);g.lineTo(x-.0006,r*y);g.lineTo(x+.0006,r*y);g.lineTo(e.x+.0022,0);
+    g.closePath();g.fillStyle=set(240,.92);g.fill();
+    line(e.x-.0028,0,x-.00084,r*y,21,.00077,.63);
+    line(e.x-.0006,0,x+.00011,r*y,255,.00092,.95);
+ }
+ path(0,-.0052);g.lineTo(1,-.00064);g.lineTo(1,.00064);g.lineTo(0,.0052);
+ g.closePath();g.fillStyle=set(250,.98);g.fill();
+ line(0,-.0056,1,-.0013,32,.001,.69);
+ line(0,.0026,1,.0007,159,.001,.68);
+ line(0,-.0012,1,-.0002,202,.0007,.82);
+ for(let k=0;k<8000;k++){
+   const x=ran(),y=(ran()-.5)*.5;
+   line(x,y,x+ran()*.005,y+.001*(ran()-.5),ran()<.5?7:245,.00022,.28);
+ }
+ return cv;
+}
+function cameraRot(yaw,pitch,roll){
+ const a=cos(yaw),b=sin(yaw),c=cos(pitch),e=sin(pitch),u=cos(roll),v=sin(roll);
+ return [u*a-v*e*b,v*a+u*e*b,-c*b,-v*c,u*c,e,u*b+v*e*a,v*b-u*e*a,c*a];
+}
+
+
+const leafVS=`#version 300 es
+precision highp float;
+layout(location=0) in vec4 uv;
+uniform mat3 rot,lightView;
+uniform vec4 axis[9];
+uniform vec3 across[9];
+uniform vec3 center;
+uniform vec2 scale;
+uniform float axisMap[8];
+uniform vec3 ribs[8];
+uniform int pass;
+out vec3 p,n;
+out vec2 st;
+out vec4 rule;
+void main(){
+ int j=int(uv.z+.5);
+ vec4 a=axis[j];
+ vec3 T=vec3(a.z,0,a.w),U=across[j];
+ vec3 v=vec3(a.x,0,a.y)+(uv.x-float(j)/9.)*T+abs(uv.y)*U;
+ v.y*=uv.w;
+ p=rot*(v-center);
+ vec3 N=cross(T,U);N.y*=uv.w;
+ n=rot*N;
+ st=uv.xy;
+ if(pass==1){
+   vec3 q=lightView*p;
+   gl_Position=vec4(q.xy*1.28,-q.z,1.);
+ }else gl_Position=vec4(p.xy*scale,-p.z,1.);
+ vec2 pos=vec2(st.x,abs(st.y));
+ rule=vec4(1.,1.,0.,0.);
+ if(j>0){rule.x=dot(ribs[j-1],vec3(pos,1));rule.z=axisMap[j-1];}
+ if(j<8){rule.y=dot(ribs[j],vec3(pos,1));rule.w=axisMap[j];}
+}`;
+const leafFS=`#version 300 es
+precision highp float;
+precision highp int;
+in vec3 n,p;
+in vec2 st;
+in vec4 rule;
+uniform sampler2D keyMap,viewMap,printMap;
+uniform int material,pattern,plan;
+uniform mat3 lightView;
+uniform vec2 size,scale,startPx;
+out vec4 outColor;
+float hash(vec2 v){
+ vec3 p=fract(v.xyx*.1031);
+ p+=dot(p,p.yzx+33.33);
+ return fract((p.x+p.y)*p.z);
+}
+float noise(vec2 v){
+ vec2 i=floor(v),f=fract(v);f=f*f*(3.-2.*f);
+ return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+}
+float cloud(vec2 u){
+ return .45*noise(u)+.27*noise(u*2.42)+.16*noise(u*7.23)+.12*noise(u*22.78);
+}
+float shade(vec3 N){
+ vec3 v=lightView*(p+N*.00152);
+ float d=0.;
+ for(int i=0;i<16;i++){
+    float z=float(i),a=z*2.4;
+    vec2 u=.64*v.xy+.5+vec2(cos(a),sin(a))*.00069*sqrt(z);
+    d+=smoothstep(.0012,.0075,1.-2.*texture(keyMap,u).r-v.z);
+ }
+ return 1.-d/16.;
+}
+float ao(vec3 N){
+ vec2 u=(gl_FragCoord.xy-startPx)/size;
+ float acc=0.;
+ for(int i=0;i<16;i++){
+   float t=float(i),a=t*2.4,d=.0035+.06*pow(.067*t,1.75);
+   vec2 v=vec2(cos(a),sin(a))*d;
+   vec2 uv=u+v*scale*.5;
+   float r=1.-2.*texture(viewMap,uv).r;
+   vec3 h=vec3(v,r-p.z);
+   acc+=max(0.,dot(N,h)/length(h)-.07)*(1.-smoothstep(.03,.14,length(h)));
+ }
+ return clamp(1.-acc*.141,.22,1.);
+}
+float ink(float d,float r){
+ float w=clamp(fwidth(d)*.57,.00006,.0025);
+ return 1.-smoothstep(r-w,r+w,abs(d));
+}
+void main(){
+ vec3 N=normalize(n);bool back=N.z<0.;
+ if(back)N=-N;
+ vec3 L=vec3(0,0,1)*lightView;
+ float key=dot(N,L),shadow=shade(N),amb=ao(N);
+ float grain=hash(floor(st*2326.))-.5;
+ float fiber=noise(st*vec2(184.,2450.))-.5;
+ float soft=cloud(st*8.7)-.5;
+ float signal=texture(printMap,vec2(st.x,.5-st.y*2.)).r;
+ float warm=smoothstep(.15,1.21,st.x+st.y*.41+.46*soft);
+ float rim=abs(st.y)*3.7;
+ vec3 cream=vec3(.974,.925,.788),gold=vec3(1.,.841,.495);
+ vec3 base=mix(vec3(.043,.441,.314),vec3(.63,.777,.266),warm+.2*rim);
+ vec3 vein=mix(vec3(.794,.838,.384),vec3(1.04,.982,.656),warm);
+ if(material==1){
+   base=mix(vec3(.724,.194,.047),vec3(1.006,.69,.15),warm+.16*rim);
+   vein=mix(vec3(.997,.604,.175),vec3(1.,.945,.6),warm);
+ }
+ if(material==2){
+   base=mix(vec3(.037,.085,.177),vec3(.105,.313,.419),warm+.33*rim);
+   vein=gold;
+ }
+ if(material==3){
+   base=mix(vec3(.905,.847,.713),cream,.53);
+   vein=vec3(.59,.363,.189);
+ }
+ vec3 page=base+(.24*(signal-.58)+.102*soft)*(material==2?.52:1.);
+ float sty=smoothstep(.565,.887,signal);
+ page=mix(page,vein,sty);
+ if(material!=3)page*=.82+.18*smoothstep(.18,.53,signal);
+ if(back)page=mix(page,cream,material==2?.29:.194);
+ float line0=ink(st.y,.0013);
+ float side1=ink(rule.x,.00134),side2=ink(rule.y,.00134);
+ float score=max(side1*step(.1,abs(rule.z)),side2*step(.1,abs(rule.w)));
+ float crease=max(line0,score);
+ float groove=max(ink(st.y,.0048),max(ink(rule.x,.0035),ink(rule.y,.0035)));
+ vec3 color=page;
+ if(pattern==1){
+   vec3 a=vec3(.047,.405,.4),b=vec3(.817,.263,.094);
+   float s=rule.z*side1+rule.w*side2;
+   color=mix(cream,page,.18);
+   color=mix(color,vec3(.434,.389,.316),.5*max(side1,side2));
+   color=mix(color,s<0.?a:b,score);color=mix(color,vec3(.251,.188,.113),line0);
+ }
+ float gleam=smoothstep(.06,.27,dot(N,normalize(L+vec3(0,0,1)))-.689);
+ float f=.038*grain+.031*fiber;
+ float lum=.705+.355*max(key,0.)*shadow+.078*max(-key,0.)+.069*N.y;
+ vec3 value=color*lum*mix(.66,1.,amb)*(.87+.13*shadow);
+ value+=vec3(.125,.106,.076)*pow(1.-N.z,2.5)*amb;
+ value+=vec3(.056,.046,.022)*gleam*shadow;
+ if(material<2&&plan==0)value+=vec3(.083,.069,.011)*max(0.,-key)*shadow;
+ value+=vec3(.067,.076,.111)*pow(max(0.,N.x*.81+N.z*.58),6.);
+ value+=gold*(material==2?.67:.216)*sty*shadow*gleam;
+ value=mix(value,value*(1.-.072*groove)+.025*crease,.8);
+ if(plan>0)value=color;
+ outColor=vec4(value+f+.012*(hash(gl_FragCoord.xy)-.5),1.);
+}`;
+const wallVS=`#version 300 es
+out vec2 uv;
+void main(){
+ uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
+ gl_Position=vec4(uv*2.-1.,0.,1.);
+}`;
+const wallFS=`#version 300 es
+precision highp float;
+uniform sampler2D mask;
+uniform vec2 size;
+in vec2 uv;
+out vec4 outColor;
+void main(){
+ vec3 bg=vec3(.968,.958,.934)-.088*length((uv-vec2(.32,.77))*vec2(.9,1.));
+ float occ=0.;
+ for(int i=0;i<12;i++){
+   float a=float(i)*2.4;
+   vec2 d=vec2(cos(a),sin(a))*sqrt(float(i)+.5);
+   vec2 st=uv-vec2(.006,-.017);
+   occ+=textureLod(mask,st+12.*d/size,4.7).x*.014;
+   occ+=textureLod(mask,st+.003+3.3*d/size,3.1).x*.01;
+ }
+ float speck=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+ outColor=vec4(bg*(1.-occ)+.013*(speck-.5),1);
+}`;
+
+const depthFS=`#version 300 es
+precision highp float;
+in vec3 p;
+out vec4 outColor;
+void main(){
+  outColor=vec4(1.,p.z*.125+.5,0,1.);
+}`;
+function createRenderer(canvas){
+  const g=canvas.getContext('webgl2',{antialias:true,alpha:false});
+  if(!g)throw Error('请使用支持 WebGL2 的浏览器查看。');
+  const T=g.TEXTURE_2D,F=g.FRAMEBUFFER;
+  function program(vs,fs){
+    const pr=g.createProgram(),u={};
+    for(const [type,src] of [[g.VERTEX_SHADER,vs],[g.FRAGMENT_SHADER,fs]]){
+      const sh=g.createShader(type);g.shaderSource(sh,src);g.compileShader(sh);
+      if(!g.getShaderParameter(sh,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(sh));
+      g.attachShader(pr,sh);g.deleteShader(sh);
+    }
+    g.linkProgram(pr);
+    if(!g.getProgramParameter(pr,g.LINK_STATUS))throw Error(g.getProgramInfoLog(pr));
+    for(let i=0;i<g.getProgramParameter(pr,g.ACTIVE_UNIFORMS);i++){
+      const name=g.getActiveUniform(pr,i).name;
+      u[name]=g.getUniformLocation(pr,name);
+    }
+    return {pr,u};
+  }
+  function texture(){
+    const tex=g.createTexture();g.bindTexture(T,tex);
+    for(const p of [g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T])g.texParameteri(T,p,g.CLAMP_TO_EDGE);
+    return tex;
+  }
+  function target(w,h){
+    const fb=g.createFramebuffer();g.bindFramebuffer(F,fb);
+    const color=texture();
+    g.texParameteri(T,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);
+    g.texImage2D(T,0,g.RGBA,w,h,0,g.RGBA,g.UNSIGNED_BYTE,null);
+    g.framebufferTexture2D(F,g.COLOR_ATTACHMENT0,T,color,0);
+    const depth=texture();
+    g.texImage2D(T,0,g.DEPTH_COMPONENT24,w,h,0,g.DEPTH_COMPONENT,g.UNSIGNED_INT,null);
+    for(const p of [g.TEXTURE_MIN_FILTER,g.TEXTURE_MAG_FILTER])g.texParameteri(T,p,g.NEAREST);
+    g.framebufferTexture2D(F,g.DEPTH_ATTACHMENT,T,depth,0);
+    if(g.checkFramebufferStatus(F)!==g.FRAMEBUFFER_COMPLETE)throw Error('深度纹理不可用');
+    return {w,h,color,depth,fb};
+  }
+
+  const lit=program(leafVS,leafFS),depth=program(leafVS,depthFS),wall=program(wallVS,wallFS);
+  const shadow=target(1280,1280),ink=texture();
+  const vao=g.createVertexArray(),buf=g.createBuffer();
+  g.bindVertexArray(vao);g.bindBuffer(g.ARRAY_BUFFER,buf);
+  g.enableVertexAttribArray(0);g.vertexAttribPointer(0,4,g.FLOAT,false,16,0);
+  const light=[.819,.337,-.463,0,.808,.589,.574,-.482,.662];
+  let current=null,camera=null,number=0;
+  function upload(p){
+    if(current===p)return;
+    current=p;
+    const v=[];
+    for(const part of p.parts)for(const t of part.tris)for(const r of [1,-1]){
+      for(const a of t)v.push(a[0],r*a[1],part.j,r);
+    }
+    number=v.length/4;
+    g.bindVertexArray(vao);g.bindBuffer(g.ARRAY_BUFFER,buf);g.bufferData(g.ARRAY_BUFFER,new Float32Array(v),g.STATIC_DRAW);
+    g.activeTexture(g.TEXTURE2);g.bindTexture(T,ink);
+    g.texImage2D(T,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,leafPrint(p));
+    g.texParameteri(T,g.TEXTURE_MAG_FILTER,g.LINEAR);
+    g.texParameteri(T,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);g.generateMipmap(T);
+  }
+  function draw(poses,state){
+    const {view,focus,zoom,roll,yaw,pitch,pattern,mat}=state;
+    const rect=canvas.getBoundingClientRect(),W=rect.width,H=rect.height;
+    const res=min(2.15,max(1.25,devicePixelRatio),sqrt(1850000/(W*H)));
+    const wid=3*round(W*res/3),hei=3*round(H*res/3);
+    if(!wid||!hei)return null;
+    if(canvas.width!==wid||canvas.height!==hei){canvas.width=wid;canvas.height=hei}
+    const plan=view===1,side=view===2;
+    const one=focus!==0,vertical=!one&&(W<590&&H>210||W/H<1.14);
+    const wc=one||vertical?wid:wid/3,hc=vertical?hei/3:hei;
+    if(!camera||camera.w!==wc||camera.h!==hc){
+      if(camera){g.deleteTexture(camera.color);g.deleteTexture(camera.depth);g.deleteFramebuffer(camera.fb)}
+      camera=target(wc,hc);
+    }
+    upload(poses[0].paper);
+    const w=W*wc/wid,h=H*hc/hei;
+
+    let unit=min(w*(one?.96:vertical?.92:1.34),h*(plan?2.1:side?1:one?1.26:vertical?1.74:1.17));
+    const info=[],draws=[];
+    const coef=one?1:vertical?.13:1;
+    for(let i=0;i<3;i++){
+      const pose=poses[i],hot=!one||focus===i+1;
+      const left=(one||vertical)?0:i*wc,low=vertical?(2-i)*hc:0;
+      const ox=left/wid*W,oy=vertical?h*i:0;
+      const matR=cameraRot(plan?0:(side?0:yaw),plan?0:side?-1.51:pitch,plan?0:side?0:roll*coef);
+      const beta=pose.beta;
+      const co=cos(beta),si=sin(beta),rot=[
+        matR[0]*co-matR[6]*si,matR[1]*co-matR[7]*si,matR[2]*co-matR[8]*si,
+        matR[3],matR[4],matR[5],matR[6]*co+matR[0]*si,matR[7]*co+matR[1]*si,matR[8]*co+matR[2]*si
+      ];
+      const tr=v=>[0,1,2].map(j=>rot[j]*v[0]+rot[3+j]*v[1]+rot[6+j]*v[2]);
+      const corners=[];
+      for(const e of pose.paper.creases){
+        for(const k of [-1,1])corners.push(point(pose,e.end[0],e.end[1]*k));
+        corners.push(point(pose,e.x,0));
+      }
+      for(const [x,y]of pose.paper.rim){
+        corners.push(point(pose,x,y));if(y)corners.push(point(pose,x,-y));
+      }
+      const l=[1,1,1],r=[-1,-1,-1];
+      for(const v of corners){
+        const u=tr(v);for(let k=0;k<3;k++){l[k]=min(l[k],u[k]);r[k]=max(r[k],u[k])}
+      }
+
+      // 三片保持同一比例尺和同一观察角。俯视时原点取甲的中心。
+      const projectedCenter=plan&&i?info[0].projectedCenter:l.map((x,k)=>(x+r[k])/2);
+      const screen=(x,y,j)=>{
+        const q=tr(point(pose,x,y,j));
+        return [ox+.5*w+unit*(q[0]-projectedCenter[0]),oy+.5*h-unit*(q[1]-projectedCenter[1]),q[2]-projectedCenter[2]];
+      };
+      const axes=pose.bands.flatMap(z=>z[0].slice(0,4));
+      const across=pose.bands.flatMap(z=>[z[0][4],z[0][6],z[0][5]]);
+      const ribs=pose.paper.creases.flatMap(z=>[z.s,-z.c,-z.x*z.s]);
+      const active=pose.paper.creases.map(z=>(pose.mask&(1<<z.j))?pose.bands[z.j].sign:0);
+      info.push({screen,w,h,ox,oy,projectedCenter,hot,vertical,span:[r[0]-l[0],r[1]-l[1]],l,r});
+      if(!hot)continue;
+      draws.push((scale)=>{
+      function surface(program,pass){
+        const {pr,u}=program;g.useProgram(pr);g.bindVertexArray(vao);g.enable(g.DEPTH_TEST);
+        g.uniformMatrix3fv(u.rot,false,rot);g.uniformMatrix3fv(u.lightView,false,light);
+        g.uniform4fv(u['axis[0]'],axes);g.uniform3fv(u['across[0]'],across);
+        g.uniform3fv(u.center,[0,3,6].map(n=>rot[n]*projectedCenter[0]+rot[n+1]*projectedCenter[1]+rot[n+2]*projectedCenter[2]));g.uniform2fv(u.scale,scale);g.uniform1i(u.pass,pass);
+        if(!pass){
+          g.uniform1fv(u['axisMap[0]'],active);g.uniform3fv(u['ribs[0]'],ribs);
+          g.uniform1i(u.material,mat===0?i:mat===1?3:mat-2);g.uniform1i(u.pattern,pattern);g.uniform1i(u.plan,+plan);
+          g.uniform2f(u.size,wc,hc);g.uniform2f(u.startPx,left,low);
+          g.uniform1i(u.keyMap,0);g.uniform1i(u.viewMap,1);g.uniform1i(u.printMap,2);
+          g.activeTexture(g.TEXTURE2);g.bindTexture(T,ink);
+        }
+        g.drawArrays(g.TRIANGLES,0,number);
+      }
+      g.disable(g.SCISSOR_TEST);g.clearColor(0,0,0,0);
+      for(const pass of [1,2]){
+        const a=pass===1?shadow:camera;
+        g.bindFramebuffer(F,a.fb);g.viewport(0,0,a.w,a.h);
+        g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);surface(depth,pass);
+      }
+      g.bindFramebuffer(F,null);g.viewport(left,low,wc,hc);g.enable(g.SCISSOR_TEST);g.scissor(left,low,wc,hc);
+      g.clear(g.DEPTH_BUFFER_BIT);g.disable(g.DEPTH_TEST);
+      g.activeTexture(g.TEXTURE0);g.bindTexture(T,camera.color);g.generateMipmap(T);
+      g.useProgram(wall.pr);g.bindVertexArray(null);g.uniform1i(wall.u.mask,0);g.uniform2f(wall.u.size,wc,hc);
+      g.drawArrays(g.TRIANGLES,0,3);
+      g.bindTexture(T,shadow.depth);g.activeTexture(g.TEXTURE1);g.bindTexture(T,camera.depth);
+      surface(lit,0);g.disable(g.SCISSOR_TEST);
+      })
+    }
+    if(plan){
+      for(let a=0;a<2;a++)info[0].projectedCenter[a]=.5*(min(info[0].l[a],info[1].l[a])+max(info[0].r[a],info[1].r[a]));
+    }
+    for(const a of info)if(a.hot||plan){
+      for(let j=0;j<2;j++){
+        const v=max(a.r[j]-a.projectedCenter[j],a.projectedCenter[j]-a.l[j]);
+        unit=min(unit,(j===0?w*(vertical?.279:.452):h*max(.16,vertical?.382:.45-30/h))/max(.001,v));
+      }
+    }
+    unit*=zoom;
+    for(const a of info)a.unit=unit;
+    for(const render of draws)render([2*unit/w,2*unit/h]);
+    return {W,H,info,triangles:number/3,unit,vertical};
+  }
+  return {draw,error:()=>g.getError()};
+}
+
+
+
+const el=id=>document.getElementById(id),qs=new URLSearchParams(location.search);
+const embed=qs.get('embed')==='1',lens=!embed||qs.has('lens'),labels=!embed||qs.has('labels');
+document.documentElement.classList.toggle('lens',lens);
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const value=(k,d,l,h)=>qs.has(k)&&Number.isFinite(+qs.get(k))?clamp(+qs.get(k),l,h):d;
+const idx=(k,d,h)=>round(value(k,d,0,h));
+const fmt=(v,n=2)=>(abs(v)<.5*10**(-n)?'':v<0?'−':'')+abs(v).toFixed(n);
+const pct=w=>fmt(w*100,abs(w*100-round(w*100))>1e-8?2:0)+'%';
+const tones=['#15584a','#a4431e','#364d8c'],ink='#27332f',dim='#6d665c',lineColor='#61584536',average='#7f3a6b';
+const num=n=>n.toLocaleString('en-US');
+const canvas=el('leaf'),guide=el('guide'),stage=el('stage'),graph=el('compare'),boundplot=el('boundary');
+const initial={yaw:-.2,pitch:-.75,roll:.56,zoom:1,view:0,focus:0};
+const plans=[
+ {m:[85,86,171],w:.5,a:.5,r:.5,eps:1},
+ {m:[85,86,171],w:.5,a:.5,r:1/3,eps:1},
+ {m:[85,149,213],w:2/3,a:.25,r:1/3,eps:.5},
+ {m:[84,85,171],w:.5,a:.5,r:1/3,eps:1}
+];
+const base=()=>({...initial,playing:'',q:72,pattern:0,mat:0,selected:0,free:false});
+const state={...base(),...plans[0],m:plans[0].m.slice()};
+const P=paper(50),actors=masks.map(m=>mechanism(P,m));
+let poses,scene,renderer,recording,limit,match,position,rangebox,h,serial=0,lost=false,request=0;
+let curve=null,curveKey='',frameKey='',motion=null;
+const eq=(x,y)=>abs(x-y)<1e-9;
+function recompute(){
+ h=scaleH(50,state.q);
+ const {m,r,w,free,a}=state;
+ recording=dataOf(m,w,r,h,free);
+ limit=least(r,a,free,h);
+ match=nearest(m,w,r,h,free);
+ state.selected=clamp(state.selected,0,recording.xs.length-1);
+ const key=[a,+free].join(':');
+ if(key!==curveKey){
+   curveKey=key;
+   curve=Array.from({length:301},(_,i)=>least(i/300,a,free,1).eps);
+ }
+ poses=m.map(k=>actors[k].evaluate(state.q*rad,true));
+}
+function fit(node){
+ const W=node.clientWidth,H=node.clientHeight;
+ const u=min(2.4,max(1.3,devicePixelRatio));
+ if(node.width!==round(W*u)||node.height!==round(H*u)){node.width=round(W*u);node.height=round(H*u)}
+ const g=node.getContext('2d');g.setTransform(u,0,0,u,0,0);g.clearRect(0,0,W,H);g.textBaseline='middle';
+ function line(x,y,X,Y,color=lineColor,weight=1,dash=[]){
+   g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.strokeStyle=color;g.lineWidth=weight;g.setLineDash(dash);g.stroke();g.setLineDash([]);
+ }
+ function label(t,x,y,sz=12,color=ink,dir='left',serif=false,halo=false){
+   g.font=sz+'px '+(serif?'Georgia,"SimSun",serif':'"Segoe UI","Microsoft YaHei",sans-serif');g.textAlign=dir;
+   if(halo){g.strokeStyle='#faf6e8ea';g.lineWidth=3;g.lineJoin='round';g.strokeText(t,x,y)}
+   g.fillStyle=color;g.fillText(t,x,y);
+ }
+ function dot(x,y,r,color,stroke='#fffaef',width=1.25){
+   g.beginPath();g.arc(x,y,r,0,PI*2);
+   if(color){g.fillStyle=color;g.fill()}
+   if(stroke){g.lineWidth=width;g.strokeStyle=stroke;g.stroke()}
+ }
+ return {W,H,g,u,line,label,dot};
+}
+function mark(){
+ const {W,H,g,line,label,dot}=fit(guide);
+ const {xs,values}=recording,j=state.selected;
+ for(const [k,v]of scene.info.entries()){
+   if(!v.hot)continue;
+   const {w,h,ox,oy,screen,vertical:vert}=v,slim=w<246;
+   g.save();g.beginPath();g.rect(ox,oy,w,h);g.clip();
+   if(k&&!state.focus)line(ox,oy,vert?ox+w:ox,vert?oy:oy+h,'#77685454',1);
+   const ss=[0,...Array.from({length:9},(_,n)=>20*(n+1))].map(x=>screen(x/180,0));
+   const hue=tones[k];
+   for(let l=1;l<ss.length;l++){
+     const [x,y]=ss[l-1],[X,Y]=ss[l];
+     line(x,y,X,Y,'#161d2670',3);line(x,y,X,Y,'#fff8ded9',1.25);
+   }
+   if(labels){
+     const text=['甲 ','乙 ','丙 '][k]+state.m[k],wt=[pct(state.w),pct(1-state.w),'单张'][k];
+     if(vert){
+       const small=w<355;
+       label(text,ox+11,oy+.5*h-10,small?14:16,hue,'left',true,true);
+       label(wt,ox+11,oy+.5*h+11,12,dim);
+       label(fmt(xs[j],1)+' mm',ox+w-9,oy+.5*h-9,small?10:12,dim,'right');
+       label(fmt(values[k][j],2),ox+w-9,oy+.5*h+10,small?13:15,hue,'right',true,true);
+     }else{
+       const gap=w<126?6:slim?10:16;
+       label(text,ox+gap,oy+22,w<126?12:slim?15:19,hue,'left',true,true);
+       label(wt,ox+w-gap,oy+22,w<126?10:slim?12:14,hue,'right',false,true);
+       if(w<160)label(fmt(values[k][j],2)+' mm',ox+w*.5,oy+h-16,12,hue,'center',true,true);
+       else{
+         label(fmt(xs[j],1)+' mm',ox+gap,oy+h-19,slim?11:13,dim,'left',false,true);
+         label(fmt(values[k][j],2)+' mm',ox+w-gap,oy+h-19,slim?12:15,hue,'right',true,true);
+       }
+     }
+   }
+   for(let l=0;l<xs.length;l++){
+     const [x,y]=screen(xs[l]/180,0);
+     if(l===j){
+       dot(x,y,vert?5.9:7,'#fff8dcad',ink,1);
+       dot(x,y,vert?3.1:4,'#ffd564','#69471b',1);
+     }else dot(x,y,vert?2.6:3.7,hue,'#fff9e8');
+   }
+   g.restore();
+ }
+}
+function graphView(){
+ if(!lens)return;
+ const {W,H,g,line,label,dot}=fit(graph),small=W<510,tiny=W<380,compact=H<=135;
+ const {m,w,free}=state,{xs,mean,z,shift}=recording,j=state.selected;
+ const x0=small?31:47,x1=W-(small?15:34),top=compact?26:40,bottom=H-(compact?20:27);
+ const X=x=>x0+(x1-x0)*x/180;
+ const curves=[
+    levels[m[2]].map(v=>h*v+shift),
+    levels[m[0]].map((v,k)=>h*(w*v+(1-w)*levels[m[1]][k]))
+ ];
+ let hi=max(0,...curves[0],...curves[1]),lo=min(0,...curves[0],...curves[1]);
+ const pad=max(2.4,(hi-lo)*.09);
+ hi+=pad;lo-=pad;
+ const Y=y=>bottom-(bottom-top)*(y-lo)/(hi-lo);
+ position={x0,x1,X,Y};
+ const gy=compact?13:18,ts=tiny?10:small?11:13;
+ line(12,gy,30,gy,average,2.3,[4,2]);label('甲乙混合',35,gy,ts,average);
+ const xs2=tiny?85:small?95:108;
+ line(xs2,gy,xs2+17,gy,tones[2],2.1);label(free?'丙移位后':'丙',xs2+22,gy,ts,tones[2]);
+ if(!small)label('平纸里程  /  mm',W*.51,gy,12,dim,'center');
+ label((W>300?'最大差 ':'差 ')+fmt(recording.d,2)+' mm',W-12,gy,ts,ink,'right');
+ for(let l=0;l<=9;l++){
+   const x=X(l*20);
+   line(x,top,x,bottom,'#66553524');
+   if(!small||l%2===0&&l<8||l===9)label(l*20,x,bottom+(compact?12:15),ts,dim,'center');
+ }
+ line(x0,Y(0),x1,Y(0),'#7463445e');
+ for(const b of [max(...curves.flat()),min(...curves.flat())])if(abs(Y(0)-Y(b))>14)
+   label(fmt(b,0),x0-5,Y(b),small?10:11,dim,'right');
+ label('0',x0-5,Y(0),small?10:11,dim,'right');
+ for(let l=0;l<xs.length;l++){
+   const x=X(xs[l]);
+   if(l===j){g.fillStyle='#eec34b2d';g.fillRect(x-6,top,12,bottom-top)}
+   line(x,top,x,bottom,l===j?'#a07a20':'#5c564e77',l===j?1.4:.9,[2,3]);
+   line(x,Y(mean[l]),x,Y(z[l]),'#cb8c2d',l===j?3:1.8);
+ }
+ for(let k=0;k<2;k++){
+   for(let l=0;l<9;l++){
+     line(X(l*20),Y(curves[k][l]),X((l+1)*20),Y(curves[k][l+1]),k?average:tones[2],k?2:2.1,k?[6,3]:[]);
+   }
+ }
+ for(let l=0;l<xs.length;l++){
+   const x=X(xs[l]),c=free&&l===0;
+   dot(x,Y(z[l]),l===j?5.6:4.3,'#fffdf5',tones[2],1.8);
+   dot(x,Y(mean[l]),l===j?3:2.5,average,null);
+   if(l===j&&!compact&&W>400)label(c?'锚点':fmt(xs[l],2),x+(xs[l]>145?-9:9),top+2,11,'#895c13',xs[l]>145?'right':'left',false,true);
+ }
+}
+function boundaryView(){
+ if(embed)return;
+ const {W,H,g,line,label,dot}=fit(boundplot),left=34,right=W-14,top=24,bottom=H-23;
+ const Ymax=max(.05,...curve.map(v=>v*h))*1.12,X=x=>left+x*(right-left),Y=y=>bottom-y*(bottom-top)/Ymax;
+ rangebox={left,right};
+ const k=offset(state.a),z=limit.eps,good=state.eps<z-1e-10;
+ label('误差上限  /  mm',0,10,11,dim);label('同时移动四个点',W-2,10,11,dim,'right');
+ line(left,bottom,right,bottom,lineColor);label('0',left-5,bottom,11,dim,'right');
+ const optimum=least(k,state.a,state.free,h).eps;
+ if(optimum>1e-8){line(left,Y(optimum),right,Y(optimum),'#a6a19399',1,[3,3]);label(fmt(optimum,2),left-5,Y(optimum),11,dim,'right')}
+ for(let j=0;j<5;j++){
+   const x=X(j*.25);line(x,top,x,bottom,'#50462f19');label(j===4?'20 mm':5*j,x,bottom+14,11,dim,'center');
+ }
+ const n=curve.length-1;
+ for(let i=1;i<=n;i++)line(X((i-1)/n),Y(curve[i-1]*h),X(i/n),Y(curve[i]*h),tones[0],1.8);
+ if(state.eps<Ymax)line(left,Y(state.eps),right,Y(state.eps),tones[1],1.1,[3.5,2.5]);
+ const x=X(state.r);
+ line(x,top,x,bottom,'#95641785',1.2);
+ dot(x,Y(z),4.8,good?tones[0]:tones[1]);
+}
+
+const on=(id,flag)=>{
+ const b=typeof id==='string'?el(id):id;
+ b.classList.toggle('on',!!flag);b.setAttribute('aria-pressed',String(!!flag));
+};
+function currentPlan(i){
+ const p=plans[i];
+ return !state.free&&String(p.m)===String(state.m)&&eq(p.r,state.r)&&eq(p.w,state.w)&&eq(p.a,state.a);
+}
+function fixed(v,n=3){return String(+v.toFixed(n))}
+function explain(){
+ if(embed)return;
+ const {selected,m,q,w,r,eps,a,free,view,focus}=state;
+ for(const [i,b]of [...el('presets').children].entries())on(b,currentPlan(i));
+ for(const [j,input]of [...el('masks').querySelectorAll('input')].entries())if(document.activeElement!==input)input.value=m[j];
+ for(const [j,k]of ['tilt','plan','side'].entries())on(k,!focus&&view===j);
+ el('tilt').textContent=focus?'三张':'并排';
+ el('play').textContent=state.playing==='move'?'暂停':'移动测点';
+ el('fold').textContent=state.playing==='fold'?'暂停':'从平纸折起';
+ el('q').value=q;el('qOut').textContent=fmt(q,1)+'°';
+ el('r').value=20*r;el('rOut').textContent=fmt(20*r,2)+' mm';
+ el('w').value=w*100;el('wOut').textContent=pct(w);
+ el('ratio').children[0].style.flex=w;el('ratio').children[1].style.flex=1-w;
+ el('range').value=String(a).replace(/^0\./,'.');
+ el('free').selectedIndex=+free;el('paper').selectedIndex=state.mat;
+ el('eps').value=eps;el('epsOut').textContent='±'+fmt(eps,2)+' mm';
+ const exact=recording.d<1e-9,similar=recording.d<=eps*2+1e-10,third=m[2]!==m[0]&&m[2]!==m[1];
+ el('gap').textContent=fmt(recording.d,3);
+ el('gap').style.color=similar?tones[1]:tones[0];
+ const locs=recording.xs.slice(free?1:0).map(x=>fixed(x,2)).join('、');
+ el('intro').textContent='在 '+locs+' mm 读高度。'+(free?'另量 10 mm，用同一个平移量对齐丙。':'20 mm 处为零。')+
+   (currentPlan(0)?'点「移近叶柄」，看蓝线和虚线在测点处分开。':
+    currentPlan(2)?'甲占约三分之二，丙又能对上。试试最佳点位。':
+    currentPlan(3)?'两张纸向相反方向起伏。点「反查来源」看看有多少这样的组合。':'四点相对 40、80、120、160 mm 同步偏移。');
+ const matchCount=match.filter(v=>v.d<=2*eps+1e-10).length;
+ el('report').textContent=q<1e-10?'纸面都摊平了，无法区分。':
+   (exact?(third?'混合读数与另一张纸完全重合。':'混合读数与其中一张完全重合。'):
+   similar?'甲乙的混合与丙都允许读偏，仍可能重合。':'在当前误差下，混合与丙可以分开。')+
+   (matchCount?'可能混淆的单张共 '+matchCount+' 种。':'其余单张也都能排除。');
+ el('report').style.color=matchCount?tones[1]:tones[0];
+ el('within').textContent=limit.eps>1e-10?'单点误差须小于':'精确读数也可能混淆';
+ el('epsilon').textContent=limit.eps>1e-10?'约 '+fmt(limit.eps,4)+' mm':'上限为零';
+ el('epsilon').title=limit.eps.toPrecision(12)+' mm';
+ const ok=limit.eps>eps+1e-10;
+ el('epsilon').style.color=ok?tones[0]:tones[1];
+ el('boundNote').textContent=(q<1e-9?'为平纸选点没有区分能力。':
+   limit.eps<1e-10?'有混合与单张精确重合。':
+   ok?'任意两张的混合与任何单张都能分开。':'有些混合可能被误认为单张。')+
+   '按'+(a===.5?'各占一半':'每种至少占 '+pct(a))+'，两条记录都允许误差。'+
+   '最佳偏移可取 '+fmt(20*offset(a),2)+' mm。';
+}
+function render(){
+ if(lost||!renderer)return;
+ scene=renderer.draw(poses,state);
+ if(!scene)return;
+ mark();graphView();boundaryView();explain();serial++;
+}
+function stop(){
+ motion=null;state.playing='';
+}
+function configure(o={},now=true){
+ stop();
+ if(o.m){
+   const a=o.m.map(v=>clamp(round(+v||0),0,255));
+   if(a[0]===a[1])a[1]=(a[0]+1)%256;
+   o={...o,m:a};
+ }
+ Object.assign(state,o);
+ if(min(state.w,1-state.w)<state.a-1e-10){
+   if('w' in o&&!('a' in o))state.a=[.5,.4,.25,.1].find(a=>min(state.w,1-state.w)>=a-1e-10)||.1;
+   else state.w=clamp(state.w,state.a,1-state.a);
+ }
+ state.w=clamp(state.w,.1,.9);state.q=clamp(state.q,0,72);state.r=clamp(state.r,0,1);
+ recompute();
+ if(now)render();else queue();
+}
+function preset(i,now=true){
+ const p=plans[i];configure({...base(),...p,m:p.m.slice(),mat:state.mat},now);
+}
+function worst(){
+ const v=least(state.r,state.a,state.free);
+ configure({m:v.m,w:v.w,selected:recording.xs.length-1,focus:0});
+}
+function best(){configure({r:offset(state.a)})}
+function queue(){if(!request&&!lost)request=requestAnimationFrame(step)}
+function play(what='move'){
+ if(what===state.playing||!what){stop();render();return}
+ state.playing=what;
+ const start=state.r,optimal=offset(state.a);
+ motion={time:0,last:0,from:start,to:abs(start-optimal)<1e-5?.5:optimal};
+ queue();
+}
+function step(t){
+ request=0;if(lost)return;
+ if(motion&&!document.hidden){
+   if(motion.last>0)motion.time+=min(75,max(0,t-motion.last));
+   motion.last=t;
+   const k=state.playing==='move',v=min(1,motion.time/(k?4800:5900)),u=.5-.5*cos(v*PI);
+   if(k)state.r=mix(motion.from,motion.to,u);
+   else state.q=72*u;
+   if(v>=1)stop();
+   recompute();if(motion)queue();
+ }
+ render();
+}
+function panel(title,body){
+ stop();render();
+ el('title').textContent=title;
+ el('body').innerHTML=body;
+ if(!el('box').open)el('box').showModal();
+ el('box').scrollTop=0;
+}
+function detail(){
+ const {xs,values,mean,z,residual,common,d,shift}=recording,m=state.m;
+ let rows='';
+ for(let i=0;i<xs.length;i++){
+   const v=[xs[i],values[0][i],values[1][i],mean[i],z[i],common[i]];
+   rows+='<tr>'+v.map((n,j)=>'<td style="color:'+[dim,tones[0],tones[1],average,tones[2],ink][j]+'">'+fmt(n,2)+'</td>').join('')+'</tr>';
+ }
+ panel('逐点比较 · 毫米',
+  '<p>甲 '+m[0]+' 占 '+pct(state.w)+'，乙 '+m[1]+' 占 '+pct(1-state.w)+'。每处按同一比例求混合。'+(state.free?'丙 '+m[2]+' 的读数都加上了 '+fmt(shift,4)+' mm。':'丙是编号 '+m[2]+' 的单张。')+'</p>'+
+  '<table><thead><tr><th>里程</th><th>甲</th><th>乙</th><th>混合</th><th>丙</th><th>共同</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+  '<p>最后一列取混合与丙的中点。两条记录各自都可能读成这一列时，仪器无法保证区分。</p>'+
+  (d<1e-10?'<p>两组精确重合，读数没有误差也无法区分。</p>':'<p>每处容许至少 <output>±'+fmt(d/2,6)+' mm</output>，这两条记录就有可能混淆。所有判断按未舍入值计算。</p>')+
+  '<p>若把混合值当作完全准确的输入，只给丙加误差，所需误差为最大单点差 '+fmt(d,6)+' mm。</p>'+
+  '<h3>最接近的五张纸</h3><p>距离为单点最大差。点选一项替换丙。</p><div id="list"></div>');
+ for(const z of match.slice(0,5)){
+   const b=document.createElement('button');b.textContent=z.id+' · '+fmt(z.d,3)+' mm';
+   on(b,z.id===m[2]);b.onclick=()=>{el('box').close();configure({m:[m[0],m[1],z.id],focus:0})};el('list').append(b);
+ }
+}
+function sources(){
+ const {m,w,r,free}=state;
+ const below=compatibleSources(m,w,r,h,free);
+ const spread=compatibleSources(m,w,r,h,free,state.eps);
+ const result=sourceSurvey(r,w);
+ const exacts=new Set(below.map(v=>v.i*256+v.j));
+ const half=eq(w,.5),tag=half?'两张各一半，交换次序只算一对。':'第一张占 '+pct(w)+'，第二张占 '+pct(1-w)+'。两张互换算另一组。';
+ const q0=h<1e-10;
+ const many=Math.min(120,spread.length);
+ panel('反查来源',
+  '<p>'+tag+'固定比例、角度和测点，先找与画面中的混合读数完全相容的组合。</p>'+
+  '<p><output>'+num(below.length)+' 对</output> 精确相同。双方读数各允许 ±'+fmt(state.eps,2)+' mm 时，'+num(spread.length)+' 对可能相同。</p>'+
+  (q0?'<p>完全摊平后所有高度都相同。</p>':
+   '<p>在全部 '+num(result.pairs)+' 对中，精确混合读数共 '+num(result.groups)+' 组。只有 '+num(result.unique)+' 对可以单靠精确读数唯一认出。'+(free?'加上锚点后，精确相等的分类不受共同零点影响。':'')+'</p>')+
+  '<p>点一对，替换甲乙。绿色标出精确相同的组合。'+(many<spread.length?'只列最接近的 120 对。':'')+'</p><div id="list"></div>'+
+  '<p>四点的里程固定。另一个问题是量满整条中线有没有用。试试把来源设为 84、85，它们从 20 mm 起正负抵消。任何一对在这里之后每段反向的纸都会给出相同均值。</p>');
+ const list=el('list');
+ for(const v of spread.slice(0,many)){
+   const b=document.createElement('button');b.textContent=v.i+'　/　'+v.j;
+   if(exacts.has(v.i*256+v.j))b.className='ok';
+   if(m[0]===v.i&&m[1]===v.j||half&&m[0]===v.j&&m[1]===v.i){b.style.outline='1px solid '+tones[0];b.style.outlineOffset='-2px'}
+   b.onclick=()=>{el('box').close();configure({m:[v.i,v.j,m[2]],focus:0})};
+   list.append(b);
+ }
+}
+function help(){
+ panel('把记录和姿态分开',
+ '<h3>看三张纸</h3><p>前两张是实际拿来读数的纸。第三张丙用来核对，未参与平均。每个编号决定八对斜线各自能否折起。三张保持同一半角和侧脉角 50°。点纸面单看，再点返回。拖动旋转，滚轮或双指缩放。</p>'+
+ '<h3>只移动测点</h3><p>在平纸上从叶柄数 40、80、120、160 mm，再加同一个偏移。选择「原位置」后点「移动测点」，四个点缓慢移近叶柄。下图紫色虚线表示甲乙按给定比例混合，蓝色实线表示丙。空心和实心圆标出实际读数，短黄色线段是偏差。两条曲线在别处不同，只要测点所在位置相同，仪器就看不出来。</p>'+
+ '<p>测点位置取精确值。选择「五点」时，10 mm 处固定，允许单张记录的整体高度上下平移。三维图中读数保留平移前的数值。</p>'+
+ '<h3>检验误差</h3><p>先看当前两张与丙，再看选定比例范围内所有可能的混合与单张。下方绿线表示随位置而变的误差上限，橙色虚线是设定值。允许两组记录各自读偏，每处可独立偏向另一边。设定值严格小于上限，才能保证区分。横轴单位为毫米。</p>'+
+ '<p>「从平纸折起」按同一个规定角度转动折板，全程不把顶点坐标平均。它只演示可达的几何，没模拟折纸者施力或纸的屈服。空格移动测点，左右键微调点位。</p>'+
+ '<p><a href="NOTES.md" target="_blank" rel="noopener">推导、全部遍历与限制 ↗</a></p>');
+}
+function proof(){
+ const v=least(state.r,state.a,state.free,h),opt=least(offset(state.a),state.a,state.free,h);
+ panel('全部混合的界限',
+ '<p>每张至少占 '+pct(state.a)+'，四处偏移 '+fmt(20*state.r,4)+' mm。检查 32,640 对不同来源，各自与 256 种单张比较，包含丙恰好是甲或乙的情况。</p>'+
+ '<p>最坏的一组可以取 <output>'+v.m[0]+'、'+v.m[1]+' 与 '+v.m[2]+'</output>，甲占 '+pct(v.w)+'。最大单点差仅 '+fmt(v.d,6)+' mm，两边误差合在一起达到这个数就会混淆。</p>'+
+ '<p>最坏情况下要保证分开，测点可以取 '+sitesAt(offset(state.a),state.free).map(x=>fixed(x,3)).join('、')+' mm。此时的临界误差为 '+fmt(opt.eps,6)+' mm。测点位置及折角本身按精确值计算。</p>'+
+ '<h3>为什么能实时给出答案</h3><p>沿中线，每段高差只有正负两种。在第一对出现不同的分段，局部读数差是两项相加。列出两项里甲乙丙的全部方向，并允许比例连续变化，找最小绝对值。在末两段放入这个例子，前六段取相同方向，就能让上界也达到。页面用这条短计算，另有独立的整数程序逐一遍历核对。</p>'+
+ '<p><a href="NOTES.md" target="_blank" rel="noopener">连续里程证明与误差界限 ↗</a></p>');
+}
+
+let ratios,ratioDelta=.01,sameRatio=false;
+function ratioChart(){
+ const cv=el('ratioChart');if(!cv)return;
+ const {W,H,line,label,dot}=fit(cv),small=W<440;
+ const x0=36,x1=W-20,y0=34,y1=H-26;
+ const X=x=>x0+(x1-x0)*x/.05,Y=y=>y1-(y1-y0)*y/.8;
+ label('临界误差  /  mm',0,12,11,dim);
+ label('共同偏差',W-90,12,12,tones[0],'right');label('分别偏差',W-10,12,12,tones[1],'right');
+ for(let j=0;j<=5;j++){
+   const x=X(j/100);line(x,y0,x,y1);
+   label(j,x,y1+14,11,dim,'center');
+ }
+ for(const v of [0,.25,.5,.75]){
+   label(v===0?'0':v.toFixed(2),x0-5,Y(v),11,dim,'right');
+   line(x0,Y(v),x1,Y(v),'#73665332');
+ }
+ const x=X(ratioDelta);line(x,y0,x,y1,dim,1,[3,2]);
+ for(let k=0;k<2;k++){
+   const y=ratios[k];
+   for(let j=1;j<y.length;j++)line(X(.05*(j-1)/(y.length-1)),Y(y[j-1]),X(.05*j/(y.length-1)),Y(y[j]),tones[k],k===+(!sameRatio)?2.5:1.25);
+   const d0=proportion(ratioDelta,!k).d*scaleH(50,72)/2;
+   dot(x,Y(d0),k===+(!sameRatio)?5:3.5,tones[k]);
+ }
+}
+function ratioUpdate(){
+ const d=proportion(ratioDelta,sameRatio),h=scaleH(50,72);
+ el('fraction').value=100*ratioDelta;
+ el('deltaLabel').textContent=fmt(100*ratioDelta,3);
+ on('commonRatio',sameRatio);on('separateRatio',!sameRatio);
+ el('ratioPrompt').textContent=d.d<1e-10?'两种不同来源的深度可以':'若要保证认出来源，每处的读数误差';
+ el('ratioNumbers').textContent=d.d<1e-10?'精确重合':'须小于 '+fmt(d.d*h/2,6)+' mm';
+ el('ratioStory').textContent='一组取 '+d.ab.join(' 和 ')+'，前者占 '+pct(d.w)+'。另一组取 '+d.cd.join(' 和 ')+'，前者占 '+pct(d.v)+'。'+(d.d<1e-10?'即便读数精确，也不能保证辨认来源。':'最大单点差为 '+fmt(d.d*h,6)+' mm。');
+ el('ratioRows').innerHTML=sitesAt(.2).map((x,j)=>{
+   const v=[x,d.first[j]*h,d.last[j]*h,(d.first[j]+d.last[j])*.5*h];
+   return '<tr>'+v.map((n,i)=>'<td>'+(i===0?n:fmt(n,4))+'</td>').join('')+'</tr>';
+ }).join('');
+ function adopt(m,w){
+   const [a,b]=m;
+   el('box').close();configure({...initial,m:[a,b,nearest(m,w,.2,h,false)[0].id],w,r:.2,a:w<.25?.1:.25,eps:0,q:72,free:false,selected:3});
+   if(innerWidth<=960)el('study').scrollIntoView({block:'start'});
+ }
+ el('showFirst').onclick=()=>adopt(d.ab,d.w);el('showSecond').onclick=()=>adopt(d.cd,d.v);
+ ratioChart();
+}
+function ratioPanel(){
+ if(!ratios)ratios=[true,false].map(k=>Array.from({length:151},(_,i)=>.5*scaleH(50,72)*proportion(.05*i/150,k).d));
+ panel('比例偏一点，还能认出两张来源吗？',
+  '<p>这里单独比较两组混合。固定 44、84、124、164 mm，零点已知，中线半角 72°。若第一张恰好占 25%，精确读数可以认出全部 65,280 对有序来源。</p>'+
+  '<div class="actions"><button id="separateRatio">两次各自偏</button><button id="commonRatio">同一个偏差</button><button id="touchRatio">刚好重合</button></div>'+
+  '<canvas id="ratioChart" aria-label="比例偏差从零到五个百分点时的误差上限"></canvas>'+
+  '<label class="slider" id="fractionRow">偏差上限<input id="fraction" aria-label="允许偏离 25% 的百分点数" type="range" min="0" max="5" step=".001"><span>±<output id="deltaLabel"></output> 个百分点</span></label>'+
+  '<p><span id="ratioPrompt"></span> <output id="ratioNumbers"></output></p>'+
+  '<p id="ratioStory"></p><table><thead><tr><th>里程</th><th>第一组</th><th>第二组</th><th>共同读数</th></tr></thead><tbody id="ratioRows"></tbody></table>'+
+  '<div class="actions"><button id="showFirst">看第一组的两张纸</button><button id="showSecond">看第二组的两张纸</button></div>'+
+  '<p class="dim">表中单位为毫米。两次各自偏，比较两个候选解释时各选一个允许的比例。同一个偏差，要求解释共用一个比例。后者适用于两次配比一致的对照，单次测量又未校准比例时应看前者。点按钮把来源放回三维窗口，丙自动换成最接近的单张。</p>');
+ el('fraction').oninput=e=>{ratioDelta=+e.target.value/100;ratioUpdate()};
+ el('commonRatio').onclick=()=>{sameRatio=true;ratioUpdate()};
+ el('separateRatio').onclick=()=>{sameRatio=false;ratioUpdate()};
+ el('touchRatio').onclick=()=>{ratioDelta=sameRatio?.05:1/44;ratioUpdate()};
+ ratioUpdate();
+}
+function bind(){
+ el('ratioTest').onclick=el('topRatio').onclick=ratioPanel;
+ el('reset').onclick=()=>preset(0);
+ el('close').onclick=()=>el('box').close();
+ el('box').onclick=e=>{if(e.target===el('box'))el('box').close()};
+ el('paper').onchange=e=>configure({mat:e.target.selectedIndex});
+ el('topTable').onclick=el('table').onclick=detail;el('help').onclick=help;el('proof').onclick=proof;el('sources').onclick=sources;
+ el('pick').onclick=()=>configure({m:[state.m[0],state.m[1],match[0].id],focus:0});
+ el('play').onclick=()=>play('move');el('fold').onclick=()=>play('fold');
+ el('best').onclick=best;el('worst').onclick=worst;
+ el('free').onchange=e=>configure({free:!!e.target.selectedIndex,selected:0});
+ el('range').onchange=e=>configure({a:+e.target.value});
+ for(const [i,b]of [...el('presets').children].entries())b.onclick=()=>{preset(i);if(innerWidth<=960)el('study').scrollIntoView({block:'start'})};
+ for(const [k,input]of [...el('masks').querySelectorAll('input')].entries()){
+   input.onchange=()=>{
+     const m=state.m.slice();m[k]=clamp(round(+input.value||0),0,255);
+     if(k<2&&m[k]===m[1-k])m[1-k]=state.m[k];
+     configure({m});input.value=state.m[k];
+   };
+   input.onkeydown=e=>{if(e.key==='Enter')input.blur()};
+ }
+ for(const [j,id]of ['tilt','plan','side'].entries())el(id).onclick=()=>configure({...initial,view:j});
+ el('resetView').onclick=()=>configure(initial);
+ for(const k of ['q','w','r','eps'])el(k).oninput=e=>configure({[k]:+e.target.value/(k==='w'?100:k==='r'?20:1)},false);
+}
+let fingers=new Map(),press=null,separation=0;
+const gap=()=>{const [a,b]=[...fingers.values()];return hypot(a.x-b.x,a.y-b.y)};
+stage.onpointerdown=e=>{
+ if(e.button!==0)return;
+ stage.setPointerCapture(e.pointerId);
+ fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});press=fingers.size===1?[e.clientX,e.clientY]:null;
+ if(fingers.size===2)separation=gap();
+};
+stage.onpointermove=e=>{
+ const v=fingers.get(e.pointerId);if(!v)return;
+ const dx=e.clientX-v.x,dy=e.clientY-v.y;v.x=e.clientX;v.y=e.clientY;
+ if(press&&hypot(e.clientX-press[0],e.clientY-press[1])>4)press=null;
+ if(fingers.size===2){const d=gap();if(d>2&&separation>2)state.zoom=clamp(state.zoom*d/separation,.35,5);separation=d}
+ else if(!press){
+   if(state.view!==0){state.yaw=0;state.pitch=state.view===2?-1.51:0;state.roll=0;state.view=0}
+   state.yaw+=dx*.009;state.pitch=clamp(state.pitch+dy*.009,-PI,PI);
+ }
+ queue();
+};
+stage.onpointerup=e=>{
+ if(press&&fingers.has(e.pointerId)&&scene){
+   const r=stage.getBoundingClientRect(),x=e.clientX-r.x,y=e.clientY-r.y;
+   let id=-1,j=-1,closest=13;
+   for(const [k,v]of scene.info.entries())if(v.hot&&x>=v.ox&&y>=v.oy&&x<=v.ox+v.w&&y<=v.oy+v.h){
+     id=k;
+     for(const [l,m]of recording.xs.entries()){
+       const p=v.screen(m/180,0),d=hypot(p[0]-x,p[1]-y);
+       if(d<closest){closest=d;j=l}
+     }
+   }
+   if(j>=0)configure({selected:j});
+   else if(id>=0)configure({focus:state.focus?0:id+1});
+ }
+ fingers.delete(e.pointerId);press=null;
+};
+stage.onpointercancel=e=>{fingers.delete(e.pointerId);press=null};
+stage.onwheel=e=>{e.preventDefault();state.zoom=clamp(state.zoom*exp(-e.deltaY*.0012),.35,5);queue()};
+stage.ondblclick=()=>configure(initial);
+let drag=null;
+function choosePoint(e,start=false){
+ if(!position)return;
+ const {x0,x1}=position,box=graph.getBoundingClientRect(),x=180*(e.clientX-box.x-x0)/(x1-x0);
+ if(start){
+   let d=Infinity,k=0;recording.xs.forEach((v,j)=>{if(abs(x-v)<d){d=abs(x-v);k=j}});
+   drag={id:e.pointerId,base:state.free&&k===0?null:40*(k+1-(+state.free)),x,from:state.r};
+   if(d>5&&drag.base!==null){drag.from=clamp((x-drag.base)/20,0,1)}
+   configure({selected:k,r:drag.from},false);
+ }else if(drag&&drag.id===e.pointerId&&drag.base!==null){
+   configure({r:drag.from+(x-drag.x)/20},false);
+ }
+}
+graph.onpointerdown=e=>{graph.setPointerCapture(e.pointerId);choosePoint(e,true)};
+graph.onpointermove=e=>{if(drag)choosePoint(e)};
+graph.onpointerup=graph.onpointercancel=()=>{drag=null};
+function chooseRange(e){
+ if(!rangebox)return;
+ const {left,right}=rangebox,x=e.clientX-boundplot.getBoundingClientRect().x;
+ configure({r:(x-left)/(right-left)},false);
+}
+boundplot.onpointerdown=e=>{boundplot.setPointerCapture(e.pointerId);chooseRange(e)};
+boundplot.onpointermove=e=>{if(boundplot.hasPointerCapture(e.pointerId))chooseRange(e)};
+addEventListener('keydown',e=>{
+ if(el('box').open||e.altKey||e.metaKey||e.ctrlKey||e.target.closest('button,select,input'))return;
+ if(e.code==='Space'){e.preventDefault();play()}
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();configure({r:state.r+(e.key==='ArrowRight'?1:-1)*.005})}
+});
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;cancelAnimationFrame(request);request=0});
+canvas.addEventListener('webglcontextrestored',()=>{renderer=createRenderer(canvas);lost=false;render();if(motion)queue()});
+addEventListener('visibilitychange',()=>{if(motion){motion.last=0;if(!document.hidden)queue()}});
+function setup(){
+ const p=plans[idx('plan',0,3)];
+ const a=value('min',p.a,.1,.5);
+ const q={...initial,...p,m:[idx('a',p.m[0],255),idx('b',p.m[1],255),idx('c',p.m[2],255)],w:value('w',p.w,.1,.9),
+   a:[.5,.4,.25,.1].includes(a)?a:p.a,free:qs.has('free'),selected:idx('pin',0,4),
+   r:value('r',p.r,0,1),mat:idx('mat',0,4),view:idx('view',0,2),focus:idx('focus',0,3),
+   pattern:+qs.has('pattern'),eps:value('eps',p.eps,0,4),q:value('q',72,0,72)};
+ if(qs.has('best'))q.r=offset(q.a);
+ renderer=createRenderer(canvas);bind();configure(q);
+ if(qs.has('worst'))worst();
+ el('status').hidden=true;
+ new ResizeObserver(queue).observe(stage);addEventListener('resize',()=>{queue();if(el('box').open&&el('ratioChart'))ratioChart()});
+ if(!embed&&qs.has('ratio'))ratioPanel();
+ else if(!embed&&qs.has('values'))detail();
+ else if(!embed&&qs.has('sources'))sources();
+ else if(!reduced&&!qs.has('paused')&&qs.has('play'))play(qs.has('fold')?'fold':'move');
+}
+try{setup()}catch(e){el('status').textContent=e.message;throw e}
+window.__doubleReading={configure,preset,best,worst,play,limitAt:least,readAt:dataOf,get ready(){return !!scene&&!lost},
+ camera:(yaw,pitch,roll=.56,zoom=1)=>configure({view:0,yaw,pitch,roll,zoom}),
+ state:()=>({...state,limit,read:recording,serial,height:h,closest:match[0],count:match.filter(z=>z.d<1e-9).length,gl:renderer.error(),
+  visible:scene.info.filter(s=>s.hot).length,vertical:scene.vertical,
+  marks:scene.info.map(s=>recording.xs.map(x=>s.screen(x/180,0)))})};
+</script></body></html>

@@ -4,7 +4,7 @@
 
 一块看起来已经折好的材料，能否从指定的起点到达这里？换一种路径，留下的层序、接触和形状有什么不同？
 
-[量一片叶子](../../assets/27-leaf-depth/index.html)　·　[两点之间](../../assets/26-sampled-time/index.html)　·　[靠近的两端](../../assets/25-cln-trajectory/index.html)　·　[叶脉之间](../../assets/23-pleated-leaf/index.html)　·　[纸边停在哪里](../../assets/22-free-pages/index.html)　·　[多记哪一项](../../assets/21-chain-memory/index.html)　·　[撤力的一瞬](../../assets/20-snapback/index.html)　·　[旋涡与回弹](../../assets/19-vortex-shell/index.html?end&compare=1)　·　[松开的次序](../../assets/18-releasing/index.html)　·　[相同接触](../../assets/17-hidden-turn/index.html)　·　[书页之间](../../assets/16-paper-slip/index.html?piece=1&t=1)　·　[松手以后](../../assets/15-metal-memory/index.html)　·　[同一条链的两种走法](../../assets/14-chain-clocks/index.html?step=61)　·　[折面里的伸缩](../../assets/13-sheet-relaxation/index.html?end)　·　[一纸成鹤](../../assets/12-paper-crane/index.html)　·　[折叠的能谷](../../assets/11-fold-landscape/index.html)　·　[纸的次序](../../assets/10-paper-layers/index.html)　·　[17 件成形演示](../../assets/09-fold-motion/index.html)　·　[基线复核](00-面内形变.md)　·　[原始统计](09-基线.csv)
+[平均读数](../../assets/28-double-reading/index.html)　·　[量一片叶子](../../assets/27-leaf-depth/index.html)　·　[两点之间](../../assets/26-sampled-time/index.html)　·　[靠近的两端](../../assets/25-cln-trajectory/index.html)　·　[叶脉之间](../../assets/23-pleated-leaf/index.html)　·　[纸边停在哪里](../../assets/22-free-pages/index.html)　·　[多记哪一项](../../assets/21-chain-memory/index.html)　·　[撤力的一瞬](../../assets/20-snapback/index.html)　·　[旋涡与回弹](../../assets/19-vortex-shell/index.html?end&compare=1)　·　[松开的次序](../../assets/18-releasing/index.html)　·　[相同接触](../../assets/17-hidden-turn/index.html)　·　[书页之间](../../assets/16-paper-slip/index.html?piece=1&t=1)　·　[松手以后](../../assets/15-metal-memory/index.html)　·　[同一条链的两种走法](../../assets/14-chain-clocks/index.html?step=61)　·　[折面里的伸缩](../../assets/13-sheet-relaxation/index.html?end)　·　[一纸成鹤](../../assets/12-paper-crane/index.html)　·　[折叠的能谷](../../assets/11-fold-landscape/index.html)　·　[纸的次序](../../assets/10-paper-layers/index.html)　·　[17 件成形演示](../../assets/09-fold-motion/index.html)　·　[基线复核](00-面内形变.md)　·　[原始统计](09-基线.csv)
 
 ## 研究方法
 
@@ -41,6 +41,7 @@
 - **[16 · 靠近的两端](../../assets/25-cln-trajectory/NOTES.md)**　看公开分子模拟的五条短肽轨迹。在同一条记录里，选择两端距离和回转半径都接近的两帧，十点偏差仍相差 0.364 nm。改变观测窗口与实验参照，首次持续靠近的先后也会变。[预先登记](16-端距与形状.md)　·　[逐帧记录](../../assets/25-cln-trajectory/逐帧几何.csv)　·　[参照与门槛](../../assets/25-cln-trajectory/参照与门槛.csv)
 - **[17 · 两点之间](../../assets/26-sampled-time/NOTES.md)**　固定 1 ns 的跨度，核对五条模拟共 50,005 帧。在第五条记录中，间隔 0.5 和 0.1 ns 时最早合格的起点差 190 ns。换成 5 ns 跨度，前 300 ns 两种间隔都未见这一条有合格窗口。[预先登记](17-采样间隔.md)　·　[重合帧核对](../../assets/26-sampled-time/记录对应.csv)　·　[各相位的起点](../../assets/26-sampled-time/相位起点.csv)　·　[不同参照](../../assets/26-sampled-time/不同参照.csv)
 - **[18 · 量一片叶子](../../assets/27-leaf-depth/NOTES.md)**　固定相机和角度，已知零点时四个中线读数就能识别全部折法。零点未知要五个。取 85 和 86 两张纸的四处平均读数，结果恰好只对应 171。[预先登记](18-纸叶测量.md)　·　[输入这组均值](../../assets/27-leaf-depth/index.html?infer&mean)　·　[平均值反例](../../assets/27-leaf-depth/平均值反例.csv)　·　[测点纸样](../../assets/27-leaf-depth/测点叶形纸-50-85-86.pdf)
+- **[19 · 平均读数](../../assets/28-double-reading/NOTES.md)**　等权平均时，四点向叶柄挪 10/3 mm 就能排除全部单张。若预先知道 1∶3 的配比，换一组四点又能分出 65,280 对来源。另算比例本身不准时的界限。[预先判断](19-平均读数.md)　·　[临界例子](../../assets/28-double-reading/临界记录.csv)　·　[比例误差](../../assets/28-double-reading/比例偏差.csv)
 
 ## 复查与接续
 
