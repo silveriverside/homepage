@@ -4,7 +4,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const shots=process.env.FOLD_SHOTS||join(__dirname,'../../shots/folding');fs.mkdirSync(shots,{recursive:true});
 const online=process.argv.includes('--live'),full=process.argv.includes('--all');
 const url=online?'https://silveriverside.github.io/homepage/docs/折叠研究/index.html':pathToFileURL(join(__dirname,'index.html')).href;
-const agents=['__foldMotion','__paperLayers','__foldLandscape','__paperCrane','__sheetRelax','__chainClocks','__metalMemory','__paperSlip','__hiddenTurn','__releasing','__vortexShell','__snapback','__chainMemory','__freePages','__pleatedLeaf',null,'__clnTrajectory','__sampledTime'];
+const agents=['__foldMotion','__paperLayers','__foldLandscape','__paperCrane','__sheetRelax','__chainClocks','__metalMemory','__paperSlip','__hiddenTurn','__releasing','__vortexShell','__snapback','__chainMemory','__freePages','__pleatedLeaf',null,'__clnTrajectory','__sampledTime','__leafDepth'];
 const errors=[];
 async function page(browser,width,height,q){
  const p=await browser.newPage({viewport:{width,height},hasTouch:width<500,isMobile:width<500,deviceScaleFactor:1});
@@ -26,7 +26,7 @@ async function check(p,id,mode){
    const a=window.__foldResearch;
    return a?.ready&&a.state().current===i&&a.state().view===m;
  },[id,mode]);
- assert.equal(await p.locator('#supplement').isVisible(),(id===5||id===14)&&!(await p.locator('body').evaluate(b=>b.classList.contains('embed'))));
+ assert.equal(await p.locator('#supplement').isVisible(),(id===5||id===14||id===18)&&!(await p.locator('body').evaluate(b=>b.classList.contains('embed'))));
  const loc=p.locator('#scene'),frame=await (await loc.elementHandle()).contentFrame();
  assert.deepEqual(errors,[]);
  await frame.waitForFunction(api=>window[api]?.ready,agents[id]);
@@ -97,6 +97,7 @@ function snap(p,name,fullPage=false){
    await m.tap('[data-study="14"]');await check(m,14,0);await snap(m,'phone-leaf');
    await m.tap('[data-study="16"]');await check(m,16,0);await snap(m,'phone-cln');
    await m.tap('[data-study="17"]');await check(m,17,0);await snap(m,'phone-cadence');
+   await m.tap('[data-study="18"]');await check(m,18,0);await snap(m,'phone-depth');
    await m.close();
    const e=await page(b,768,512,'embed=1&study=04&view=1');await check(e,4,1);
    assert.equal(await e.locator('header').isVisible(),false);await snap(e,'embed');await e.close();
