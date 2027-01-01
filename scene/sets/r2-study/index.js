@@ -5,6 +5,7 @@ import { openBook } from './leaf.js';
 import { roomActions } from './actions.js';
 import { cinema } from './cinema.js';
 import { iris } from '../../shell/iris.js';
+import { splice, project } from './splice.js';
 import { cabinet, loadPlates } from './cabinet.js';
 import { coins } from './coins.js';
 import { charStep, inscription } from './engraving.js';
@@ -32,7 +33,7 @@ export const preload=loadPlates;
 export const meta={id:'r2-study',title:'纸页的背面'};
 const length=[9.92,5.4,8.5,13.81];
 const names=['book','cabinet','film','coin'];
-const shades=[0x2e1a1a,0x1b1020,0x1b1a27,0x150f22];
+const matchTime=[1.16,.98,.86];
 
 // 上一段的 exit 是活的，只有在 enter 时才能取相机、种子与手势的最终位置。
 export function create(ctx,ready) {
@@ -49,7 +50,7 @@ export function prepare(ctx,previous) {
   const sun=new T.DirectionalLight(0xffcd8a,1.46);
   sun.position.set(-2,5,4);
   scene.add(...groups,sun,ambient);
-  const fade=iris(renderer,camera);
+  const fade=iris(renderer,camera),transition=splice(ctx);
   const table=new Batch();
   for(let j=0;j<13;j++) table.box(j%2 ? 0x6c3824 : 0x773820,0,.944,1.47-.236*j,8,.165,.234);
   for(const s of [-1,1]) table.box(edge,2.64*s,.46,-.41,.18,.93,.18);
@@ -275,6 +276,7 @@ export function prepare(ctx,previous) {
         releasePage(true);leafDirection=1;drawBack=false;return true;
       }
     }
+    if(exitAt!==null)return false;
     if(index===2&&e.code==='KeyP'){
       film.switchOn();story.visited.add('projector');return true;
     }
@@ -354,6 +356,71 @@ export function prepare(ctx,previous) {
     }
   }
 
+  // 和交接那一帧走同一段机位。避免把前一场的灯或时间带过来。
+  function coinView(camera,t,bearing,dt,age){
+    const k=smooth(1.33,4.17,t);
+    camera.position.set(0,2.23,3.64).lerp(V(.08,2.41,2.51),k);
+    camera.fov=42;
+    const intensity=beyond.update(t,camera,side,bearing,sight,dt,age);
+    const narrow=1-smooth(.36,1.3,camera.aspect);
+    camera.fov+=narrow*(35-19*smooth(6.43,9.72,t));
+    // 三枚都留在窄屏上。腾空时抬眼，落地后再贴近桌面。
+    const lift=smooth(.17,.59,t)*(1-smooth(.6,1.27,t));
+    camera.fov=Math.max(camera.fov+3*lift,(1-smooth(6.47,8.91,t))*T.MathUtils.radToDeg(
+      2*Math.atan(1.188/(Math.max(1.94,camera.position.z-.566)*camera.aspect))));
+    if(inspect>.001){
+      const q=camera.quaternion.clone();
+      camera.position.lerp(V(0,1.563,1.341),inspect);
+      camera.lookAt(0,1.515,.886);
+      camera.quaternion.slerp(q,1-inspect);
+      camera.fov=T.MathUtils.lerp(camera.fov,28+31*narrow,inspect);
+    }
+    glow.intensity=4.21*intensity;
+    ambient.intensity*=intensity;
+    sun.intensity*=intensity;
+  }
+  function lighting(n) {
+    for(let i=1;i<=3;i++)groups[i].visible=i===n;
+    ambient.intensity=n===1?.25:.94;
+    sun.intensity=n===1?.55:1.42;
+  }
+  const feed=V(-1.944,2.17,.246),take=V(-1.196,2.17,.246),disk=V(.155*2.72,2.89+.078*2.72,-1.56);
+  function copy(eye) {
+    lighting(index+1);
+    try {
+      if(index===0){
+        fetchCabinet();cabinetScene.update(0,eye);
+      }
+      if(index===1){
+        fetchFilm();film.update(0,eye,0,ctx.motion,0,true);
+      }
+      if(index===2){
+        fetchCoins();
+        const bearing=source.stroke.bearings();
+        object.update(0,bearing,0,0,0);
+        coinView(eye,0,bearing,0,0);
+      }
+      eye.updateProjectionMatrix();eye.updateMatrixWorld();
+      renderer.render(scene,eye);
+      if(index===0)return [project(eye,V(0,2.241,-.96),1.36)];
+      if(index===1)return [project(eye,feed,.346),project(eye,take,.346)];
+      return [project(eye,object.center,.39)];
+    } finally {lighting(index);}
+  }
+  function match(){
+    if(index===0){
+      const center=book.project(.5,-.05862),outer=book.project(.5+259/864,-.05862);
+      return [V(center[0]*camera.aspect,center[1],Math.abs(outer[0]-center[0])*camera.aspect)];
+    }
+    if(index===1)return cabinetScene.circles(camera);
+    return [film.isLit()?project(camera,disk,.094*2.72):project(camera,take,.346)];
+  }
+  function overlay(){
+    const amount=index===0?smooth(.22,1,approach):approach;
+    if(amount>0 && index<3)transition(index,amount,match(),copy);
+    else transition.release();
+    fade(opacity,shade);
+  }
   function update(dt,env) {
     if(!env.active) return;
     const auto=story.tour||story.seeking;
@@ -362,9 +429,9 @@ export function prepare(ctx,previous) {
     if(index===0)pageStep(dt);
     else if(!press?.coin&&!keyInspect)t+=dt;
     if(index===3 && !side && t>=6.4) press=null;
-    if(exitAt===null && index<3 && auto && t>length[index]-(index===0?1.16:.56)) exitAt=age;
+    if(exitAt===null && index<3 && auto && t>length[index]-matchTime[index]) exitAt=age;
     if(index===3 && t>=length[3]) ended=true;
-    approach=exitAt===null?0:Math.min(1,(age-exitAt)/(index===0?1.16:.56));
+    approach=exitAt===null?0:Math.min(1,(age-exitAt)/matchTime[index]);
     if(index<3 && approach>=1-1e-6) {
       if(index===0) {
         source.study.hide();
@@ -381,13 +448,9 @@ export function prepare(ctx,previous) {
       label();
     }
     ready=exitAt===null && t>=[3.14,2.18,1.61,startTurn][index] && (index!==0||!dragging&&!drawBack);
-    opacity=index>0 ? 1-smooth(0,.54,t) : 0;
-    shade=shades[Math.max(0,index-1)];
-    if(approach>0) {opacity=smooth(.38,1,approach);shade=shades[index];}
-    if(index===3 && t>length[3]-.7){opacity=smooth(length[3]-.7,length[3],t);shade=shades[3];}
-    for(let i=1;i<=3;i++) groups[i].visible=i===index;
-    ambient.intensity=index===1?.25:.94;
-    sun.intensity=index===1?.55:1.42;
+    opacity=index===3?smooth(length[3]-.7,length[3],t):0;
+    shade=0x150f22;
+    lighting(index);
     sight.lerp(mouse,1-Math.exp(-dt*3.9));
     if(index===0) {
       if(auto){
@@ -424,26 +487,7 @@ export function prepare(ctx,previous) {
       }
       side=object.update(t,bearing,inspect,rotation,anchor);
       story.side=side;
-      const k=smooth(1.33,4.17,t);
-      camera.position.set(0,2.23,3.64).lerp(V(.08,2.41,2.51),k);
-      camera.fov=42;
-      const intensity=beyond.update(t,camera,side,bearing,sight,dt,age);
-      const narrow=1-smooth(.36,1.3,camera.aspect);
-      camera.fov+=narrow*(35-19*smooth(6.43,9.72,t));
-      // 三枚都留在窄屏上。腾空时抬眼，落地后再贴近桌面。
-      const lift=smooth(.17,.59,t)*(1-smooth(.6,1.27,t));
-      camera.fov=Math.max(camera.fov+3*lift,(1-smooth(6.47,8.91,t))*T.MathUtils.radToDeg(
-        2*Math.atan(1.188/(Math.max(1.94,camera.position.z-.566)*camera.aspect))));
-      if(inspect>.001){
-        const q=camera.quaternion.clone();
-        camera.position.lerp(V(0,1.563,1.341),inspect);
-        camera.lookAt(0,1.515,.886);
-        camera.quaternion.slerp(q,1-inspect);
-        camera.fov=T.MathUtils.lerp(camera.fov,28+31*narrow,inspect);
-      }
-      glow.intensity=4.21*intensity;
-      ambient.intensity*=intensity;
-      sun.intensity*=intensity;
+      coinView(camera,t,bearing,dt,age);
       canvas.dataset.fate=side<0?'world':side>0?'self':'edge';
     }
     camera.updateProjectionMatrix();
@@ -463,14 +507,14 @@ export function prepare(ctx,previous) {
   return {
     resume:queue.start,acceptPage:pageDown,
     release:()=>ended,
-    dispose(){fade.dispose();dismantle(ctx,scene);},
+    dispose(){transition.dispose();fade.dispose();dismantle(ctx,scene);},
     pause(){if(press?.page)releasePage(true);putDown();mouse.set(0,0);},
     enter,update,pointer,key,exit,view:()=>index===0?ctx.scene:scene,
-    overlay(){fade(opacity,shade);},
+    overlay,
     get done(){return ended;},
     sound:()=>({place,progress:t,auto:story.tour,side,landed:object?.landed()??Infinity,...(index===3?{impacts,ticks}:{}),strikes:film?.count()??0,pitch:film?.pitch()??0}),
     debug:()=>({
-      place,t,age,ready,reading,unfold,seal,dragging,tension,turn:book.turned,approach,opacity,inspect,rotation,side,landed:object?.landed()??Infinity,
+      place,t,age,ready,dissolve:transition.active(),reading,unfold,seal,dragging,tension,turn:book.turned,approach,opacity,inspect,rotation,side,landed:object?.landed()??Infinity,
       stroke:source.stroke.count(),world:story.world,seen:[...story.visited],strikes:film?.count()??0,
       ...(index===2?film.debug(camera):{}),
       ...(index===3?{coin:projected.copy(object.center).project(camera).toArray(),poses:object.debug(),...beyond.state()}:{}),token,

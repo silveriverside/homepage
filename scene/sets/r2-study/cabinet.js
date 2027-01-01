@@ -1,4 +1,5 @@
 // 两扇物镜只陈列原作的 preview.png。内部没有模拟副本或额外滤镜，点击后交还全视口。
+import { project } from './splice.js';
 import * as T from 'three';
 import { V, TAU, Batch, smooth, random, lamp } from '../../lib/geometry.js';
 
@@ -207,7 +208,7 @@ function objective(kind,root,metal,glow,map,ready) {
     button.hidden=t<.45 || t>5.27;
   }
   const volume=new T.Sphere(hub.position,r+.092);
-  return {pose, hit:ray=>!button.hidden && ray.intersectsSphere(volume)};
+  return {pose, circle:camera=>project(camera,hub.position,r),hit:ray=>!button.hidden && ray.intersectsSphere(volume)};
 }
 
 export function cabinet(root,map,wood,glow,redraw) {
@@ -266,6 +267,7 @@ export function cabinet(root,map,wood,glow,redraw) {
   }
   const eye=V(),target=V();
   return {
+    circles:camera=>[turtle.circle(camera),quantum.circle(camera)],
     hit(ray) {
       if(turtle.hit(ray))return 'asset:turtle';
       if(quantum.hit(ray))return 'asset:quantum';

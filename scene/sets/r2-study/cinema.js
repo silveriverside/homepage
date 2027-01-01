@@ -216,6 +216,7 @@ export function* cinema(root,map,material,lit,story) {
   }
   return {
     touch,key:piano.play,switchOn,
+    isLit:()=>!pause && curtain>.4,
     count:piano.count,pitch:piano.pitch,
     debug:camera=>({
       ...piano.state(camera),...state,running:!pause,filmTime:run,curtain,

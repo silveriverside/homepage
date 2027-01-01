@@ -96,8 +96,10 @@ export function prepare(ctx,source) {
     return true;
   }
   // 横划可把视线留在一扇窗上，抬手不会立刻弹回。再按一次往前走。
-  let press=null,glance=0,sideKey=0;
+  let press=null,glance=0,sideKey=0,steering=0;
   function pointer(type,info){
+    // 触屏抬手也会发 pointerleave。手指刚离开屏幕，眼睛还应该停在那扇窗。
+    if(type==='leave'&&info.pointerType==='touch'&&!press)return;
     if(type==='cancel'||type==='leave'||type==='up') {
       if(raising?.from==='touch'){lower(type!=='up');return;}
       if(type==='up'&&press?.glancing&&info.pointerType!=='mouse')glance=touch.x;
@@ -139,6 +141,8 @@ export function prepare(ctx,source) {
     } else still+=dt;
     if(sideKey&&t<GATE)touch.set(sideKey*.694,0,0);
     if(raising)touch.copy(look);
+    const manual=!!(press?.glancing||glance||sideKey);
+    steering=T.MathUtils.damp(steering,manual?1:0,manual?9.1:4.2,dt);
     look.lerp(touch,1-Math.exp(-dt*(press?.glancing?9.1:4.2)));
     const luminous=sg();
     if(t>=GATE){press=null;sideKey=glance=0;}
@@ -152,7 +156,7 @@ export function prepare(ctx,source) {
     shade=1-smooth(0,.83,age);
     if(t<HILL){
       place=t<6.55?'corridor':luminous?'light':t>8.16?'claw':'wolf';
-      state=hall(t,dt,env.draw,luminous,story.side,taking,age,look,ctx.motion,examine);
+      state=hall(t,dt,env.draw,luminous,story.side,taking,age,look,ctx.motion,examine,steering);
       canvas.dataset.echo=state.echo;
     } else if(t>=RETURN){
       place='garden';

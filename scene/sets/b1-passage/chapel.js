@@ -197,7 +197,7 @@ export function* chapel(scene,ctx,echo) {
   rehearse(ctx,scene,scene,{shadow:false});yield;
   rehearse(ctx,scene,scene,{shadow:false,target:mirror});
   let torch=0;
-  const walk=(t,dt,draw,sg,side,carry,age,look,motion,study)=>{
+  const walk=(t,dt,draw,sg,side,carry,age,look,motion,study,steering)=>{
     const darken=sg ? 0 : smooth(3.13,7.1,t);
     const {open,left,right}=swing(t,sg,1-.978*darken,motion,torch);
     const mood=1-.978*darken;
@@ -219,7 +219,10 @@ export function* chapel(scene,ctx,echo) {
     const windowAngle=Math.atan2(3.37-side*camera.position.x,z+9.27);
     const narrator=side ? side*(.202*early+recall*windowAngle) : .22*Math.sin(t*1.63);
     const steer=smooth(.08,.94,Math.abs(look.x));
-    const yaw=distance*(T.MathUtils.lerp(narrator*motion,Math.sign(look.x)*2.59,steer)+.037*Math.sin(t*2)*motion);
+    // 主动转头后，相同的手势应当望向同一扇窗，硬币只决定最初朝哪边望。
+    const guided=T.MathUtils.lerp(narrator*motion,Math.sign(look.x)*2.59,steer);
+    const free=look.x*(2.49+.13*look.x*look.x);
+    const yaw=distance*(T.MathUtils.lerp(guided,free,steering)+.037*Math.sin(t*2)*motion);
     const level=.096+(side ? .78:.19)*recall+.4*steer*(1.-recall);
     const rise=(level+.018*Math.cos(step)*motion-2.41*down*(1-steer)+1.1*look.y)*travel;
     camera.lookAt(camera.position.x+Math.sin(yaw)*4,1.69+rise,z-4*Math.cos(yaw));

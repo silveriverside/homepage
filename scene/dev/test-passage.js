@@ -153,6 +153,29 @@ async function main(){
       ?{args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--enable-webgl']}
       :{channel:'chromium',args:['--use-angle=d3d11','--ignore-gpu-blocklist','--enable-webgl']});
     console.log('Chromium',browser.version());
+    for(const phone of [false,true]) {
+      const p=await open('at=0&tour=1&set=r2-study'+(phone?'&embed=1':''),phone,phone);
+      const label=phone?'竖屏':'横屏';
+      for(const [local,place] of [[9.21,'cabinet'],[4.56,'film'],[7.79,'coin']]){
+        await jump(p,local);
+        const before=await info(p);
+        const changes=[];
+        while((await info(p)).state.place!==place && changes.length<8) {
+          const {mean,dark}=await samples(p);
+          changes.push([mean,Math.round(100*dark)]);
+          await at(p,.121);
+        }
+        const after=await info(p);
+        check(label+' '+place+' 交接仍有层次，没有收成单色',
+          before.state.dissolve && before.state.approach>0 && after.state.place===place &&
+          changes.length>=4 && changes.every(([mean,dark])=>mean>13 && mean<230 && dark<99),changes);
+        const settled=await samples(p);
+        check(label+' '+place+' 进门后仍在第一个机位，已释放前一张取景',
+          settled.mean>13&&after.state.t<.26&&
+          !after.state.dissolve);
+      }
+      await finish(p);
+    }
     {
       const p=await open('at=12.3&tour=1&set=r2-study');
       const lenses=await p.evaluate(()=>{
@@ -308,15 +331,37 @@ async function main(){
       const landed=await at(p,.71);
       check('窄屏手指能触及主币',Math.abs(landed.side)===1);
       await at(p,13.92);
+      check('手点落币的方向带到长廊',(await info(p)).state.side===landed.side);
+      await finish(p);
+    }
+    // 必须让硬币先把脸转去另一边，才能抓到 pointerup 后跟着的 pointerleave。
+    for(const pick of ['self','world']) {
+      const p=await open('at=0&set=b1-passage&embed=1&note=sg&pick='+pick,true);
       await p.keyboard.down('Space');const held=await at(p,3.46);await p.keyboard.up('Space');
       const cdp=await p.context().newCDPSession(p);
-      const gesture=(type,x)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y:421}]:[]});
-      await gesture('touchStart',135);await gesture('touchMove',268);
+      await p.evaluate(()=>{
+        window.events={};
+        for(const n of ['pointerdown','pointermove','pointerup']){
+          document.getElementById('stage').addEventListener(n,e=>{
+            if(e.pointerType==='touch')window.events[n]=e.clientX;
+          });
+        }
+      });
+      const gesture=async(type,x)=>{
+        const event={touchStart:'pointerdown',touchMove:'pointermove',touchEnd:'pointerup'}[type];
+        await p.evaluate(k=>{delete window.events[k];},event);
+        await cdp.send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y:421}]:[]});
+        await p.waitForFunction(k=>k in window.events,event);
+      };
+      const right=pick==='world',sign=right?1:-1;
+      await gesture('touchStart',right?135:268);await gesture('touchMove',right?268:135);
       const sideways=await at(p,.91);
       await gesture('touchEnd');
       const read=await at(p,.94);
-      check('窄屏横划停看旧窗，抬手仍能看',read.t===sideways.t&&Math.abs(read.t-held.t)<.04&&
-        read.motif==='sill'&&read.reveal>.78&&read.yaw>1.57,[read.t,read.motif,read.yaw]);
+      check(pick+' 先看对面再横划，抬手仍停看选中的窗',held.yaw*sign<-1.5&&
+        read.t===sideways.t&&Math.abs(read.t-held.t)<.04&&
+        read.motif===(right?'sill':'tower')&&read.reveal>.78&&read.yaw*sign>1.57,
+        [held.side,held.yaw,read.t,sideways.yaw,read.motif,read.yaw,read.reveal]);
       await gesture('touchStart',177);await at(p,.61);await gesture('touchEnd');
       const forward=await at(p,.91);
       check('重新按住恢复前进',forward.t>read.t+.44&&forward.t<read.t+.84);
