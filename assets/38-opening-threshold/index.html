@@ -165,6 +165,16 @@ aside .exact:invalid{outline:1px solid #ef9c86}
 @media(max-width:480px){aside .exact{width:83px}aside .line span{font-size:13px}}
 @media(max-width:640px){.tri .tag:not(.slender) .letter{display:inline-block;font-size:11px}}
 @media(max-width:355px){.tri .tag:not(.slender) .letter{display:none}}
+.embed #labels .tag:last-child:not(.slender) .num{right:max(58px,var(--pad))}
+.embed.vertical #labels .tag:last-child:not(.slender) .num{right:var(--pad)}
+.embed.vertical #labels .tag:first-child .num{right:max(48px,var(--pad))}
+@media(max-width:560px){
+ .embed #labels .tag:last-child:not(.slender) .num{right:46px}
+ .embed.vertical #labels .tag:last-child:not(.slender) .num{right:var(--pad)}
+ .embed #labels .tag .info{left:10px}
+ .embed.tri #labels .tag.narrow:not(:first-child) .num{right:8px}
+ .embed #labels .tag.slender .num{font-size:14px;left:10px;top:27px}
+}
 </style>
 </head><body>
 <header>
@@ -1093,7 +1103,7 @@ function trackValue(m,f,c){
 const metrics=['剩余卷量','释放速度','累计塑耗','阻尼耗散','再屈服面积'];
 function readValue(m,v,html=false){
  if(v==null)return '—';
- if(m===0||m===4)return (100*v).toFixed(1)+(html?'<small>%</small>':'%');
+ if(m===0||m===4)return (100*v).toFixed(m===0?2:1)+(html?'<small>%</small>':'%');
  return v.toFixed(4).replace(/^-0\.0000$/,'0.0000');
 }
 function eventStep(c){

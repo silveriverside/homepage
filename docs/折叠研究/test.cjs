@@ -4,7 +4,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const shots=process.env.FOLD_SHOTS||join(__dirname,'../../shots/folding');fs.mkdirSync(shots,{recursive:true});
 const online=process.argv.includes('--live'),full=process.argv.includes('--all');
 const url=online?'https://silveriverside.github.io/homepage/docs/折叠研究/index.html':pathToFileURL(join(__dirname,'index.html')).href;
-const agents=['__foldMotion','__paperLayers','__foldLandscape','__paperCrane','__sheetRelax','__chainClocks','__metalMemory','__paperSlip','__hiddenTurn','__releasing','__vortexShell','__snapback','__chainMemory','__freePages','__pleatedLeaf','__slowRelease','__clnTrajectory','__sampledTime','__leafDepth','__doubleReading','__curvedPleats','__returnYield','__longVisit','__fourCreases','__ridgeShift','__panelClearance','__sixPlates','__phaseOverlap','__copperCollar'];
+const agents=['__foldMotion','__paperLayers','__foldLandscape','__paperCrane','__sheetRelax','__chainClocks','__metalMemory','__paperSlip','__hiddenTurn','__releasing','__vortexShell','__snapback','__chainMemory','__freePages','__pleatedLeaf','__slowRelease','__clnTrajectory','__sampledTime','__leafDepth','__doubleReading','__curvedPleats','__returnYield','__longVisit','__fourCreases','__ridgeShift','__panelClearance','__sixPlates','__phaseOverlap','__copperCollar','__openingThreshold'];
 const errors=[];
 async function page(browser,width,height,q){
  const p=await browser.newPage({viewport:{width,height},hasTouch:width<500,isMobile:width<500,deviceScaleFactor:1});
@@ -146,6 +146,7 @@ function snap(p,name,fullPage=false){
    await chooseMobile(m,'[data-study="26"]');await check(m,26,0);await snap(m,'phone-six');
    await chooseMobile(m,'[data-study="27"]');await check(m,27,0);await snap(m,'phone-phase');
    await chooseMobile(m,'[data-study="28"]');await check(m,28,0);await snap(m,'phone-collar');
+   await chooseMobile(m,'[data-study="29"]');await check(m,29,0);await snap(m,'phone-opening');
    await m.tap('#recent');await check(m,ids.at(-1)[0],ids.at(-1)[1]);
    await m.close();
    const e=await page(b,768,512,'embed=1&study=04&view=1');await check(e,4,1);
