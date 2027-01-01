@@ -102,6 +102,20 @@ async function pass(browser,web){
   await hot.close();
 }
 
+async function leaveBridge(browser,web){
+  const page=await viewer(browser,web,false,'&dream=1');
+  const bank=await step(page,23.83,true);
+  await page.keyboard.press('Escape');
+  const still=await step(page,.121,true);
+  const active=await page.locator('.carving:visible').count();
+  await photo(page,'退水');
+  const back=await step(page,1.73,true);
+  check('濠梁上半途折返，水还在退，守住原来的手势与视角',bank.rail===1&&!active&&still.heat===1&&
+    still.exposure>0&&still.exposure<1&&still.place==='return'&&still.choice===null&&!still.wake&&
+    back.finished&&back.route>bank.route&&back.route-bank.route<.12,[still.heat,still.exposure,still.place,active,back.route]);
+  await page.close();
+}
+
 async function debate(browser,web,phone,bank,buttons=true){
   const page=await viewer(browser,web,phone,'&dream=1');
   const tag=(phone?'竖':'横')+(bank==='hui'?'惠':'庄');
@@ -145,6 +159,7 @@ async function debate(browser,web,phone,bank,buttons=true){
       ['--use-angle=d3d11','--enable-webgl','--ignore-gpu-blocklist']:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
     for(const phone of [false,true])await near(browser,web,phone);
     await pass(browser,web);
+    await leaveBridge(browser,web);
     await debate(browser,web,false,'hui');
     await debate(browser,web,true,'zhuang');
     await debate(browser,web,false,'zhuang',false);

@@ -23,7 +23,8 @@ export function dream(ctx){
   let t=0,clock=0,returning=null,close=0,exposure=0,scale=1,ripple=-100;
   let pearl,discarded=false,focus=false;
   let shoal,river,built=null,choice=null,splash=-100,heat=0;
-  const open=queue.add(function*(){
+  let open;
+  queue.add(function*(){
     if(ctx.warming){
       const scratch=new T.WebGLRenderTarget(1,1);
       roof.root.visible=true;
@@ -34,14 +35,31 @@ export function dream(ctx){
       }finally{roof.root.visible=false;roof.screen();scratch.dispose();}
       yield;
     }
-    rehearse(ctx,melt.quad);
-    pearl=yield* enamel(ctx);
-    return pearl;
   });
+
+  // 普通访问到手指碰到亮处才需要鱼和桥。指定了支线的审片可以利用开演前的时间。
+  function ready(){
+    if(shoal||discarded)return;
+    open=queue.add(function*(){
+      rehearse(ctx,melt.quad);
+      pearl=yield* enamel(ctx);
+      return pearl;
+    });
+    shoal=queue.add(function*(){
+      river=yield* haoliang(ctx,open(),object=>{built=object;});
+      return river;
+    });
+  }
+  function preflight(){
+    if(!story.dream||story.frozen)return;
+    ready();
+    return new Promise(resolve=>{queue.add(function*(){resolve();});});
+  }
 
   function setHot(value){
     if(value===focus)return;
     focus=value;
+    if(value)ready();
     roof.change(value);
     canvas.classList.toggle('reading',value);
   }
@@ -54,10 +72,7 @@ export function dream(ctx){
     canvas.setAttribute('aria-label',readLabel);
     back.hidden=false;
     story.visited.add('glaze');
-    shoal=queue.add(function*(){
-      river=yield* haoliang(ctx,open(),object=>{built=object;});
-      return river;
-    });
+    ready();
   }
   const words=['zhuang','hui'].map(name=>document.querySelector('#'+name));
   function closeRail(){for(const b of words)b.hidden=true;}
@@ -94,6 +109,7 @@ export function dream(ctx){
     if(!playing){
       if(discarded)return false;
       if(e.code==='KeyF'&&!e.repeat&&!done&&route<12.3){
+        ready();
         if(route<7.36)queued=true;
         else enter();
         return true;
@@ -142,7 +158,7 @@ export function dream(ctx){
       if(waiting&&Math.hypot(p.x-waiting.x,p.y-waiting.y)>11)waiting=null;
     }
     if(type==='leave'||type==='cancel'){waiting=null;setHot(false);}
-    if(type==='down')waiting=roof.hit(p)?p:null;
+    if(type==='down'){waiting=roof.hit(p)?p:null;if(waiting)ready();}
     if(type==='up'&&waiting){
       const old=waiting;waiting=null;
       if(Math.hypot(p.x-old.x,p.y-old.y)<11)enter();
@@ -195,8 +211,9 @@ export function dream(ctx){
       return draw;
     }
     const local=returning??t;
-    const glide=returning===null?1:smooth(1.84,ZOOM,local);
-    const swim=returning===null?t:local;
+    // 退出保留正在看的那幅画。水面还在流，瓦从画框外沿重新显出来。
+    const glide=returning===null||t>=ZOOM?1:smooth(1.84,ZOOM,local);
+    const swim=t;
     const freedom=1.-smooth(5.,7.22,swim);
     heat=smooth(5.08,7.46,swim);
     close=smooth(0,2.45,local);
@@ -221,7 +238,7 @@ export function dream(ctx){
         x,y,dist,tile:1.-smooth(2.06,4.17,t)*glide,yaw:.13*motion.x+.14*(1-slide),pitch:1.32-.53*slide+.074*motion.y,
         px:motion.x,py:motion.y,ripple:clock-ripple
       });
-      if(swim>5.08)shoal().frame(swim,clock,1,motion,choice,clock-splash);
+      if(swim>5.08)shoal().frame(swim,clock,1,motion,choice,clock-splash,returning===null);
       else river?.hide();
     }
     return draw&&exposure<1;
@@ -232,7 +249,7 @@ export function dream(ctx){
       renderer.render(ctx.scene,camera);
     }else if(exposure<1){
       const glass=melt.store();
-      const pigment=pearl.render();
+      const pigment=pearl.render(false,heat>0&&river?river.depth:1);
       melt.blend(glass,pigment,exposure);
     }else pearl.render(true,heat>0&&river?river.depth:1);
   }
@@ -249,7 +266,7 @@ export function dream(ctx){
     if(built)dismantle(ctx,built);
     pearl?.dispose();melt.dispose();
   }
-  return {key,move,wheel,advance,compose,render,dispose,resume:queue.start,
+  return {key,move,wheel,advance,compose,render,dispose,preflight,resume:queue.start,
     get active(){return playing;},
     sound(){return {place:'dream',progress:t,clock,choice,splash,paused,leaving:returning!==null};},
     info(){return {

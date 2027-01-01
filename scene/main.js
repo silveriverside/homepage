@@ -110,10 +110,12 @@ async function start() {
     set.meta = mod.meta ?? { id: entry.id };
     // 段落要等素材（画板、贴图）到齐再开演；等不到也照常开始，最多等 8 秒。
     const materials = !frozen && set.prepare?.();
-    if (set.ready || materials) {
+    // 只有明确选了梦蝶的入口才在这里等准备，略过飞行直接去房间的地址照常启动。
+    const preview = !frozen && !active && (!requested.follows || requested.id==='a6-flight') && prepared?.preflight?.();
+    if (set.ready || materials || preview) {
       let timer;
       return Promise.race([
-        Promise.all([set.ready, materials]),
+        Promise.all([set.ready, materials, preview]),
         new Promise(resolve => { timer = setTimeout(resolve, 8000); }),
       ]).finally(() => clearTimeout(timer)).then(() => activate(index,set));
     }

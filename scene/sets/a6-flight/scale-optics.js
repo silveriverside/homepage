@@ -174,10 +174,23 @@ export function optics(ctx) {
   }
   return {expose,scene,hdr,samples,
     *warm(){
+      const ready=[];
       for(const m of materials){
         if(!ctx.warming)return;
         p.material=m;
-        rehearse(ctx,film,film,{target:ldr});
+        ready.push(rehearse(ctx,film,film,{target:ldr}));
+        yield;
+      }
+      if(!ctx.warming)return;
+      // 真实的输出目标在第一次绘制时才分配，不把屏幕大小的显存借给没有进梦的访客。
+      for(const [i,source,dest]of [[0,scene,mips[0]],[1,mips[0],mips[1]],[2,mips[1],mips[0]],[3,scene,ldr],[4,ldr,output]]){
+        if(!ctx.warming)return;
+        while(ctx.warming&&ready[i]&&!ready[i]())yield;
+        if(!ctx.warming)return;
+        const prior=renderer.getRenderTarget();
+        try{
+          pass(i,source,dest);
+        }finally{renderer.setRenderTarget(prior);}
         yield;
       }
     },
@@ -187,4 +200,54 @@ export function optics(ctx) {
       tri.dispose();
     }
   };
+}
+
+// 部分驱动在第一条真实绘制指令里才准备顶点布局、上传网格、确定多附件输出。
+// 只在空闲帧中把每种材质画到几像素的底片上。使用原网格和材质，但不触碰原物件的父节点和相机。
+export function* warmLayers(ctx,scope,view,frame){
+  if(!ctx.warming)return;
+  const {renderer}=ctx;
+  const single=new T.Scene();
+  const list=[],memo=new Set();
+  scope.traverse(child=>{
+    if(!child.isMesh||Array.isArray(child.material)||child.isInstancedMesh||memo.has(child.material))return;
+    memo.add(child.material);
+    const mesh=new T.Mesh(child.geometry,child.material);
+    mesh.frustumCulled=false;
+    mesh.matrixAutoUpdate=false;
+    list.push(mesh);
+  });
+  // 不在生成器跨帧暂停时持有渲染器状态或额外的帧缓存。
+  // 每批前让上一组命令出队。驱动仍忙时不在主线程请求编译日志。
+  const gl=renderer.getContext();
+  for(const mesh of list){
+    if(!ctx.warming)return;
+    const g=mesh.geometry;
+    const {start,count}=g.drawRange;
+    const instances=g.instanceCount;
+    const previous=renderer.getRenderTarget();
+    const target=new T.WebGLRenderTarget(3,3,{
+      type:frame.texture.type,count:frame.textures.length,samples:frame.samples,resolveDepthBuffer:false
+    });
+    let fence;
+    try{
+      if(g.isInstancedBufferGeometry)g.instanceCount=1;
+      g.setDrawRange(start,Math.min(count,12));
+      single.add(mesh);
+      renderer.setRenderTarget(target);
+      renderer.render(single,view);
+      fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+      gl.flush();
+    }finally{
+      renderer.setRenderTarget(previous);
+      if(g.isInstancedBufferGeometry)g.instanceCount=instances;
+      g.setDrawRange(start,count);
+      single.remove(mesh);
+      target.dispose();
+    }
+    try{
+      yield;
+      while(fence&&ctx.warming&&gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED)yield;
+    }finally{if(fence)gl.deleteSync(fence);}
+  }
 }

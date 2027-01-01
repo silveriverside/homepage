@@ -5,6 +5,7 @@ import { V, smooth } from '../../lib/geometry.js';
 import { rehearse, prepareImages } from '../../shell/backstage.js';
 import { balustrade } from './balustrade.js';
 import { riverbanks } from './riverbanks.js';
+import { warmLayers } from './scale-optics.js';
 import { minnow } from './minnow.js';
 
 const mix=T.MathUtils.lerp;
@@ -25,11 +26,14 @@ export function* haoliang(ctx,glass,onBuild){
   const impact=new T.Vector2(),hit=V(),flat=new T.Plane(V(0,1,0),-banks.level),ray=new T.Raycaster();
   yield* prepareImages(ctx,school);
   school.visible=true;
-  rehearse(ctx,school,layer,{target:glass.target});
+  const ready=rehearse(ctx,school,layer,{target:glass.target});
   school.visible=false;
   yield;
+  // 低负载时一帧内可能连续收到十多个空闲回调。按次数等会在驱动编译好之前触发同步等候。
+  while(ctx.warming&&ready&&!ready())yield;
+  yield* warmLayers(ctx,school,camera,glass.target);
   let depth=1,aim=V(),iris=V(),full=0;
-  function frame(t,time,force,hand,option,splash){
+  function frame(t,time,force,hand,option,splash,interactive){
     const wrap=smooth(5.08,7.46,t);
     school.visible=t>=7.22;
     const dive=smooth(release,end,t);
@@ -78,7 +82,7 @@ export function* haoliang(ctx,glass,onBuild){
     iris.copy(aim).project(camera);
     banks.draw(time,smooth(7.86,15.2,t),splash,impact);
     depth=(1.-.783*growth)*(1.-.72*smooth(release+2.3,release+3.37,t));
-    rail.show(camera,smooth(12.46,listen,t)*(1.-smooth(release+.24,release+1.11,t)),t>=listen,hand,time,option);
+    rail.show(camera,smooth(12.46,listen,t)*(1.-smooth(release+.24,release+1.11,t)),interactive&&t>=listen,hand,time,option);
   }
   function touch(p){
     ray.setFromCamera({x:p.nx,y:p.ny},camera);

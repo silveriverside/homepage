@@ -6,7 +6,7 @@ import { rehearse } from '../../shell/backstage.js';
 import { pigment, structuralColour, vertexFrame } from './pigment.js';
 import { layers, assembly, attributes, shellForm, facet } from './lamella.js';
 import { meridian, alignScale, lateral } from './meridian.js';
-import { optics } from './scale-optics.js';
+import { optics, warmLayers } from './scale-optics.js';
 
 const field=`
 uniform float u_flowT;
@@ -117,9 +117,23 @@ export function* enamel(ctx) {
   if(!reduced)attach(far,small.filter(part),4);
   yield;
   const lens=optics(ctx);
-  rehearse(ctx,layer,layer,{target:lens.scene});
-  yield;
-  yield* lens.warm();
+  function dispose(){
+    const geometries=new Set([...array.children,...far.children].map(o=>o.geometry));
+    for(const g of geometries)g.dispose();
+    pass.dispose();shell.dispose();layer.clear();lens.dispose();
+  }
+  let prepared=false;
+  try {
+    const ready=rehearse(ctx,layer,layer,{target:lens.scene});
+    yield;
+    yield* lens.warm();
+    while(ctx.warming&&ready&&!ready())yield;
+    yield* warmLayers(ctx,array,camera,lens.scene);
+    prepared=true;
+  } finally {
+    // 手指掠过、最后没有停留。后台任务走了一半也要交还显存。
+    if(!prepared)dispose();
+  }
 
   const target=V(),pick=V(),ray=new T.Raycaster();
   let clock=0;
@@ -177,10 +191,6 @@ export function* enamel(ctx) {
     render(direct=false,depth=1){return lens.expose(layer,camera,clock,direct,depth);},
     info(){return {hdr:lens.hdr,samples:lens.samples,levels:[big.length,small.length],
       origin:u.u_rippleOrigin.value.toArray(),dist:u.u_focus.value.x};},
-    dispose(){
-      const geometries=new Set([...array.children,...far.children].map(o=>o.geometry));
-      for(const g of geometries)g.dispose();
-      pass.dispose();shell.dispose();layer.clear();lens.dispose();
-    }
+    dispose
   };
 }

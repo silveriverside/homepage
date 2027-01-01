@@ -35,7 +35,7 @@ export function backstage(ctx) {
       const r=iter.next();
       item.finished=r.done;
       if(r.done)item.value=r.value;
-    }};
+    },cancel(){if(!item.finished)iter.return();}};
     jobs.push(item);schedule();
     return ()=>{
       while(!item.finished)item.next();
@@ -44,6 +44,7 @@ export function backstage(ctx) {
   }
   return {add,start:schedule,close(){
     closed=true;suspend();
+    for(const item of jobs)item.cancel();
     jobs.length=0;
   }};
 }

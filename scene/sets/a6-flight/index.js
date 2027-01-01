@@ -35,12 +35,13 @@ function track(keys, initial = V()) {
 
 // 首次摆镜前备好书房，只有星图要等到拂过湖面才知道怎么画。
 export function prepare(ctx, previous) {
-  return {study:createStudy(ctx, previous.window),hill:headland(ctx)};
+  const path=dream(ctx);
+  return {study:createStudy(ctx, previous.window),hill:headland(ctx),path,preflight:path.preflight};
 }
 
 export function create(ctx, prepared) {
   const { camera } = ctx;
-  const path=dream(ctx);
+  const path=prepared?.path??dream(ctx);
   const pose = { seed: V(), rotation: new T.Quaternion(), scale: 1, air: 0, others: 1, light: 1, water: true };
   const aim = V(), eye = V(), anchor = V(), steer = V(), control = V(), heading = new T.Euler();
   const projected = V(), normal = new T.Quaternion(), last = V(), foot = V(), axis = V();
@@ -54,7 +55,7 @@ export function create(ctx, prepared) {
     lake = previous;
     exit.stroke = lake.path;
     ctx.canvas.setAttribute('aria-label','随风绕行。轻移指尖改变种子的方向。');
-    ({study,hill}=prepared ?? prepare(ctx,lake));
+    ({study,hill}=prepared ?? {study:createStudy(ctx,lake.window),hill:headland(ctx)});
     study.write(lake.path.trace());
     Object.assign(exit,{ study, lake, pose, foot, eye, aim, book: study.book });
     start = lake.lead;
