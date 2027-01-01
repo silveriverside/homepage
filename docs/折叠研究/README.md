@@ -4,7 +4,7 @@
 
 一块看起来已经折好的材料，能否从指定的起点到达这里？换一种路径，留下的层序、接触和形状有什么不同？
 
-[靠近的两端](../../assets/25-cln-trajectory/index.html)　·　[叶脉之间](../../assets/23-pleated-leaf/index.html)　·　[纸边停在哪里](../../assets/22-free-pages/index.html)　·　[多记哪一项](../../assets/21-chain-memory/index.html)　·　[撤力的一瞬](../../assets/20-snapback/index.html)　·　[旋涡与回弹](../../assets/19-vortex-shell/index.html?end&compare=1)　·　[松开的次序](../../assets/18-releasing/index.html)　·　[相同接触](../../assets/17-hidden-turn/index.html)　·　[书页之间](../../assets/16-paper-slip/index.html?piece=1&t=1)　·　[松手以后](../../assets/15-metal-memory/index.html)　·　[同一条链的两种走法](../../assets/14-chain-clocks/index.html?step=61)　·　[折面里的伸缩](../../assets/13-sheet-relaxation/index.html?end)　·　[一纸成鹤](../../assets/12-paper-crane/index.html)　·　[折叠的能谷](../../assets/11-fold-landscape/index.html)　·　[纸的次序](../../assets/10-paper-layers/index.html)　·　[17 件成形演示](../../assets/09-fold-motion/index.html)　·　[基线复核](00-面内形变.md)　·　[原始统计](09-基线.csv)
+[两点之间](../../assets/26-sampled-time/index.html)　·　[靠近的两端](../../assets/25-cln-trajectory/index.html)　·　[叶脉之间](../../assets/23-pleated-leaf/index.html)　·　[纸边停在哪里](../../assets/22-free-pages/index.html)　·　[多记哪一项](../../assets/21-chain-memory/index.html)　·　[撤力的一瞬](../../assets/20-snapback/index.html)　·　[旋涡与回弹](../../assets/19-vortex-shell/index.html?end&compare=1)　·　[松开的次序](../../assets/18-releasing/index.html)　·　[相同接触](../../assets/17-hidden-turn/index.html)　·　[书页之间](../../assets/16-paper-slip/index.html?piece=1&t=1)　·　[松手以后](../../assets/15-metal-memory/index.html)　·　[同一条链的两种走法](../../assets/14-chain-clocks/index.html?step=61)　·　[折面里的伸缩](../../assets/13-sheet-relaxation/index.html?end)　·　[一纸成鹤](../../assets/12-paper-crane/index.html)　·　[折叠的能谷](../../assets/11-fold-landscape/index.html)　·　[纸的次序](../../assets/10-paper-layers/index.html)　·　[17 件成形演示](../../assets/09-fold-motion/index.html)　·　[基线复核](00-面内形变.md)　·　[原始统计](09-基线.csv)
 
 ## 研究方法
 
@@ -39,6 +39,7 @@
 - **[14 · 叶脉之间](../../assets/23-pleated-leaf/NOTES.md)**　在指定的俯视方向，等倾角纸叶的 256 种折法可以逐点重合。按释放后首次张开到九成的时刻比较，增加一对折痕后有 435 组变慢。[预先写下的判断](14-展开实验安排.md)　·　[只差一对](../../assets/23-pleated-leaf/多一道折痕.csv)　·　[A4 纸样](../../assets/23-pleated-leaf/叶形纸-50-255-85.pdf)
 - **[15 · 松手时长](15-松手时长.md)**　预先固定 21 条卸载路径、三档时间步长和两种功的核算方法。
 - **[16 · 靠近的两端](../../assets/25-cln-trajectory/NOTES.md)**　看公开分子模拟的五条短肽轨迹。在同一条记录里，选择两端距离和回转半径都接近的两帧，十点偏差仍相差 0.364 nm。改变观测窗口与实验参照，首次持续靠近的先后也会变。[预先登记](16-端距与形状.md)　·　[逐帧记录](../../assets/25-cln-trajectory/逐帧几何.csv)　·　[参照与门槛](../../assets/25-cln-trajectory/参照与门槛.csv)
+- **[17 · 两点之间](../../assets/26-sampled-time/NOTES.md)**　固定 1 ns 的跨度，核对五条模拟共 50,005 帧。在第五条记录中，间隔 0.5 和 0.1 ns 时最早合格的起点差 190 ns。换成 5 ns 跨度，前 300 ns 两种间隔都未见这一条有合格窗口。[预先登记](17-采样间隔.md)　·　[重合帧核对](../../assets/26-sampled-time/记录对应.csv)　·　[各相位的起点](../../assets/26-sampled-time/相位起点.csv)　·　[不同参照](../../assets/26-sampled-time/不同参照.csv)
 
 ## 复查与接续
 
@@ -52,4 +53,4 @@
 4. 下一轮优先处理最影响结论的缺口。给出能判断改进是否成立的指标。
 
 
-仓库根目录用 `node docs/折叠研究/test.cjs --all` 打开每个对照画面。`--live` 改为检查已部署页面。脚本需要仓库约定的 Playwright 路径。阅读和操作模型本身不需要安装工具。
+仓库根目录用 `node docs/折叠研究/test.cjs --all` 打开每个对照画面。`--live` 改为检查已部署页面。`--switch` 重复切换前四轮的 16 个画面，共 64 次，同时检查控制台和每个 WebGL 上下文的错误码。脚本需要仓库约定的 Playwright 路径。阅读和操作模型本身不需要安装工具。
