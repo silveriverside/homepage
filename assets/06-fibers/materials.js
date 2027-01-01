@@ -80,7 +80,20 @@ void main(){
     float depth=1.-smoothstep(.0,1.23,u);
     pos-=T*r*depth*(.36+.085*sin(v*9.+id)+.187*cos(v*3.-id)+.056*cos(v*13.));
   }
-  if(position.z>=4.){
+  if(position.z>=5.5){
+    // 牵伸端的短绒在轴向散开，紧密处只保留靠近表面的毛羽。
+    float seed=spec.w;
+    float endPart=1.-smoothstep(.0,.112,min(t.w,1.-t.w));
+    float loft=position.z>6.5?1.:0.;
+    float loose=loft*(1.-smoothstep(.0,.77,t.w))*step(.5,mod(id+1.,2.));
+    float noiseA=sin(97.*seed+.57*u)+.54*cos(.183*u+173.*seed);
+    float fly=fract(seed*211.741);
+    float rise=smoothstep(.05,.95,sin(seed*467.+u*.47));
+    float phi=v+.046*noiseA+.17*loft*sin(u*.287+seed*42.)+.022*u;
+    float radius=r*(.957+.058*fly+.154*rise*fly+loft*.087*noiseA)+sceneUnit*loose*(.34+1.34*rise)*sqrt(fly);
+    vec3 radialHair=cos(phi)*a.xyz+sin(phi)*b.xyz;
+    pos=c.xyz+radius*radialHair+T*sceneUnit*(.21*noiseA+loft*(4.1*fly-1.2)*(1.+endPart*.38));
+  }else if(position.z>=4.){
     float seed=spec.w,uEnd=position.z-4.;
     float variation=fract(seed*13.237);
     float reach=.47+1.37*variation+.72*fract(seed*477.01);
@@ -265,6 +278,13 @@ void main() {
     detail=.71+.2*sqrt(rib)+.087*a+.082*b+.099*twirl;
     aniso=kind>3.5?.58:.16;
     gloss=kind>3.5?.37:.146;rough=kind>3.5?51.:28.;
+    if(kind==2.5||kind==3.25){
+      float halo=noise(vec2(eta*14.3+sin(s*.9+eta*5.)+s*vKind.y,s*.74));
+      float wool=band(eta*13.2+vKind.y*s*2.15+.19*cos(eta*17.+s*1.76)+.12*halo,1.);
+      height+=r*(.019*halo+.008*wool);
+      detail=detail*.866+.144*halo+.133*wool;
+      aniso=.22;gloss=.093;rough=26.;
+    }
   }else if(kind<5.5){
     float grain=noise(vec2(tex.x*171.+1.2*sin(tex.y*9.+tex.x*31.),tex.y*4.6));
     float bands=noise(vec2(tex.x*26.+.31*sin(tex.y*6.),tex.y*2.3));
@@ -334,6 +354,8 @@ void main(){
   float f=hash(floor(gl_FragCoord.xy));
   vec3 color=vColor*(.96+.49*f)+vec3(.04+.031*f);
   float alpha=vKind.x>.5&&vKind.x<1.5?.22:.17;
+  if(vKind.x==2.5){color=vColor*(.75+.48*f)+.037;alpha=.32;}
+  if(vKind.x==3.25)alpha=.225;
   if(vKind.x<1.5&&vKind.y>10.&&vKind.y<15.){
     color=vColor*(.76+.67*vUV.x)+.027*f;
     alpha=.43;

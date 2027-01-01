@@ -13,7 +13,7 @@ function geometry(points,tints,properties,indices) {
   if(indices)g.setIndex(indices)
   return g
 }
-const styleNo={sheath:0,hair:1,cotton:2,yarn:3,silk:4}
+const styleNo={sheath:0,hair:1,cotton:2,roving:2.5,yarn:3,wool:3.25,silk:4}
 // 只向 GPU 发送每一圈的截面标架，网格索引、周向采样以及浮丝在拖拽时复用。
 class Fibers {
   constructor(sim,group,uniforms) {
@@ -55,6 +55,21 @@ class Fibers {
         for(let j=0;j<sides;j++){
           const a=base+u*(sides+1)+j
           if(e)index.push(mid,a,a+1);else index.push(mid,a+1,a)
+        }
+      }
+      // 浮丝的根部随受力后的线芯移动，不增加碰撞线的条数。
+      if(style===2.5||style===3.25){
+        const loose=style===2.5,n=loose?97:12
+        for(let k=0;k<n;k++){
+          const f=(k*.7569821+.17*id)%1
+          const theta=k*.61803399%1
+          for(let i=0;i<cnt-1;i++){
+            if(!loose&&sin(i*.69+f*91.)+.57*cos(i*.193+f*21.)<.68)continue
+            for(const j of [i,i+1]){
+              fx.push(rows+j,theta,loose?7:6)
+              fc.push(...tint);fp.push(style,l.twist,id,.01+.98*f)
+            }
+          }
         }
       }
       const fuzz=style===1?(sim.n>900?22:65):style===2?6:style===0?8:0

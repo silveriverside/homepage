@@ -57,7 +57,7 @@ function loopParts(foot,head,W,depth=1){
   }
 }
 function storeLine(model,line,path,r,color,events,props={}){
-  const index=line(path,r,color,{style:'yarn',spacing:r*1.225,name:'往返织线',...props})
+  const index=line(path,r,color,{style:'wool',spacing:r*1.225,name:'往返织线',...props})
   const l=model.lines[index],pts=l.points
   let first=0
   l.cues=events.map(e=>{

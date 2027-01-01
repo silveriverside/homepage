@@ -771,6 +771,11 @@ function create(id) {
       width:(t,p)=>id==='cross'?.62+.38*smooth(abs(p[2])/.188):1,pin:(p,i,ps)=>abs(p[2])<=.052||(i>0&&ps[i-1][2]*p[2]<0)})
   }
   const needles=typeof module!=='undefined'&&module.exports?require('./knitting.js'):root.FiberKnitting
+  const spindle=typeof module!=='undefined'&&module.exports?require('./spinning.js'):root.FiberSpin
+  if(spindle?.ids.includes(id)){
+    spindle.spin(model,line)
+    return model
+  }
   if(needles?.ids.includes(id)){
     needles.knit(model,line)
     return model

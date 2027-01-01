@@ -410,7 +410,8 @@ class Simulation {
     const {memory,bend}=this.material
     const k=(this.hair?28:this.stitch?55:this.cloth?25:23)*memory
     const damp=this.hair?.973:this.stitch?.936:.968
-    const rate=this.stitch?0:this.cloth?.032:this.model.id==='bubble'?.023:this.hair?.051:this.model.kind==='cord'?min(.065,.324*this.unit):this.model.poles.length?.076:.104
+    // 芯纱几乎没有几何余量。包缠时先限制端距增量，避免把伸长集中在直芯的末段。
+    const rate=this.stitch?0:this.cloth?.032:this.model.spin?(this.model.id==='wrapped-yarn'?.019:.045):this.model.id==='bubble'?.023:this.hair?.051:this.model.kind==='cord'?min(.065,.324*this.unit):this.model.poles.length?.076:.104
     this.steps++
     this.tension+=(this.strength-this.tension)*.082
     prev.set(p)
