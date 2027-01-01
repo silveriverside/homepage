@@ -294,6 +294,28 @@ function shadow(name,lite,alternate=false){
   switch(name){
     case 'shore':
     case 'ridge':
+      if(name==='shore'&&alternate){
+        moon(239,182,41);
+        fill(umber,'M42 311Q177 86 342 287L360 361Q212 155 35 386Z',dark,6);
+        pen(honey,4,'M39 310Q176 96 343 282');
+        for(let i=0;i<11;i++){
+          const x=50+i*28.7,y=202+98*Math.pow((x-195)/147,2);
+          pen(dark,6,[x,y,x-2,y-22]);dot(warm,x-2,y-24,4);
+        }
+        pen(dark,6,'M36 292Q157 97 361 282');
+        water(343);
+        g.save();g.translate(-4,8);g.rotate(-.058);
+        fill(warm,'M56 361C94 307 172 307 246 357Q282 358 312 317Q303 368 280 371Q302 382 313 423Q283 393 243 386Q111 430 56 361Z',dark,6);
+        fill(honey,'M56 361Q129 423 244 378L160 360Z',dark,3);
+        pen(dark,4,'M119 333Q136 362 116 393');
+        dot(dark,92,352,12);dot(cream,88,348,4);
+        fill(umber,'M143 325Q161 289 209 295L193 337Z',dark,3);
+        for(let i=0;i<5;i++)for(let k=0;k<3;k++){
+          const x=142+15*i+k%2*7.5,y=345+12*k+i*1.4;
+          pen(dark,2,'M'+x+' '+y+'q14 5 0 11');
+        }
+        g.restore();break;
+      }
       moon(140,224,48);
       mountain(2,316,umber);mountain(0,352,dark);
       if(name==='shore'){box('#414991',0,375,385,217);water(372);}
@@ -556,7 +578,7 @@ const film=`
 `;
 const actions={
   field:'quantum',leaf:'reread',crane:'crane',oracle:'turtle',waves:'storm',piano:'key',
-  note:'opened',mirror:'mirror'
+  note:'opened',mirror:'mirror',shore:'fish'
 };
 
 export function* memories(scene,ctx) {

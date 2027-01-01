@@ -49,6 +49,8 @@
     #reader[data-piece-name=crane] button {top:46px;}
   }
   #advance,#audio,#write,#wake {position:fixed;bottom:max(16px,env(safe-area-inset-bottom));z-index:3;}
+  .carving {position:fixed;border:0;padding:0;background:none;z-index:4;outline-offset:1px}
+  .carving:focus-visible {outline:1px dotted #ffe999;}
   #wake {right:max(19px,env(safe-area-inset-right));opacity:.82;}
   #wake:hover,#wake:focus-visible {background:var(--night);opacity:1;}
   #advance {right:max(19px,env(safe-area-inset-right));background:#100e1e66;}
@@ -87,6 +89,8 @@
   <button data-piece="turtle" aria-label="在烛火前翻看龟甲" hidden></button>
   <button data-piece="quantum" aria-label="走入量子场" hidden></button>
   <button id="write" hidden>寄回去</button>
+  <button id="zhuang" class="carving" aria-label="庄子。鲦鱼出游从容，是鱼之乐也。" hidden></button>
+  <button id="hui" class="carving" aria-label="惠子。子非鱼，安知鱼之乐？" hidden></button>
   <button id="wake" hidden aria-label="离开梦，回到风里">回到风里　↗</button>
   <button id="advance" hidden aria-label="下一间">往前　›</button>
   <button id="audio" aria-label="环境声" aria-pressed="false" title="环境声">

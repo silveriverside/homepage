@@ -80,10 +80,12 @@ export function soundscape(context) {
     const inside=['book','cabinet','film','coin'].includes(place);
     const hall=place==='passage',late=hall&&progress>4.41&&world!=='sg';
     const silence=hall&&progress>8.55&&progress<11.32;
-    const mood=silence?'quiet':hall&&progress>11.32?'sun':late?'door':inside?'study':hall?'stone':'wind';
+    const dream=place==='dream'&&!s.leaving;
+    const deep=dream&&((progress>5.44&&progress<11.96)||(progress>17.52&&progress<20.59));
+    const mood=deep?'water':silence?'quiet':hall&&progress>11.32?'sun':late?'door':inside?'study':hall?'stone':'wind';
     if(mood!==zone) {
       zone=mood;
-      const [gain,hz]=({quiet:[0,47],sun:[.116,970],door:[.13,173],stone:[.07,247],study:[.037,361],wind:[.1,633]})[mood];
+      const [gain,hz]=({water:[.164,149],quiet:[0,47],sun:[.116,970],door:[.13,173],stone:[.07,247],study:[.037,361],wind:[.1,633]})[mood];
       air.gain.setTargetAtTime(gain,t,silence?.063:.38);
       wind.frequency.setTargetAtTime(hz,t,.31);
     }
@@ -114,6 +116,18 @@ export function soundscape(context) {
       if(here(5.91))swish(t,383,3.33,.25,.34);
       if(here(14.33))action('lamp',t);
       if(here(16.94))sample(t,.29,.53,.48,.25,1.63);
+    } else if(dream&&!s.paused){
+      // 水面遮去高处的风。选边只让最后一滴从左或右落进来。
+      if(here(1.93))swish(t,1731,1.24,.119,.2);
+      if(here(5.68))swish(t,241,1.9,.205,-.37);
+      if(here(7.89)||here(9.52))swish(t,366,.57,.173,.57);
+      if(here(11.92)){swish(t,516,1.61,.26,-.18);swish(t+.12,1245,.614,.116);}
+      if(here(16.68)){
+        const dir=s.choice==='hui'?.56:-.56;
+        swish(t,911,.43,.156,dir);
+        tone(t+.043,496,.122,.019,1.92,dir);
+      }
+      if(here(17.76))swish(t,156,1.31,.23);
     } else if(place==='book'){
       if(here(.47))sample(t,0,1.25,1,.22,.79);
       if(s.auto&&(here(3.95)||here(7.61)))action('leaf',t);

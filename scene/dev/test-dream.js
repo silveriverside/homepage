@@ -101,6 +101,40 @@ async function pass(browser,web){
   check('未贴近时离开也不会重开',resume.finished&&!resume.wake&&resume.place==='flight',resume.route);
   await hot.close();
 }
+
+async function debate(browser,web,phone,bank,buttons=true){
+  const page=await viewer(browser,web,phone,'&dream=1');
+  const tag=(phone?'竖':'横')+(bank==='hui'?'惠':'庄');
+  const {width,height}=page.viewportSize();
+  const a=await step(page,14.62,true);
+  const b=await step(page,4.49,true);
+  check(tag+' 釉面卷到鱼身上，脊柱游出全景',
+    a.place==='enamel'&&a.heat>.1&&a.heat<1&&b.place==='fish'&&b.full>.96&&b.heat===1,[a.heat,b.full]);
+  await photo(page,tag+'-桥下');
+  const c=await step(page,3.55,true);
+  const d=await step(page,2.27,true);
+  check(tag+' 鱼仍在动，选择停在桥面等人',c.place==='bridge'&&c.rail===1&&c.choice===null&&
+    d.clock-c.clock>2&&d.dream===c.dream&&!d.choice&&d.fishEye[1]!==c.fishEye[1],[d.dream,d.clock,d.fishEye]);
+  const boxes=d.rects;
+  check(tag+' 两句同时可触且互不重叠',boxes.length===2&&boxes.every(([x,y,w,h])=>
+    x-w/2>=0&&x+w/2<=width&&y-h/2>0&&y+h/2<height&&w>=44&&h>=44)&&
+    boxes[0][0]+boxes[0][2]/2<boxes[1][0]-boxes[1][2]/2,boxes);
+  await photo(page,tag+'-桥上');
+  await tap(page,phone,width*.54,height*.61);
+  const e=await step(page,.33,true);
+  check(tag+' 点水留下涟漪，不替访客决定',e.place==='bridge'&&!e.choice&&e.impact.some(v=>Math.abs(v)>.01),e.impact);
+  if(buttons)await tap(page,phone,...e.rects[bank==='hui'?1:0].slice(0,2));
+  else await page.keyboard.press(bank==='zhuang'?'ArrowLeft':'ArrowRight');
+  const answer=await step(page,.21,true);
+  const closed=await page.locator('.carving:visible').count();
+  const sight=await step(page,3.11,true);
+  check(tag+' 选定后沿鱼眼进入，只保留自己的选择',
+    !closed&&answer.choice===bank&&sight.choice===bank&&sight.place==='iris'&&
+    Math.hypot(...sight.fishEye.slice(0,2))<.05,[answer.choice,sight.fishEye]);
+  await photo(page,tag+'-虹膜');
+  await page.close();
+}
+
 (async()=>{
   fs.mkdirSync(out,{recursive:true});
   const server=await serve();
@@ -111,6 +145,9 @@ async function pass(browser,web){
       ['--use-angle=d3d11','--enable-webgl','--ignore-gpu-blocklist']:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
     for(const phone of [false,true])await near(browser,web,phone);
     await pass(browser,web);
+    await debate(browser,web,false,'hui');
+    await debate(browser,web,true,'zhuang');
+    await debate(browser,web,false,'zhuang',false);
     if(errors.length)throw Error(errors.join(' / '));
     console.log('梦蝶',checks.length,'项通过');
   }finally{

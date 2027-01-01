@@ -5,6 +5,7 @@ import { V } from '../../lib/geometry.js';
 import { rehearse } from '../../shell/backstage.js';
 import { pigment, structuralColour, vertexFrame } from './pigment.js';
 import { layers, assembly, attributes, shellForm, facet } from './lamella.js';
+import { meridian, alignScale, lateral } from './meridian.js';
 import { optics } from './scale-optics.js';
 
 const field=`
@@ -32,7 +33,8 @@ function surfZ(x, y, t){
 
 const vertexShader=`${attributes}
 uniform mat4 projectionMatrix,viewMatrix;
-uniform float tile;
+uniform float tile,wrap;
+${meridian}
 invariant gl_Position;
 ${field}
 ${vertexFrame}
@@ -54,16 +56,31 @@ void main(){
   vec3 az2 = -ay*sin(tau) + n*cos(tau);
   vec3 center = vec3(ab, mix(surfZ(ab),-.086*ab.y+.0415*ab.y*ab.y,tile)) + n*i_geo.w;
 
+  if(wrap>0.){
+    ${alignScale}
+    float s=wrap;
+    ax=mix(ax,side*span*mask,s);
+    ay2=mix(ay2,forward*(.65+.33*span)*mask,s);
+    az2=mix(az2,lifted*.68*span,s);
+    center=mix(center,anchor,s);
+  }
   ${facet}
   gl_Position = projectionMatrix*viewMatrix*vec4(wp,1.);
 }`;
 
 const fragmentShader=`${structuralColour}
+uniform float wrap;
+${lateral}
 layout(location=0) out vec4 outColor;
 layout(location=1) out vec4 outAux;
 void main(){
   vec3 col=pearl();
   float fog = smoothstep(u_fog.z, u_fog.w, distance(v_ab, u_fog.xy));
+  if(wrap>0.){
+    col=mix(clamp(col,0.,6.),scaleTone(col),wrap);
+    fog*=1.-wrap;
+    fog=min(1.,fog+wrap*smoothstep(3.41,3.61,abs(v_ab.y)));
+  }
   outColor = vec4(col*(1.0 - fog), 1.0 - fog);
   outAux = vec4(clamp((distance(v_worldPos, u_camPos) - u_focus.x)/u_focus.y, -1.0, 1.0), 0.0, 0.0, 1.0);
 }`;
@@ -71,24 +88,34 @@ void main(){
 export function* enamel(ctx) {
   const layer=new T.Scene(),camera=new T.PerspectiveCamera(35,1,.1,80);
   camera.up.set(0,0,1);
-  const u={...pigment(),u_flowT:{value:0},tile:{value:0}};
+  const u={...pigment(),u_flowT:{value:0},tile:{value:0},wrap:{value:0},u_swim:{value:0},u_force:{value:1}};
   const shared={glslVersion:T.GLSL3,uniforms:u,vertexShader,side:T.DoubleSide,blending:T.NoBlending};
   const pass=new T.RawShaderMaterial({...shared,colorWrite:false,
     fragmentShader:'precision highp float;void main(){}'});
   const shell=new T.RawShaderMaterial({...shared,depthWrite:false,depthFunc:T.EqualDepth,fragmentShader});
   const [big,small]=layers();
   const reduced=ctx.quality.detail>0;
+  const array=new T.Group(),far=new T.Group();
+  layer.add(array,far);
+  far.visible=false;
   yield;
   for(const [data,steps] of [[big,reduced?10:14],[small,reduced?5:7]]){
+    attach(array,data,steps);
+    yield;
+  }
+  function attach(destination,data,steps){
     const g=assembly(data,steps);
     for(const m of [pass,shell]){
       const mesh=new T.Mesh(g,m);
       mesh.renderOrder=m===pass?-1:0;
       mesh.frustumCulled=false;
-      layer.add(mesh);
+      destination.add(mesh);
     }
-    yield;
   }
+  const part=({ab})=>ab[0]>-4.4&&ab[0]<5.48&&Math.abs(ab[1])<3.24;
+  attach(far,big.filter(part),reduced?5:8);
+  if(!reduced)attach(far,small.filter(part),4);
+  yield;
   const lens=optics(ctx);
   rehearse(ctx,layer,layer,{target:lens.scene});
   yield;
@@ -100,6 +127,8 @@ export function* enamel(ctx) {
     const {x=0,y=0,yaw=0,pitch=.68,dist=6.8,px=0,py=0,ripple=100}=options;
     clock=time;
     u.tile.value=options.tile??0;
+    u.wrap.value=0;array.visible=true;far.visible=false;
+    camera.up.set(0,0,1);camera.near=.1;camera.far=80;camera.fov=35;
     u.u_time.value=u.u_flowT.value=time;
     u.u_keyDir.value.set(-.45+.5*px,.30+.4*py,.84).normalize();
     u.u_focus.value.set(dist,4.2);
@@ -137,12 +166,19 @@ export function* enamel(ctx) {
     }
     return false;
   }
-  return {focus,touch,layer,camera,u,
+  return {focus,touch,layer,camera,u,plane:target,target:lens.scene,
+    fold(amount,time,strength,macro){
+      u.wrap.value=amount;
+      u.u_swim.value=time;
+      u.u_force.value=strength;
+      array.visible=macro;
+      far.visible=!macro;
+    },
     render(direct=false,depth=1){return lens.expose(layer,camera,clock,direct,depth);},
     info(){return {hdr:lens.hdr,samples:lens.samples,levels:[big.length,small.length],
       origin:u.u_rippleOrigin.value.toArray(),dist:u.u_focus.value.x};},
     dispose(){
-      const geometries=new Set(layer.children.map(o=>o.geometry));
+      const geometries=new Set([...array.children,...far.children].map(o=>o.geometry));
       for(const g of geometries)g.dispose();
       pass.dispose();shell.dispose();layer.clear();lens.dispose();
     }

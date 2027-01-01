@@ -2,7 +2,8 @@
 // 玻璃窗、星图的笔迹、访客选择都沿用来时那一份。
 import * as T from 'three';
 import { smooth, V } from '../../lib/geometry.js';
-import { backstage, rehearse } from '../../shell/backstage.js';
+import { haoliang, listen, release } from './haoliang.js';
+import { backstage, rehearse, dismantle } from '../../shell/backstage.js';
 import { enamel } from './plume.js';
 import { finial } from './finial.js';
 import { shimmer } from './shimmer.js';
@@ -21,6 +22,7 @@ export function dream(ctx){
   let playing=false,done=false,queued=false,waiting=null,drag=null,paused=false;
   let t=0,clock=0,returning=null,close=0,exposure=0,scale=1,ripple=-100;
   let pearl,discarded=false,focus=false;
+  let shoal,river,built=null,choice=null,splash=-100,heat=0;
   const open=queue.add(function*(){
     if(ctx.warming){
       const scratch=new T.WebGLRenderTarget(1,1);
@@ -52,10 +54,35 @@ export function dream(ctx){
     canvas.setAttribute('aria-label',readLabel);
     back.hidden=false;
     story.visited.add('glaze');
+    shoal=queue.add(function*(){
+      river=yield* haoliang(ctx,open(),object=>{built=object;});
+      return river;
+    });
   }
+  const words=['zhuang','hui'].map(name=>document.querySelector('#'+name));
+  function closeRail(){for(const b of words)b.hidden=true;}
+  function select(bank,autoplay=false){
+    if(!playing||returning!==null||choice||t<listen)return;
+    choice=bank;paused=false;
+    if(!autoplay)t=release;
+    story.visited.add('fish');
+    closeRail();
+    if(!autoplay){
+      ctx.audio.action('water');
+      canvas.focus({preventScroll:true});
+    }
+    canvas.setAttribute('aria-label','鱼眼里有座桥。按空格停看，按 Esc 回到风里。');
+  }
+  const pick=e=>select(e.currentTarget.id);
+  const backKey=e=>{if(e.code==='Escape'){e.preventDefault();wake();}};
+  for(const b of words){
+    b.addEventListener('click',pick);b.addEventListener('keydown',backKey);
+  }
+  back.addEventListener('keydown',backKey);
   function wake(){
     if(!playing||returning!==null)return;
     paused=false;drag=null;
+    closeRail();
     returning=Math.min(t,ZOOM);
     back.hidden=true;
     canvas.focus({preventScroll:true});
@@ -75,6 +102,9 @@ export function dream(ctx){
     }
     if(e.code==='Escape'){wake();return true;}
     if(e.repeat)return false;
+    if(t>=listen&&!choice&&(e.code==='ArrowLeft'||e.code==='ArrowRight')){
+      select(e.code==='ArrowLeft'?'zhuang':'hui');return true;
+    }
     if(e.code==='Space'||e.code==='KeyP'){paused=!paused;return true;}
     if(e.code==='Enter'){paused=false;return true;}
     return false;
@@ -83,6 +113,11 @@ export function dream(ctx){
     if(playing){
       if(returning!==null)return true;
       pointer.set(p.nx,p.ny,0);
+      if(t>6.22){
+        if(type==='down'&&t<release+2.41){splash=clock;river?.touch(p);ctx.audio.action('water');}
+        if(type==='leave')pointer.set(0,0,0);
+        return true;
+      }
       if(type==='down'&&t>1.77)drag={...p,d:0};
       if(type==='move'&&drag){
         const d=2*Math.tan(Math.PI*35/360)*6.8*scale/p.h;
@@ -117,15 +152,21 @@ export function dream(ctx){
   }
 
   function wheel(y){
-    if(!playing||t<1.96||returning!==null||story.embed)return false;
+    if(!playing||t<1.96||t>5.68||returning!==null||story.embed)return false;
     scale=clamp(scale*Math.exp(.0011*y),.58,1.52);return true;
   }
   function advance(dt,route){
     if(!playing)return;
     if(!paused)clock+=dt;
     if(returning===null){
+      const old=t;
       if(!paused&&!drag)t+=dt;
-      if(t>8.43)wake();
+      if(old<listen&&t>=listen)canvas.setAttribute('aria-label','濠梁上。左边是庄子，右边是惠子。触碰一处字迹，也可以用左右方向键。');
+      if(!choice&&t>=listen){
+        if(!story.tour&&!['hui','zhuang'].includes(story.dream))t=listen;
+        else if(t>=release)select(story.dream==='hui'?'hui':'zhuang',true);
+      }
+      if(t>release+3.81)wake();
     }else{
       returning=Math.max(0,returning-dt*1.36);
       if(returning===0){
@@ -155,6 +196,9 @@ export function dream(ctx){
     }
     const local=returning??t;
     const glide=returning===null?1:smooth(1.84,ZOOM,local);
+    const swim=returning===null?t:local;
+    const freedom=1.-smooth(5.,7.22,swim);
+    heat=smooth(5.08,7.46,swim);
     close=smooth(0,2.45,local);
     exposure=smooth(1.82,ZOOM,local);
     if(local<ZOOM){
@@ -171,12 +215,14 @@ export function dream(ctx){
     }
     roof.update(route,dt,close,false);
     if(draw&&exposure>0){
-      const slide=smooth(2.25,5.69,t)*glide,x=offset.x*glide+.25*slide,y=offset.y*glide-.35*slide;
-      const dist=ease(4.59,5.56,slide)*ease(1,scale,glide);
+      const slide=smooth(2.25,5.69,t)*glide,x=(offset.x*glide+.25*slide)*freedom,y=(offset.y*glide-.35*slide)*freedom;
+      const dist=ease(4.59,5.56,slide)*ease(1,scale,glide*freedom);
       open().focus(1.81+.72*clock,{
         x,y,dist,tile:1.-smooth(2.06,4.17,t)*glide,yaw:.13*motion.x+.14*(1-slide),pitch:1.32-.53*slide+.074*motion.y,
         px:motion.x,py:motion.y,ripple:clock-ripple
       });
+      if(swim>5.08)shoal().frame(swim,clock,1,motion,choice,clock-splash);
+      else river?.hide();
     }
     return draw&&exposure<1;
   }
@@ -188,20 +234,27 @@ export function dream(ctx){
       const glass=melt.store();
       const pigment=pearl.render();
       melt.blend(glass,pigment,exposure);
-    }else pearl.render(true);
+    }else pearl.render(true,heat>0&&river?river.depth:1);
   }
   function dispose(){
     if(discarded)return;
     discarded=true;
     back.removeEventListener('click',wake);
-    queue.close();roof.dispose();pearl?.dispose();melt.dispose();
+    back.removeEventListener('keydown',backKey);
+    for(const b of words){
+      b.removeEventListener('click',pick);b.removeEventListener('keydown',backKey);
+    }
+    closeRail();
+    queue.close();roof.dispose();
+    if(built)dismantle(ctx,built);
+    pearl?.dispose();melt.dispose();
   }
   return {key,move,wheel,advance,compose,render,dispose,resume:queue.start,
     get active(){return playing;},
-    sound(){return {place:'dream',progress:t,clock};},
+    sound(){return {place:'dream',progress:t,clock,choice,splash,paused,leaving:returning!==null};},
     info(){return {
-      place:playing?(returning!==null?'return':t<1.96?'roof':'enamel'):'flight',dream:t,clock,queued,
-      close,exposure,paused,holding:!!drag,pan:offset.toArray(),ripple,lensScale:scale,finished:done,
+      place:playing?(returning!==null?'return':t<1.96?'roof':t<7.42?'enamel':t<listen?'fish':t<release?'bridge':'iris'):'flight',dream:t,clock,queued,
+      heat,choice,...river?.info(),close,exposure,paused,holding:!!drag,pan:offset.toArray(),ripple,lensScale:scale,finished:done,
       tile:!discarded?roof.target():null,glass:playing&&pearl?pearl.info():null
     };}
   };
