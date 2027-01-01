@@ -4,7 +4,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const shots=process.env.FOLD_SHOTS||join(__dirname,'../../shots/folding');fs.mkdirSync(shots,{recursive:true});
 const online=process.argv.includes('--live'),full=process.argv.includes('--all');
 const url=online?'https://silveriverside.github.io/homepage/docs/折叠研究/index.html':pathToFileURL(join(__dirname,'index.html')).href;
-const agents=['__foldMotion','__paperLayers','__foldLandscape','__paperCrane','__sheetRelax','__chainClocks','__metalMemory','__paperSlip','__hiddenTurn','__releasing','__vortexShell','__snapback','__chainMemory','__freePages','__pleatedLeaf','__slowRelease','__clnTrajectory','__sampledTime','__leafDepth','__doubleReading','__curvedPleats','__returnYield','__longVisit','__fourCreases','__ridgeShift','__panelClearance','__sixPlates','__phaseOverlap','__copperCollar','__openingThreshold'];
+const agents=['__foldMotion','__paperLayers','__foldLandscape','__paperCrane','__sheetRelax','__chainClocks','__metalMemory','__paperSlip','__hiddenTurn','__releasing','__vortexShell','__snapback','__chainMemory','__freePages','__pleatedLeaf','__slowRelease','__clnTrajectory','__sampledTime','__leafDepth','__doubleReading','__curvedPleats','__returnYield','__longVisit','__fourCreases','__ridgeShift','__panelClearance','__sixPlates','__phaseOverlap','__copperCollar','__openingThreshold','__oneCrease'];
 const errors=[];
 async function page(browser,width,height,q){
  const p=await browser.newPage({viewport:{width,height},hasTouch:width<500,isMobile:width<500,deviceScaleFactor:1});
@@ -33,7 +33,7 @@ async function check(p,id,mode){
    const a=window.__foldResearch;
    return a?.ready&&a.state().current===i&&a.state().view===m;
  },[id,mode]);
- assert.equal(await p.locator('#supplement').isVisible(),(id===5||id===14||id===18||id===19||id===20||id===23||id===24||id===28)&&!(await p.locator('body').evaluate(b=>b.classList.contains('embed'))));
+ assert.equal(await p.locator('#supplement').isVisible(),(id===5||id===14||id===18||id===19||id===20||id===23||id===24||id===28||id===30)&&!(await p.locator('body').evaluate(b=>b.classList.contains('embed'))));
  assert.ok(await p.evaluate(([i,m])=>{
     const a=studies[i],b=a.modes[m][2]||{};
     return document.querySelector('#question').textContent===(b.title??a.title)&&['lead','cue','fact','caption'].every(k=>document.getElementById(k).textContent===(b[k]??a[k]));
@@ -147,6 +147,7 @@ function snap(p,name,fullPage=false){
    await chooseMobile(m,'[data-study="27"]');await check(m,27,0);await snap(m,'phone-phase');
    await chooseMobile(m,'[data-study="28"]');await check(m,28,0);await snap(m,'phone-collar');
    await chooseMobile(m,'[data-study="29"]');await check(m,29,0);await snap(m,'phone-opening');
+   await chooseMobile(m,'[data-study="30"]');await check(m,30,0);await snap(m,'phone-crease');
    await m.tap('#recent');await check(m,ids.at(-1)[0],ids.at(-1)[1]);
    await m.close();
    const e=await page(b,768,512,'embed=1&study=04&view=1');await check(e,4,1);
