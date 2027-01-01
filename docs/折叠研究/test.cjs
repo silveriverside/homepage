@@ -4,13 +4,13 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const shots=process.env.FOLD_SHOTS||join(__dirname,'../../shots/folding');fs.mkdirSync(shots,{recursive:true});
 const online=process.argv.includes('--live'),full=process.argv.includes('--all');
 const url=online?'https://silveriverside.github.io/homepage/docs/折叠研究/index.html':pathToFileURL(join(__dirname,'index.html')).href;
-const agents=['__foldMotion','__paperLayers','__foldLandscape','__paperCrane','__sheetRelax','__chainClocks','__metalMemory','__paperSlip','__hiddenTurn','__releasing','__vortexShell','__snapback','__chainMemory','__freePages','__pleatedLeaf',null,'__clnTrajectory','__sampledTime','__leafDepth','__doubleReading','__curvedPleats'];
+const agents=['__foldMotion','__paperLayers','__foldLandscape','__paperCrane','__sheetRelax','__chainClocks','__metalMemory','__paperSlip','__hiddenTurn','__releasing','__vortexShell','__snapback','__chainMemory','__freePages','__pleatedLeaf','__slowRelease','__clnTrajectory','__sampledTime','__leafDepth','__doubleReading','__curvedPleats'];
 const errors=[];
 async function page(browser,width,height,q){
  const p=await browser.newPage({viewport:{width,height},hasTouch:width<500,isMobile:width<500,deviceScaleFactor:1});
  p.setDefaultTimeout(125000);
  p.on('pageerror',e=>errors.push(e.message));
- p.on('console',m=>{if(m.type()==='error'||m.text().includes('INVALID_OPERATION'))errors.push(m.text().slice(0,180))});
+ p.on('console',m=>{if(m.type()==='error'||m.text().includes('INVALID_OPERATION'))errors.push([m.text().slice(0,180),m.location(),p.url()])});
  p.on('request',r=>{if(!online&&/^https?:/.test(r.url()))errors.push('联网 '+r.url())});
  p.on('response',r=>{if(r.status()>=400)errors.push('资源错误 '+r.status()+' '+r.url())});
  const res=await p.goto(url+'?'+q+(online?'&v='+Date.now():''));
@@ -31,8 +31,14 @@ async function check(p,id,mode){
  assert.deepEqual(errors,[]);
  await frame.waitForFunction(api=>window[api]?.ready,agents[id]);
  assert.ok(!(await frame.locator('.hud').first().isVisible()));
- const ok=await frame.evaluate(()=>[...document.querySelectorAll('canvas')].some(c=>c.width>80&&c.height>80&&c.offsetWidth>0));
- assert.ok(ok);
+ const glState=await frame.evaluate(async()=>{
+   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+   const canvases=Array.from(document.querySelectorAll('canvas'));
+   return canvases.filter(c=>c.width>80&&c.height>80&&c.offsetWidth>0)
+    .map(c=>c.getContext('webgl2')).filter(Boolean).map(gl=>[gl.getError(),gl.isContextLost(),gl.drawingBufferWidth,gl.drawingBufferHeight]);
+ });
+ assert.ok(glState.length>0&&glState.every(v=>v[0]===0&&!v[1]&&v[2]>0&&v[3]>0),'绘图状态有异常 '+id+' / '+mode+' '+JSON.stringify(glState));
+ assert.deepEqual(errors,[]);
  const extra=await p.evaluate(()=>document.body.scrollWidth-innerWidth);assert.ok(extra<=2,'横向溢出 '+extra);
  if(!online){
    const links=await p.evaluate(()=>Array.from(document.querySelectorAll('a[href]'),l=>l.href));
@@ -100,6 +106,7 @@ function snap(p,name,fullPage=false){
    await m.tap('[data-study="18"]');await check(m,18,0);await snap(m,'phone-depth');
    await m.tap('[data-study="19"]');await check(m,19,0);await snap(m,'phone-blend');
    await m.tap('[data-study="20"]');await check(m,20,0);await snap(m,'phone-curves');
+   await m.tap('[data-study="15"]');await check(m,15,0);await snap(m,'phone-ramp');
    await m.close();
    const e=await page(b,768,512,'embed=1&study=04&view=1');await check(e,4,1);
    assert.equal(await e.locator('header').isVisible(),false);await snap(e,'embed');await e.close();
