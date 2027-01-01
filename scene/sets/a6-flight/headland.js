@@ -6,7 +6,7 @@ import { terrain, bed } from '../b1-passage/germination.js';
 import { V, Batch, smooth, random } from '../../lib/geometry.js';
 import { backstage, dismantle, rehearse } from '../../shell/backstage.js';
 
-function bank(land,lite){
+function* bank(land,lite){
   const turf=new Batch(true),rand=random(7129);
   const pos=(x,z)=>{
     const out=smooth(1.,7.,z);
@@ -21,6 +21,7 @@ function bank(land,lite){
     tint.multiplyScalar(.82+.22*rand());
     turf.face(tint,a,b,c,d);
   }
+  yield;
   for(let i=0;i<(lite?1600:3100);i++){
     const x=(rand()-.5)*39,z=rand()*15.4-8.7;
     const y=pos(x,z).y;
@@ -30,6 +31,7 @@ function bank(land,lite){
     const tint=mass<-.47?0xcd76a8:mass>.41?0x8475aa:rand()<.55?0xc59365:0x9dae6a;
     turf.rock(tint,x,y+.09,z,r,.073+rand()*.15,r*.55);
   }
+  yield;
   // 山脚由几层砾石与野草收边，退到水里的地方留一点湿亮。
   for(let i=0;i<(lite?960:1540);i++){
     const x=(rand()-.5)*42;
@@ -47,6 +49,7 @@ function bank(land,lite){
       turf.face(0x81afb3,q,q.clone().add(V(.37,0,.24)),q.clone().add(V(.52,0,.22)));
     }
   }
+  yield;
   // 靠左还有半岛低缓的侧脊，一直沉入谷口的雾。不要在湖面铺满东西。
   const ridge=(x,k)=>V(x,-4.51+
     (2.56+.91*Math.sin(x*.253)+.32*Math.cos(x*1.2))*Math.sin(k*Math.PI),-26+.34*x+11*k);
@@ -65,6 +68,7 @@ function bank(land,lite){
   }
   // 暖风扫过坡顶，花树偏向一边。在近水的那一面留一道亮口。
   for(const [x,z,r] of [[-7,-1.9,1.23],[5,-2.3,.84],[6.9,-2.6,.91],[10,1,.58],[-10,-.4,.52]]){
+    yield;
     const b=pos(x,z),c=b.clone().add(V(-r,2.65*r,.11));
     turf.beam(0x473440,b,c,.24*r);
     for(let i=0;i<16;i++){
@@ -103,7 +107,7 @@ export function headland(ctx){
     const lite=ctx.quality.detail>0;
     breeze=yield* valley(land,lite,true);
     yield;
-    bank(root,lite);
+    yield* bank(root,lite);
     yield;
     const plane=new T.Plane(V(0,1,0),0);
     root.traverse(obj=>{
@@ -155,7 +159,13 @@ export function headland(ctx){
     built=true;
     root.visible=false;
     ctx.scene.add(root);
-    if(ctx.warming)rehearse(ctx,root,ctx.scene);
+    if(ctx.warming){
+      const scratch=new T.WebGLRenderTarget(2,2);
+      try {
+        rehearse(ctx,root,ctx.scene);
+        rehearse(ctx,root,ctx.scene,{target:scratch});
+      } finally {scratch.dispose();}
+    }
   });
   function update(t,draw){
     if(gone)return;

@@ -248,12 +248,17 @@ function span(root,map){
   return t=>car.position.set((t-11.78)*1.83+1.81,h+.014,z+.09);
 }
 
-export function nightShift(root,map){
+export function* nightShift(root,map){
   const stone=new Batch();
   foundation(stone,-3.49,2.13-.279-.631*2-.374,-9.42,.88);
   foundation(stone,4.753,1.36-.631*3-.374,-11.216,.91);
   stone.mesh(root,flat(),false);
-  const dome=observatory(root,map),roof=lodgings(root,map),bridge=span(root,map);
+  yield;
+  const dome=observatory(root,map);
+  yield;
+  const roof=lodgings(root,map);
+  yield;
+  const bridge=span(root,map);
   return (t,wind)=>{
     dome(t);roof(t,wind);bridge(t);
   };

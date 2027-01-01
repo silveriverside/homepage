@@ -100,13 +100,24 @@ void main(){
   o = vec4(mix(vec3(.019,.036,.052),c,u_light), 1.0);
 }`;
 
-export function optics(ctx) {
+// 等待驱动返回支持的采样数会清空命令队列，避免留到用户点瓦片时询问。
+const buffers=new WeakMap();
+export function profile(ctx) {
+  if(buffers.has(ctx.renderer))return buffers.get(ctx.renderer);
   const {renderer}=ctx;
   const gl=renderer.getContext();
   const hdr=renderer.extensions.has('EXT_color_buffer_float');
   const type=hdr?T.HalfFloatType:T.UnsignedByteType;
-  const options=gl.getInternalformatParameter(gl.RENDERBUFFER,hdr?gl.RGBA16F:gl.RGBA8,gl.SAMPLES);
+  const options=ctx.quality.detail?[]:gl.getInternalformatParameter(gl.RENDERBUFFER,hdr?gl.RGBA16F:gl.RGBA8,gl.SAMPLES);
   const samples=ctx.quality.detail?0:(Array.from(options??[]).find(n=>n<=4)??0);
+  const result={hdr,type,samples};
+  buffers.set(renderer,result);
+  return result;
+}
+
+export function optics(ctx) {
+  const {renderer}=ctx;
+  const {hdr,type,samples}=profile(ctx);
   const scene=new T.WebGLRenderTarget(2,2,{type,count:2,samples,resolveDepthBuffer:false});
   const mips=Array.from({length:5},()=>new T.WebGLRenderTarget(2,2,{depthBuffer:false,type}));
   const ldr=new T.WebGLRenderTarget(2,2,{depthBuffer:false});

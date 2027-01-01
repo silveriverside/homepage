@@ -56,7 +56,7 @@ function eroded(islands,town,lights,x,y,z,r,tint,level,seed,rim) {
 }
 
 // 窗外与日光下的花谷共用细长山体和高架桥的轮廓。分层放置，穿窗时近塔先让开。
-function night(root,map) {
+function* night(root,map) {
   const rng=random(453), town=new Batch(), islands=new Batch(), lights=new Batch();
   const flat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
   const sky=new T.Mesh(new T.PlaneGeometry(300,216),new T.ShaderMaterial({
@@ -149,7 +149,9 @@ function night(root,map) {
   for(let j=0;j<4;j++) {
     const z=-48+j*10.3, span=-z*.93;
     const tint=[0x9e6874,0x694b6b,0x393454,0x1d203f][j];
+    // 岩壁有几万道刻线。按一层里的几座房子分批生成，保持原来的次序和种子。
     for(let i=-24;i<25;i++) {
+      if(i%9===0)yield;
       const x=(i+rng()*.82)*span/20, k=Math.min(1,Math.abs(x/span)*2.9);
       const y=2.6+(rng()*8-1)*k-(1-k)*3.5-j*.61;
       const w=span*(.014+rng()*.034), depth=z+rng()*3;
@@ -174,7 +176,9 @@ function night(root,map) {
       if(i%3===0&&z<-18) needle(x,h+.11,z,1.83,.27,0x16172d);
     }
   }
-  const shift=nightShift(root,map);
+  yield;
+  const shift=yield* nightShift(root,map);
+  yield;
   const cliff=flat.clone();
   cliff.onBeforeCompile=shader=>{
     shader.vertexShader='varying vec3 rock;\n'+shader.vertexShader.replace(
@@ -192,8 +196,11 @@ function night(root,map) {
     `);
   };
   islands.mesh(root,cliff,false);
+  yield;
   town.mesh(root,flat,false);
+  yield;
   lights.mesh(root,flat,false);
+  yield;
   const sparks=new Batch(true);
   for(let i=0;i<360;i++) {
     const x=rng()*26-13, y=rng()*6-1.8,z=-6-rng()*11;
@@ -209,12 +216,13 @@ function night(root,map) {
 }
 
 // 木窗的两扇内面各嵌半面镜，关严后才拼成完整的椭圆。
-export function outlook(root,map,wood,lit) {
+export function* outlook(root,map,wood,lit) {
   const outside=new T.Group(),frame=new Batch(),gilt=new Batch(),leaves=[];
   const bronze=0xb57941, black=0x281827, blue=0x1b2739;
   const z=-2.14,cy=2.48,w=1.37;
   root.add(outside);
-  const stars=night(outside,map);
+  const stars=yield* night(outside,map);
+  yield;
   // 竖屏的广角会掠到桌下和窗楣之上，在墙板后封住天光。
   frame.box(black,0,-5.268,z,42,12.9,.22);
   frame.box(black,0,10.28,z,42,12.9,.22);
@@ -270,7 +278,9 @@ export function outlook(root,map,wood,lit) {
     }
   }
   frame.mesh(root,wood,false);gilt.mesh(root,lit,false);
+  yield;
   const mirror=silvered(leaves,w);
+  yield;
   const beam=new T.PointLight(0x71bfff,1.2,8);
   beam.position.set(-.45,cy+.32,-.82);
   root.add(beam);

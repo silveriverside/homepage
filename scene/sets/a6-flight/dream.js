@@ -6,6 +6,7 @@ import { haoliang, listen, release } from './haoliang.js';
 import { backstage, rehearse, dismantle } from '../../shell/backstage.js';
 import { pavilion, sleep, alight, fly, inside } from './pavilion.js';
 import { album, aperture, inspect, lens, releaseEye, wakeAt } from './compound.js';
+import { profile } from './scale-optics.js';
 import { enamel } from './plume.js';
 import { finial } from './finial.js';
 import { shimmer } from './shimmer.js';
@@ -17,6 +18,7 @@ const clamp=T.MathUtils.clamp;
 const ZOOM=2.47;
 export function dream(ctx){
   const {camera,story,canvas,renderer}=ctx;
+  profile(ctx);
   const queue=backstage(ctx),roof=finial(ctx);
   const pointer=V(),motion=V(),offset=V(),look=V(),at=V();
   const melt=shimmer(ctx);
@@ -69,6 +71,7 @@ export function dream(ctx){
   function preflight(){
     if(!story.dream||story.frozen)return;
     ready();
+    prepareGarden();
     return new Promise(resolve=>{queue.add(function*(){resolve();});});
   }
 

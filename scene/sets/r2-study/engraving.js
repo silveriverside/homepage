@@ -41,9 +41,10 @@ function cast(canvas,depth,edge=false) {
   return m;
 }
 
-function wear(g,d,size,salt) {
+function* wear(g,d,size,salt) {
   const rng=random(salt);
   for(let i=0;i<size*18;i++){
+    if(i&&i%4608===0)yield;
     const x=(rng()-.5)*size,y=(rng()-.5)*size;
     const high=rng()>.5,r=1.6*rng()+.4;
     g.fillStyle=high?'#ffda9152':'#391d1443';
@@ -62,7 +63,7 @@ function wear(g,d,size,salt) {
   }
 }
 
-export function die(i,back) {
+export function* die(i,back) {
   const c=document.createElement('canvas');
   const main=i===1,n=main?768:432;
   c.width=c.height=n;
@@ -165,7 +166,8 @@ export function die(i,back) {
     p.resetTransform();
   }
   for(const p of [g,d])p.translate(n/2,n/2);
-  wear(g,d,n,413+i);
+  yield;
+  yield* wear(g,d,n,413+i);
   return cast(c,d.canvas);
 }
 

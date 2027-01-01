@@ -26,10 +26,13 @@ function shade(root,r) {
   };
 }
 
-function piece(root,i) {
+function* piece(root,i) {
   const large=i===1,r=orientation(0,i,0).r,depth=halfWidth*2;
   const bronze=new T.MeshStandardMaterial({color:large?0xe3b769:0xb8905e,roughness:.34,metalness:.43});
-  const mats=[large?edgeLetter():bronze,die(i,false),die(i,true)];
+  const mats=[large?edgeLetter():bronze];
+  if(large)yield;
+  mats.push(yield* die(i,false));yield;
+  mats.push(yield* die(i,true));yield;
   const mesh=new T.Mesh(new T.CylinderGeometry(r,r,depth,large?172:88),mats);
   root.add(mesh);
   for(const sign of [-1,1]) {
@@ -44,7 +47,7 @@ function piece(root,i) {
 export function* coins(root) {
   const stack=[];
   for(let i=0;i<3;i++){
-    stack.push(piece(root,i));
+    stack.push(yield* piece(root,i));
     yield;
   }
   const center=stack[1].mesh.position;

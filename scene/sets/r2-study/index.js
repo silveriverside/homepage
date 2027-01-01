@@ -97,7 +97,7 @@ export function prepare(ctx,previous) {
   const fetchCoins=queue.add(function*(){
     object=yield* coins(groups[3]);
     yield;
-    beyond=outlook(groups[3],map,material,lit);
+    beyond=yield* outlook(groups[3],map,material,lit);
     yield;
     yield* prepareImages(ctx,groups[3]);
     prep(groups[3]);
