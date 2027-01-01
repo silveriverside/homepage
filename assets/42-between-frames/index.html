@@ -270,6 +270,13 @@ a{color:var(--sand);text-underline-offset:3px}
 @media(max-width:940px){#detail .line select{font-size:16px}input[type=range]{height:30px}}
 @media(min-width:470px) and (max-width:940px) and (max-height:525px){body:not(.compact) .work{height:430px}}
 
+@media(min-height:244px) and (max-height:350px){
+ .embed[data-mode="3"] .under,.embed[data-mode="1"] .under{display:block;padding:4px 7px 5px}
+ .embed[data-mode="3"] #diagram,.embed[data-mode="1"] #diagram{height:82px}
+ .embed[data-mode="3"] .label,.embed[data-mode="1"] .label{padding:7px 0 0 9px}
+ .embed.clean .under{display:none!important}
+}
+
 </style></head>
 <body>
 <header>
@@ -1462,6 +1469,7 @@ function plotTime(shot){
   note(g,1,10,title,mute,sz);
   note(g,W,10,brief?'起步放大':held?'成形    /    松手后慢放':film?'曝光 · 模型时间':'模型时间',mute,sz,'right');
   let ticks=brief||vx?[lo*.8,0,span*.8]:[-72,-36,0];
+  if(H<94&&brief)ticks=[lo*.8,span*.8];
   if(vx&&!brief)ticks=ticks.filter((x,j)=>j===1||abs(x)/(hi-lo)>.19);
   for(let value of ticks){
      let y=Y(value);
@@ -1519,7 +1527,7 @@ function phaseScale(){
 }
 
 function uncertainty(row,v){
- const {g,W,H}=v,n=W<505?1:2,px=10;
+ const {g,W,H}=v,tiny=embed&&W<505,n=W<505&&!tiny?1:2;
  const pair=n===2?[S.frame===0?0:S.frame-1,S.frame===0?1:S.frame]:[S.frame];
  const {T}=result;
  const fmt=x=>S.unit?signed(x/1e8,3):pct(.72+x/1e11,4);
@@ -1527,12 +1535,12 @@ function uncertainty(row,v){
  for(let l=0;l<n;l++){
    const j=pair[l],{signals,same}=history[j];
    const low=signals.map(x=>x-T),high=signals.map(x=>x+T);
-   const L=W*l/n+(l?20:0),R=W*(l+1)/n-(l+1<n?20:0),U=L+23;
+   const L=W*l/n+(l?(tiny?9:20):0),R=W*(l+1)/n-(l+1<n?(tiny?9:20):0),U=L+(tiny?17:23);
    const a=min(...low),b=max(...high),X=x=>mix(U+3,R-2,(x-a)/(b-a));
    const select=j===S.frame;
    const z=min(...high)-max(...low);
-   note(g,L,11,'第 '+(j+1)+' 张'+(select?'  ·  当前':''),select?pearl:mute,12);
-   note(g,R,11,same?'可能读成同一个数':'这对读数已分开',same?Acol:Bcol,12,'right');
+   note(g,L,11,'第 '+(j+1)+' 张'+(select&&!tiny?'  ·  当前':''),select?pearl:mute,tiny?10:12);
+   note(g,R,11,tiny?(same?'可重合':'已分开'):(same?'可能读成同一个数':'这对读数已分开'),same?Acol:Bcol,tiny?10:12,'right');
    const y=(H-53)/2;
    line2(g,L,25,R,25,'#454549');
    for(let k=0;k<2;k++){
@@ -1548,10 +1556,10 @@ function uncertainty(row,v){
      const x=X(max(...low)),w=max(1,X(min(...high))-x);
      box2(g,x,26,w,2*y,'#fff4d81d');line2(g,x+w/2,26,x+w/2,H-26,'#f4eedda1',1,[2,3])
    }
-   note(g,L,H-11,fmt(a),mute,11);
-   note(g,R,H-11,fmt(b),mute,11,'right');
+   note(g,L,H-11,fmt(a),mute,tiny?9:11);
+   note(g,R,H-11,fmt(b),mute,tiny?9:11,'right');
    if(R-L>275)note(g,(L+R)/2,H-11,(same?'交叠 ':'间隔 ')+(abs(z/T)<.005&&abs(z/T)>1e-8?'< 0.005':dec(abs(z/T),2))+' ε',pearl,11,'center');
-   if(l)line2(g,L-20,5,L-20,H-8,'#39393d');
+   if(l)line2(g,W*.5,5,W*.5,H-8,'#39393d');
  }
 }
 
@@ -1565,6 +1573,7 @@ const row=(a,b)=>'<div class="line row"><b>'+a+'</b><span>'+b+'</span></div>';
 const act=(k,s)=>'<button class="action" data-act="'+k+'">'+s+'</button>';
 const stepRow=(k,label,items,fmt)=>'<label class="line row"><b>'+label+'</b><select aria-label="'+label+'" data-select="'+k+'">'+items.map(x=>'<option value="'+x+'" '+(S[k]===x?'selected':'')+'>'+fmt(x)+'</option>').join('')+'</select></label>';
 function tabs(){
+ root.dataset.mode=S.mode;
  setOn($('repeat'),S.repeat);
  for(let [sel,i] of [['#cards',S.id],['#chapters',S.mode],['#materials',mat()]])document.querySelectorAll(sel+' button').forEach((el,j)=>setOn(el,i===j));
  $('finish').textContent=paints[mat()]+'　·　仅外观';
