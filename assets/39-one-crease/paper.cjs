@@ -290,7 +290,8 @@ const designs=[
  {"bands":[[0,0.65],[0.3,0.92]],"name":"错开","photo":0,"beta":90,"phi":0,"cam":[-19,38,11],"axis":[-18,7.5]},
  {"bands":[[0.13445,0.86555]],"name":"单段低点","photo":0,"beta":90,"phi":0,"cam":[-19,38,11],"axis":[0,0]},
  {"bands":[[[0.25,0.38291059],[0.5,0.96137573],[0.75,0.96137573],[1,0.38291059]]],"name":"四段","photo":0,"beta":90,"phi":0,"cam":[-19,38,11],"axis":[0,0]},
- {"bands":[[[0.0625,0.09645842],[0.125,0.28450433],[0.1875,0.4576734],[0.25,0.60532961],[0.3125,0.74691657],[0.375,0.88755549],[0.4375,0.9899353],[0.5,1.04398618],[0.5625,1.04398618],[0.625,0.9899353],[0.6875,0.88755549],[0.75,0.74691657],[0.8125,0.60532961],[0.875,0.4576734],[0.9375,0.28450433],[1,0.09645842]]],"name":"十六段","photo":0,"beta":90,"phi":0,"cam":[-19,38,11],"axis":[0,0]}
+ {"bands":[[[0.0625,0.09645842],[0.125,0.28450433],[0.1875,0.4576734],[0.25,0.60532961],[0.3125,0.74691657],[0.375,0.88755549],[0.4375,0.9899353],[0.5,1.04398618],[0.5625,1.04398618],[0.625,0.9899353],[0.6875,0.88755549],[0.75,0.74691657],[0.8125,0.60532961],[0.875,0.4576734],[0.9375,0.28450433],[1,0.09645842]]],"name":"十六段","photo":0,"beta":90,"phi":0,"cam":[-19,38,11],"axis":[0,0]},
+ {"bands":[[0.13371519224,0.86628480776]],"name":"同角单段","photo":0,"beta":90,"phi":0,"cam":[-19,38,11],"axis":[0,0]}
 ];
 
 module.exports={abs,min,max,sqrt,hypot,atan,atan2,sin,cos,PI,round,floor,ceil,exp,tau,rad,limit,add,sub,dot,scale,norm,unit,cross,mul,tr,arr,invariant,frame,acos,asin,log,tan,sign,mixed,mix,wrap,clip01,smooth,softer,I,step,turn,band,normProfile,magnitude,half,ray,pair,openHalf,pattern,prepared,boundary,material,stableEnd,precursor,blendBand,prepare,motion,nodes,weights,radialGrid,integra,bending,outlineArea,designs};

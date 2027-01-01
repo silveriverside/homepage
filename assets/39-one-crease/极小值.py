@@ -98,7 +98,7 @@ def alternatives():
     from pathlib import Path
     src=runpy.run_path(str(Path(__file__).with_name('区间复查.py')))
     # 只比较这两张确定的纸样，不声称已找出最优分布。
-    for d in src['DESIGNS'][-2:]:
+    for d in src['DESIGNS'][15:17]:
         require(d['beta']==90 and d['phi']==0 and len(d['bands'])==1,'纸样条件')
         P=src['as_profile'](d['bands'][0])
         k=src['solve'](P,2*quarter)

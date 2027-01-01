@@ -261,6 +261,35 @@ def check_sheet(d):
     # 每步角增量在 (0,π) 内。闭合序列的总角增量是整圈倍数。
     require(PI < total and total < 3*PI,'纸边绕数')
 
+def both_angles():
+    # 在初始局部标架中，旋转后 A 端切向量的竖直分量是 Z·ey。
+    # 从 B 看方向取反。两半镜像，折角是有符号倾角的两倍。
+    angles=[]
+    for i in (16,17):
+        d=DESIGNS[i]
+        P=as_profile(d['bands'][0])
+        k=solve(P,90*DEG)
+        q=(ONE,ZERO,ZERO,ZERO)
+        for width,v in P:
+            t=v*k
+            l=(ONE+t*t).sqrt()
+            b=width*l/2
+            s=b.sin()/l
+            q=mul(q,(b.cos(),t*s,ZERO,s))
+        U,T,_=basis(q)
+        H=plus(EX,U)
+        Z=times(ONE/length(H),H)
+        dx=length(minus(EX,U))/2
+        A=-2*(dot(EY,Z)/dx).asin()/DEG
+        B=2*(dot(T,Z)/dx).asin()/DEG
+        require(A>44 and A<45 and B>44 and B<45,'折角分支')
+        angles.append((A,B))
+        print(d['name'],'A',A,'B',B)
+    for j in (0,1):
+        diff=abs(angles[1][j]-angles[0][j])
+        require(diff < R('1e-9'),'折角匹配')
+        print('两片折角差',diff)
+
 if __name__ == '__main__':
     rows=[]
     for i,d in enumerate(DESIGNS):
@@ -271,3 +300,4 @@ if __name__ == '__main__':
             print(d['name'],side,a[0],*[format(float(x),'.8g') for x in a[1:]],flush=True)
     print('总分区数',sum(a[0] for a in rows))
     print('各下界',*[float(min(a[j] for a in rows)) for j in [1,2,3]])
+    both_angles()
