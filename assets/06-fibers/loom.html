@@ -83,6 +83,12 @@
       <div class="spots hud" aria-hidden="true"></div>
       <div class="badge hud"></div>
     </section>
+    <button id="sectionToggle" class="hud" title="看针钩中央的侧面截面" aria-label="显示针钩侧剖面" aria-pressed="false" hidden><svg><use href="#eye"/></svg>看钩口</button>
+    <div id="sectionBox" class="hud" hidden>
+      <div><b id="sectionTitle">中针侧剖</b><button id="hideSection" aria-label="收起剖面" title="收起剖面"><svg><use href="#close"/></svg></button></div>
+      <canvas id="sectionView" width="396" height="488" aria-label="按当前线芯与针钩对称面的交点绘出截面"></canvas>
+      <span id="sectionTag"></span>
+    </div>
     <div class="hud vertical">
       <button id="closer" title="放大" aria-label="放大"><svg><use href="#plus"/></svg></button>
       <button id="farther" title="缩小" aria-label="缩小"><svg><use href="#minus"/></svg></button>
@@ -141,7 +147,7 @@
   <div id="refs"><a id="evidence" target="_blank" rel="noopener noreferrer"></a><a id="pair" href="atlas.html#stockinette"></a></div>
   <h3>怎样读画面</h3>
   <p id="explain"></p>
-  <p>点亮「夹点」看驱动位置。深绿圈是持点，橙圈是工作端或临时辅助点。针和转盘按指定行程运动。每秒算 120 步，逐步求解伸长、弯曲、线与线之间的接触及摩擦。工具接触按光滑面近似。应变按小段当前长度与静长的差比计算，红色伸长，蓝色缩短。</p>
+  <p>点亮「夹点」看驱动位置。深绿圈是持点，橙圈是工作端或临时辅助点。针和转盘按指定行程运动。每秒算 120 步，逐步求解伸长、弯曲、线与线之间的接触及摩擦。工具接触按光滑面近似。点「看钩口」看针钩中央的侧向剖面，色圆取自线芯交点，斜穿时也用圆截面表示。应变按小段当前长度与静长的差比计算，红色伸长，蓝色缩短。</p>
   <p>这里放大了圈口与工具间距。颜色用来分清各段，夹点代替手或相邻织片。未按实纱标定力、长度和时间。慢设备初次播放时会按求解进度减速，算过的帧可以直接回看。</p>
   <h3>操作</h3>
   <p>拖画面转视角，滚轮或双指缩放，按 Shift 拖动或双指平移。双击复位。按空格播放或暂停，左右键前后走一小段，选中进度条时可逐帧移动。按 R 复位，按 F 翻面。</p>

@@ -153,7 +153,7 @@ function view(next,remember=true){
   $('b').hidden=mode!=='both'
   $('tools').disabled=mode==='remove'&&!plan.bed
   $('a').querySelector('.badge').hidden=mode==='tool'
-  phase=-1
+  phase=-1;sectionLayout()
   if(remember)address()
   fit();drawLater()
 }
@@ -205,6 +205,61 @@ function update(j){
   cursor.value=goal
   cursor.setAttribute('aria-valuetext',timeLabel(j)+' 秒，'+plan.phases[phase].label)
 }
+// 取穿过钩头对称面的线段，直接按交点绘制截面。色圆的半径取线芯半径，斜穿时不画椭圆。
+function sectionLayout(){
+  const ok=!embed&&mode==='tool'&&(plan.bed||lesson.id==='needle'||lesson.id.startsWith('hook'))
+  const open=ok&&(showSection??(plan.bed&&innerWidth>1100&&innerHeight>629))
+  $('sectionToggle').hidden=!ok||open
+  $('sectionBox').hidden=!open
+  stage.classList.toggle('showCut',!!open)
+  $('sectionTitle').textContent=plan.bed?'中针侧剖':'钩口侧剖'
+}
+let showSection=args.has('cut')?flag('cut'):null
+function showCross(value){showSection=value;sectionLayout();fit();drawLater()}
+$('sectionToggle').onclick=()=>showCross(true)
+$('hideSection').onclick=()=>showCross(false)
+function section(frame){
+  if($('sectionBox').hidden)return
+  const {p}=frame,state=g.state,surface=$('sectionView'),pen=surface.getContext('2d')
+  const bars=state.tools.filter(q=>['hook','latch','pivot'].includes(q.id)&&abs(q.points[0][0])<.25)
+  const hook=bars.find(q=>q.id==='hook'),hasLatch=bars.some(q=>q.id==='latch')
+  const top=max(...hook.points.map(p=>p[1])),scale=hasLatch?132:147
+  const cx=surface.width*.535,cy=61
+  const X=z=>cx+scale*z,Y=y=>cy+scale*(top-y)
+  const h=surface.height
+  pen.clearRect(0,0,surface.width,h)
+  pen.lineCap='round';pen.lineJoin='round'
+  function circle(x,y,r,color,edge){
+    pen.beginPath();pen.arc(x,y,r,0,PI*2);pen.fillStyle=color;pen.fill()
+    if(edge){pen.lineWidth=2.2;pen.strokeStyle=edge;pen.stroke()}
+  }
+  for(const part of bars){
+    if(part.id==='pivot'){
+      circle(X(part.points[0][2]),Y(part.points[0][1]),part.r*scale,'#684427','#efc791')
+      continue
+    }
+    pen.beginPath()
+    part.points.forEach((p,i)=>pen[i?'lineTo':'moveTo'](X(p[2]),Y(p[1])))
+    pen.lineWidth=2*scale*part.r
+    pen.strokeStyle=part.color;pen.stroke()
+  }
+  const names=[]
+  for(const row of plan.model.lines){
+    for(let i=row.start*3;i<3*(row.stop-1);i+=3){
+      if((p[i]<0)===(p[i+3]<0))continue
+      const t=-p[i]/(p[i+3]-p[i])
+      const z=p[i+2]+t*(p[i+5]-p[i+2]),y=p[i+1]+t*(p[i+4]-p[i+1])
+      const x=X(z),v=Y(y)
+      if(x<0||v<0||x>surface.width||v>h)continue
+      const r=row.r*scale
+      circle(x,v,r,row.color,'#fffdf9')
+      circle(x-r*.23,v-r*.25,r*.32,'#ffffff55')
+      names.push(row.name)
+    }
+  }
+  const held=hasLatch?F.contents(plan,p,state,plan.bed?1:0):null
+  $('sectionTag').textContent=held?'钩内 '+held.reduce((a,b)=>a+b,0)+' 段纱':hasLatch?'针舌打开':names.length?'剖面可见 '+names.length+' 段纱':'线在框外'
+}
 function intersect(frame){
   return lesson.id==='bind'?[F.passages(frame.p,plan.model.lines[0],plan.model.lines[1])]:F.gates(plan,frame.p)
 }
@@ -246,7 +301,7 @@ function legend(){
 function reading(frame,cuts,other){
   const {p,step,count}=frame,lines=plan.model.lines
   const turns=plan.turns?abs(g.state.angle/(2*PI)).toFixed(2):''
-  if(options.strain)return '当前峰值 '+(frame.peak*100).toFixed(2)+'%'+(other?' / '+(other.peak*100).toFixed(2)+'%':'')
+  if(options.strain)return '应变峰值 '+(frame.peak*100).toFixed(2)+'%'+(other?' / '+(other.peak*100).toFixed(2)+'%':'')
   if(lesson.id==='draft')return '搭接 '+F.overlap(plan,p).toFixed(2)+' · 转盘 '+turns
   if(plan.turns)return '转盘 '+turns+' · 实绕 '+abs(F.angle(p,lines[0],lines[1])).toFixed(2)
   if(mode==='both')return frame.step===0?'相同送线路径':'同一时刻 · 各自求解'
@@ -268,6 +323,7 @@ function render(){
     ctx.clearRect(0,0,second.width,second.height);ctx.drawImage(canvas,0,0)
   }
   paint($('a'),frame,a.noNeedle,cuts,other)
+  section(frame)
   $('reading').textContent=reading(frame,cuts,other)
   if(plan.bed){
     const inHook=F.contents(plan,frame.p,g.state)
@@ -430,7 +486,7 @@ document.addEventListener('visibilitychange',()=>{
   last=0
   if(!document.hidden)drawLater()
 })
-window.addEventListener('resize',fit)
+window.addEventListener('resize',()=>{sectionLayout();fit();drawLater()})
 new ResizeObserver(fit).observe($('a'))
 window.__loom={
   get ready(){return didDraw&&(!tool||k===goal||playing)&&!dirty},
