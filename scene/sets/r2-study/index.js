@@ -190,6 +190,7 @@ export function prepare(ctx,previous) {
   }
   function post(world) {
     story.world=world;
+    film.send();
     story.visited.add('letter');
     ctx.audio?.action('post');
   }
@@ -199,14 +200,16 @@ export function prepare(ctx,previous) {
     book=fetchBook();
     book.capture();
     Object.assign(exit,{lake:source.lake,stroke:source.stroke});
-    ui=roomActions(ctx,advance,post,()=>read(),(kind,state,shot)=>cabinetScene.remember(kind,state,shot));
+    ui=roomActions(ctx,advance,post,()=>read(),
+      (kind,state,shot)=>cabinetScene.remember(kind,state,shot),
+      (saved,change)=>change?cabinetScene.paper.keep(saved,age):cabinetScene.paper.mark(saved));
     canvas.classList.remove('reading');
     label();
   }
   function label() {
     canvas.setAttribute('aria-label',[
       '横拖纸角翻页，向左键重读，向右键翻开，按 E 查看夹信。左页打开折纸台，右页前往奇物柜',
-      '两面镜子里有龟甲和量子场，按空格去放映室',
+      '两面镜子里有龟甲和量子场。点碎纸或按 E 给未来留话，空格去放映室',
       '幕布可开合。触海起风，轻弹琴键，碰落茶花。点放映机或按 P 停片，点数字给湖边的自己寄一句话',
       '轻点落定，按住转动。按 E 读边铭，用左右键转，按 Esc 放下。也可以等它一直旋转'
     ][index]);
@@ -277,6 +280,7 @@ export function prepare(ctx,previous) {
       }
     }
     if(exitAt!==null)return false;
+    if(index===1&&e.code==='KeyE'&&ready){ui.open('future');return true;}
     if(index===2&&e.code==='KeyP'){
       film.switchOn();story.visited.add('projector');return true;
     }
@@ -440,7 +444,7 @@ export function prepare(ctx,previous) {
       }
       index++;
       place=names[index];
-      if(index===1)fetchCabinet();
+      if(index===1){fetchCabinet();ui.peek();}
       if(index===2){cabinetScene.release();fetchFilm();}
       if(index===3)fetchCoins();
       age=t=0;

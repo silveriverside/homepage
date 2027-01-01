@@ -181,6 +181,7 @@ export function* cinema(root,map,material,lit,story) {
   root.add(film);
   yield;
   const display=tubes(root,map);
+  let posted=0;
   let state={};
   yield;
   const projectorBody=projector(root,map);
@@ -216,6 +217,7 @@ export function* cinema(root,map,material,lit,story) {
   }
   return {
     touch,key:piano.play,switchOn,
+    send(){posted++;},
     isLit:()=>!pause && curtain>.4,
     count:piano.count,pitch:piano.pitch,
     debug:camera=>({
@@ -235,7 +237,7 @@ export function* cinema(root,map,material,lit,story) {
       projected=T.MathUtils.damp(projected,pause?.13:1,8.15,dt);
       // 快进仍逐步走钟和推进幕布，最后一帧再缝合可见褶皱、重算法线。
       if(draw)for(const change of sheets)change(elapsed,curtain,wind*motion);
-      state=display(story.world,elapsed);
+      state=display(story.world,elapsed,posted);
       house(elapsed,projected);
       const swell=Math.sin(run*2.12)*wind*motion;
       projectorBody.update(age,run,projected);

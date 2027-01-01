@@ -74,8 +74,60 @@
     color:#ffebc6;letter-spacing:.12em;white-space:nowrap;pointer-events:none;margin:0;opacity:.88;
     font:15px/1.6 KaiTi,STKaiti,'Songti SC',serif;text-shadow:0 1px 6px #160a0a,0 0 14px #150a13;
     background:radial-gradient(ellipse,#10081585,transparent 70%);padding:14px 24px;}
-  #station {position:fixed;inset:0;display:grid;place-items:center;background:#0907108c;z-index:6;}
-  #letter {width:min(74vw,382px);padding:33px clamp(22px,6vw,50px) 25px;background:#221c1ef7;color:var(--ink);border:1px solid #ad764d;
+  [data-piece=future]{border-radius:12%;}
+  [data-piece=future]:hover {outline:none;box-shadow:none}
+  #future,#station {
+    position:fixed;inset:0;z-index:6;display:flex;align-items:flex-start;justify-content:center;
+    box-sizing:border-box;padding:clamp(12px,5vh,58px) clamp(14px,5vw,46px) max(12px,env(safe-area-inset-bottom));
+    overflow:auto;overscroll-behavior:contain;
+    background:radial-gradient(ellipse at 37% 24%,#531f1424,#130a0e78 59%,#090b16c9);
+    backdrop-filter:blur(6px);
+  }
+  #slip {margin:auto;isolation:isolate;position:relative;box-sizing:border-box;width:min(490px,100%);
+    color:#472716;font:18px/1.55 KaiTi,STKaiti,'Songti SC','SimSun',serif;letter-spacing:.08em;
+    padding:clamp(22px,5vw,49px) clamp(23px,7vw,47px) 28px;color-scheme:light;
+    filter:drop-shadow(1px 4px 2px #160b0982) drop-shadow(10px 20px 31px #0c07137d);
+    transform-origin:48% 84%;animation:unfold-paper .52s cubic-bezier(.14,.71,.23,1) both;}
+  #slip::before,#slip::after {content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+    background:var(--fibre,linear-gradient(102deg,#e3b57a,#f9e6b3));
+    background-size:100% 100%;clip-path:polygon(.4% .8%,11% 1.3%,19% .9%,25% 1.4%,33% .8%,47% 1.5%,49% 3%,49.52% .7%,59% .9%,77% 1.3%,98.8% 0,100% 46%,99.31% 83%,100% 98.2%,93.5% 98%,92% 99.2%,88% 98.1%,84% 98.7%,71% 98.1%,68% 99.4%,61.1% 99%,52% 98.8%,51% 97%,50% 99.5%,44% 98.41%,39% 99.42%,36% 98.58%,31% 99.1%,23% 98.3%,17% 99.4%,8% 98%,2.5% 99.09%,0 97%,.7% 61%,0 53%,.54% 38%,0 36%);}
+  #slip::before {filter:sepia(.42) brightness(.77);transform:translate(3px,4px) rotate(2.1deg);}
+  .slip-top,.slip-tools {display:flex;align-items:center;gap:5px;flex-wrap:wrap;}
+  #keeper {white-space:nowrap;font-size:clamp(19px,4.7vw,25px);letter-spacing:.12em;}
+  .slip-top span {border:2px solid currentColor;padding:6px 8px;line-height:1em;font-size:22px;color:#9b311ece;
+    transform:rotate(-11deg);border-radius:50%;outline:1px solid;outline-offset:3px;margin-left:auto;}
+  #tomorrow {box-sizing:border-box;display:block;width:100%;font:21px/37px KaiTi,STKaiti,'Songti SC',serif;letter-spacing:.04em;
+    padding:0;margin:25px 0 17px;resize:none;background:repeating-linear-gradient(transparent 0 36px,#74452b55 36px 37px);
+    border:none;caret-color:#853523;color:#2b1a14;outline:none;overflow:auto;overflow-wrap:anywhere;}
+  #tomorrow::placeholder {color:#7a533d;}
+  #tomorrow:focus-visible:not(:read-only) {background:repeating-linear-gradient(transparent 0 36px,#80251196 36px 37px);}
+  #shared,#paperState {font:14px/1.55 KaiTi,STKaiti,'Songti SC',serif;letter-spacing:.035em;margin:0 0 .42em;}
+  #paperState {color:#852317;font-weight:bold;}
+  .slip-tools {margin-top:13px;justify-content:flex-end;}
+  .slip-tools button {min-height:44px;min-width:46px;padding:4px clamp(8px,2.5vw,16px);background:none;border:none;}
+  .slip-tools button:focus-visible {outline:2px solid #923b23;outline-offset:1px;}
+  .slip-tools button:hover {background-color:#fffcf035;}
+  #returnSlip {padding-left:0;margin-right:auto;}
+  #eraseSlip {color:#922817;}
+  #keepSlip {border:1px solid #942e1c;color:#842314;border-radius:2px;font-weight:bold;}
+  #keepSlip:disabled {color:#74452c82;border-color:#74452c4f;cursor:default;}
+  #slip[data-mode=read] #returnSlip {margin-right:0;padding:4px 13px;border-bottom:1px solid #93371d;order:3;}
+  #slip[data-mode=read] #eraseSlip {margin-right:auto;order:-1;}
+  @keyframes unfold-paper {0% {transform:translateY(16vh) rotate(-8deg) scale(.54);opacity:0} 100% {transform:none;opacity:1}}
+  @media(max-height:492px){
+    #future,#station {padding-block:10px;}
+    #slip {padding-block:18px;}
+    #tomorrow {height:84px;margin:10px 0;}
+    .slip-tools {margin-top:2px}
+  }
+  @media(max-width:368px){
+    #slip {padding-inline:16px;}
+    .slip-tools {font-size:16px;gap:3px;}
+    #tomorrow {font-size:19px;}
+    .slip-top span {font-size:17px;padding:4px 5px;}
+  }
+  @media (prefers-reduced-motion:reduce){#slip{animation:none}}
+  #letter {margin:auto;width:min(74vw,382px);padding:33px clamp(22px,6vw,50px) 25px;background:#221c1ef7;color:var(--ink);border:1px solid #ad764d;
     box-shadow:0 19px 56px #06061290,inset 0 0 0 4px #281412, inset 0 0 0 5px #9c703c;letter-spacing:.1em;font:18px/1.8 KaiTi,STKaiti,serif;}
   #letter p {font-size:14px;opacity:.7;margin:0 0 18px;}
   #letter input {box-sizing:border-box;width:100%;border:none;outline:none;background:none;padding:10px 0;border-bottom:1px solid #b48457;caret-color:var(--ink);}
@@ -98,6 +150,7 @@
   <button data-piece="crane" aria-label="翻开折纸台" hidden></button>
   <button data-piece="turtle" aria-label="在烛火前翻看龟甲" hidden></button>
   <button data-piece="quantum" aria-label="走入量子场" hidden></button>
+  <button data-piece="future" aria-label="用铅笔给未来的人留一句话" hidden></button>
   <button id="write" hidden>寄回去</button>
   <button id="zhuang" class="carving" aria-label="庄子。鲦鱼出游从容，是鱼之乐也。" hidden></button>
   <button id="hui" class="carving" aria-label="惠子。子非鱼，安知鱼之乐？" hidden></button>
@@ -111,6 +164,23 @@
   </button>
   <p id="prompt" hidden></p>
 </div>
+<section id="future" role="dialog" aria-modal="true" aria-labelledby="keeper" hidden>
+  <form id="slip" autocomplete="off">
+    <div class="slip-top">
+      <label for="tomorrow" id="keeper">给下一次来的人</label>
+      <span aria-hidden="true">后</span>
+    </div>
+    <textarea id="tomorrow" placeholder="在这里，留一句话。" rows="4" maxlength="128" autocomplete="off" spellcheck="false" aria-describedby="shared"></textarea>
+    <p id="shared">收好后，字会留在这台设备的浏览器里。共用的人也看得到。</p>
+    <p id="paperState" role="status" aria-live="polite"></p>
+    <div class="slip-tools">
+      <button id="returnSlip" type="button">放回去</button>
+      <button id="editSlip" type="button" hidden>改写</button>
+      <button id="eraseSlip" type="button" hidden>擦掉</button>
+      <button id="keepSlip" type="submit">收好</button>
+    </div>
+  </form>
+</section>
 <div id="station" role="dialog" aria-modal="true" aria-labelledby="address" hidden>
   <form id="letter" autocomplete="off">
     <p id="address">收信人　湖边，还没吹散蒲公英的我</p>

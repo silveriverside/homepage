@@ -1,4 +1,5 @@
 // 在原件里，抓取、转动、灼烧、折叠都由它自己接管。每次退出拆掉子页，恢复父镜头和焦点。
+import { future } from './future.js';
 import { openGlass } from './peephole.js';
 
 // 退回父镜头时只取物件朝向和刻度。信纸、原件和问句的内容都不读，不留存输入框的文字。
@@ -40,7 +41,7 @@ const works={
   crane:['一张纸','12-paper-crane/index.html','__paperCrane'],
 };
 
-export function roomActions(ctx,advance,post,read,remember) {
+export function roomActions(ctx,advance,post,read,remember,relay) {
   const { canvas, story }=ctx;
   const abort=new AbortController(),signal=abort.signal;
   const q=id=>document.querySelector(id);
@@ -50,6 +51,7 @@ export function roomActions(ctx,advance,post,read,remember) {
   let showing='',trigger,session,glass=null,closing=false;
   const entry=kind=>entries.find(btn=>btn.dataset.piece===kind);
 
+  const paper=future(ctx,signal,finish,relay);
   function hold(value) {
     if(value) trigger=document.activeElement;
     actions.hidden=canvas.inert=value;
@@ -63,6 +65,7 @@ export function roomActions(ctx,advance,post,read,remember) {
   function finish() {
     if(!showing) return;
     session.abort();
+    if(showing==='future')paper.clear();
     input.value='';
     delete reader.dataset.pieceName;
     reader.querySelector('.port')?.remove();
@@ -77,6 +80,7 @@ export function roomActions(ctx,advance,post,read,remember) {
   }
   function close() {
     if(!showing||closing)return;
+    if(showing==='future'){paper.back();return;}
     closing=true;
     if(!glass){finish();return;}
     const child=reader.querySelector('iframe');
@@ -114,7 +118,14 @@ export function roomActions(ctx,advance,post,read,remember) {
     e.preventDefault();e.stopImmediatePropagation();close();
   }
   function open(kind) {
-    if(showing || !Object.hasOwn(works,kind)) return;
+    if(showing)return;
+    if(kind==='future'){
+      if(entry('future').hidden)return;
+      hold(true);trigger=entry('future');
+      session=new AbortController();showing=kind;
+      ctx.audio?.action('leaf');paper.take();return;
+    }
+    if(!Object.hasOwn(works,kind))return;
     const btn=entry(kind);
     const {left,top,width,height}=btn.getBoundingClientRect();
     if(btn.hidden||!width||!height)return;
@@ -174,6 +185,17 @@ export function roomActions(ctx,advance,post,read,remember) {
     close();
   }
   const listen=(el,type,fn)=>el.addEventListener(type,fn,{signal});
+  // 书信拿在手上时，Tab 只在纸面和它的按钮之间移动。交给原作的按键仍由原作处理。
+  listen(window,'keydown',e=>{
+    if((showing!=='future'&&showing!=='letter')||e.key!=='Tab')return;
+    const panel=showing==='future'?q('#future'):station;
+    const stops=[...panel.querySelectorAll('button,input,textarea')].filter(el=>!el.hidden&&!el.disabled);
+    if(!stops.length)return;
+    const first=stops[0],last=stops.at(-1);
+    if(e.shiftKey&&document.activeElement===first || !e.shiftKey&&document.activeElement===last){
+      e.preventDefault();(e.shiftKey?last:first).focus();
+    }
+  });
   window.addEventListener('keydown',escape,{capture:true,signal});
   listen(back,'click',close);
   listen(write,'click',letter);
@@ -182,7 +204,7 @@ export function roomActions(ctx,advance,post,read,remember) {
   listen(next,'click',()=>{canvas.focus({preventScroll:true});advance();});
   for(const b of entries) listen(b,'click',()=>b.dataset.piece==='note'?read():open(b.dataset.piece));
   return {
-    open,letter,
+    open,letter,peek:paper.peek,
     show(place,ready,token,seal,fold,reading){
       const auto=story.tour||story.seeking;
       next.hidden=!ready||auto||place==='coin'||(place==='book'&&fold>.01);

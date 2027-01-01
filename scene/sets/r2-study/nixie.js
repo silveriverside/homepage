@@ -110,10 +110,12 @@ export function tubes(root,map) {
   const dark=new T.MeshBasicMaterial({vertexColors:true});
   mount.mesh(deck,cup,false);metal.mesh(deck,patina(),false);grid.mesh(deck,dark,false);
   contact(root,center.x,1.031,.14,1.71,1.11,.7);
-  let word='',until=-1;
-  return (world,time)=>{
+  let word='',until=-1,previous=0;
+  return (world,time,sent)=>{
     const current=numbers[world];
-    if(word!==current) {
+    // 访客换句话，仍回到原来的数。每一封都走完收束，哪怕目标数字没有改变。
+    if(word!==current||sent!==previous) {
+      previous=sent;
       until=word?time:time-1.83;
       word=current;
     }

@@ -276,6 +276,12 @@ async function main(){
       await p.keyboard.press('Escape');
       await message(p,'  ','alpha');
       await message(p,'一句没有出处的话','beta');
+      const firstPost=await at(p,1.23);
+      await message(p,'换一句试试','beta');
+      const second=await at(p,.19);
+      const last=await at(p,1.19);
+      check('写不同的话，灯丝重新走过，仍在同一个数上',!firstPost.turning&&second.turning&&
+        !last.turning&&firstPost.number==='1.143688'&&last.number===firstPost.number);
       await message(p,'别那么阴沉。','sg');
       const rolling=await at(p,.18);
       const digits=await at(p,1.12);

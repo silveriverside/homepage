@@ -1,4 +1,5 @@
 // 两扇物镜初次陈列原作的 preview.png。内部没有模拟副本或额外滤镜，点击后交还全视口。
+import { scrap } from './scrap.js';
 import { memoryDial, orrery } from './memory-dial.js';
 import { project } from './splice.js';
 import * as T from 'three';
@@ -215,6 +216,7 @@ export function cabinet(root,map,wood,glow,redraw) {
   const clock=orrery(root,glow);
   const shadow=vignette(), tray=new T.Group(), body=new Batch(), trim=new Batch();
   root.add(tray);
+  const paper=scrap(tray,shadow);
   // 同一只长屉托起两枚物镜。前沿、衬布、导轨、转轴互相遮挡。
   body.box(0x3d2120,0,1.61,-.481,2.48,.123,1.104);
   body.box(0x14242c,0,1.685,-.437,2.25,.058,.922);
@@ -266,6 +268,7 @@ export function cabinet(root,map,wood,glow,redraw) {
   }
   const eye=V(),target=V();
   return {
+    paper,
     remember:(kind,state,shot)=>(kind==='turtle'?turtle:quantum).memory.remember(state,shot),
     state:()=>({turtle:turtle.memory.state(),quantum:quantum.memory.state()}),
     release:()=>quantum.memory.release(),
@@ -295,6 +298,7 @@ export function cabinet(root,map,wood,glow,redraw) {
       camera.fov=Math.max(42-8.26*push,T.MathUtils.radToDeg(2*Math.atan(horizontal/camera.aspect)));
       camera.updateProjectionMatrix();camera.updateMatrixWorld();
       clock(pull,age,motion);
+      paper.pose(camera,pull,age,motion,active);
       turtle.pose(t,lift,pull,camera,age,motion,active);
       quantum.pose(t,lift,pull,camera,age,motion,active);
     }
