@@ -24,3 +24,5 @@
 - [受力计算](matrix.py)
 - [局部替换](splice.py)
 - [线段与三角形交点](meeting.py)
+
+[卷边接触的计算与复查](接触模型.md)　·　[最近距离复核](bounds.py)　·　[制模对照](fit_test.py)　·　[同算法对照](matched.py)
