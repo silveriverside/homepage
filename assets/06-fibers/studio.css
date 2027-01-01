@@ -311,7 +311,7 @@ figcaption,.caption,#byline{font-size:12px;color:#746d63;margin-top:8px;overflow
 @media(max-height:590px) and (orientation:portrait){
  :root{--header:70px;--shelf:83px;--entry:70px;--bench:48px}
  .mast{grid-template-rows:35px auto}
- .mast .brand svg,.mast .headtools .ico,.mast #all,.mast #drawLink{height:32px}
+ .mast .brand svg,.mast .headtools .ico,.mast #all,.mast :is(#drawLink,#chartLink){height:32px}
  .mast #help{width:32px;margin-right:-5px}
  .intro{padding-top:5px}
  .views .ico{height:28px}
@@ -380,20 +380,20 @@ figcaption,.caption,#byline{font-size:12px;color:#746d63;margin-top:8px;overflow
  #traceBar #progress{width:13vw}
  #trim{font-size:11px;padding:3px 6px}
 }
-#drawLink{text-decoration:none;white-space:nowrap}
-#drawLink svg{display:block;width:23px;height:23px}
-#drawLink:hover{color:var(--accent)}
+:is(#drawLink,#chartLink){text-decoration:none;white-space:nowrap}
+:is(#drawLink,#chartLink) svg{display:block;width:23px;height:23px}
+:is(#drawLink,#chartLink):hover{color:var(--accent)}
 @media(max-width:1030px){
- #drawLink span{display:none}
- #drawLink{width:30px}
+ :is(#drawLink,#chartLink) span{display:none}
+ :is(#drawLink,#chartLink){width:30px}
 }
 @media(max-width:375px) and (orientation:portrait){
  .headtools{gap:6px}
  .headtools #all svg{display:none}
 }
 @media(max-height:500px) and (orientation:landscape){
- #drawLink svg{display:block;width:20px}
- #drawLink{width:24px}
+ :is(#drawLink,#chartLink) svg{display:block;width:20px}
+ :is(#drawLink,#chartLink){width:24px}
 }
 
 :is(#tieLink,#loomLink){white-space:nowrap;text-decoration:none;gap:5px;border-radius:22px;padding:0 15px 0 11px;height:37px;color:#fffdf6;background:var(--deep);transition:background .2s}
@@ -401,8 +401,8 @@ figcaption,.caption,#byline{font-size:12px;color:#746d63;margin-top:8px;overflow
 :is(#tieLink,#loomLink):hover{background:var(--accent)}
 @media(max-width:1260px){
  .headtools{gap:15px}
- #drawLink span{display:none}
- #drawLink{width:28px}
+ :is(#drawLink,#chartLink) span{display:none}
+ :is(#drawLink,#chartLink){width:28px}
 }
 @media(max-width:1024px){
  .headtools{gap:10px}
@@ -417,7 +417,7 @@ figcaption,.caption,#byline{font-size:12px;color:#746d63;margin-top:8px;overflow
  .headtools{gap:6px}
  .headtools #all{font-size:0;gap:0;width:31px}
  .headtools #all svg{display:block}
- #drawLink{width:26px}
+ :is(#drawLink,#chartLink){width:26px}
  :is(#tieLink,#loomLink){height:30px}
  .headtools .plain#all svg{display:block}
 }
@@ -427,8 +427,8 @@ figcaption,.caption,#byline{font-size:12px;color:#746d63;margin-top:8px;overflow
  :is(#tieLink,#loomLink){padding:0 9px}
  .mast .brand strong{font-size:18px}
  .mast .brand svg{width:29px}
- #drawLink,.headtools #all{width:24px}
- #drawLink svg{width:19px}
+ :is(#drawLink,#chartLink),.headtools #all{width:24px}
+ :is(#drawLink,#chartLink) svg{width:19px}
 }
 @media(min-width:701px) and (max-width:760px) and (orientation:landscape){nav{gap:12px}}
 
@@ -454,7 +454,7 @@ figcaption,.caption,#byline{font-size:12px;color:#746d63;margin-top:8px;overflow
  nav button{font-size:clamp(12px,1.9vw,14px)}
 }
 @media(max-width:540px) and (orientation:landscape){
- #drawLink,.mast .brand svg{display:none}
+ :is(#drawLink,#chartLink),.mast .brand svg{display:none}
  :is(#tieLink,#loomLink) svg{display:none}
  :is(#tieLink,#loomLink){padding:0 7px}
  .mast .brand strong{font-size:13px}

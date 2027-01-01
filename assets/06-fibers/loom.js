@@ -62,6 +62,7 @@ function buildGuide(){
   $('intro').textContent=notes
   $('evidence').textContent=evidence[0]+' ↗';$('evidence').href=evidence[1]
   $('pair').textContent='对照 '+sample.num+' · '+sample.name
+  $('chart').href=$('chartGuide').href='swatch.html'+(sample.n>=51&&sample.n<=55?'#'+sample.id:'')
   $('model').href='index.html#'+sample.id
   $('atlas').href=$('pair').href='atlas.html#'+sample.id
   $('sequence').replaceChildren(...plan.phases.map((q,i)=>{

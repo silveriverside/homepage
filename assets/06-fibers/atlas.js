@@ -36,18 +36,19 @@ function plate(it){
   const tabs=it.links.map(l=>'<div>'+web(l.url,l.label)+icon('out')+'</div>').join('')
   const walk=(printing?host:'index.html')+'?walk=1#'+it.id
   const action=it.motion?'<a class="action" href="'+(printing?host:'')+'loom.html#'+it.motion+'" title="'+esc(it.focus)+'">局部动作　↗</a>':''
+  const chart=it.n>=51&&it.n<=55?'<a href="'+(printing?host:'')+'swatch.html#'+it.id+'">小样织图　↗</a>':''
   const tying=it.n<=20?'<a class="tying" href="'+(printing?host:'')+'tie.html#'+it.id+'">打结过程　↗</a>':''
   const pull=it.n<=4||it.id==='slip'?'<a href="'+(printing?host:'')+'draw.html?play=1&amp;a='+(it.n<=4?it.id:'overhand')+'&amp;from='+it.id+'">牵引对照　↗</a>':''
   const arrangement=[3,5,14,19,21,26,30,38,42,51,52,53,54,55,57,58,59,60,66,67,68].includes(it.n)?'tall':'wide'
   return '<article class="plate" id="plate-'+it.id+'">'+
-    '<div class="phead"><a href="#contents">线的走法　/　正反面对照图册</a>'+action+tying+pull+'<a href="'+walk+'">沿线看　↗</a><a href="'+hosted(it)+'">打开在线三维模型　↗</a></div>'+
+    '<div class="phead"><a href="#contents">线的走法　/　正反面对照图册</a>'+action+chart+tying+pull+'<a href="'+walk+'">沿线看　↗</a><a href="'+hosted(it)+'">打开在线三维模型　↗</a></div>'+
     '<div class="heading"><div><div class="meta"><strong>'+it.num+'</strong><i></i>'+groups[it.group]+'　·　'+it.type+'</div>'+
       '<h1>'+it.name+'</h1><p lang="en">'+esc(it.en)+'</p></div><p class="lede">'+esc(it.feature)+'</p></div>'+
     '<div class="stills">'+[0,1].map(k=>'<figure><figcaption><b>'+(k?'B':'A')+'</b>模型'+(k?'背面':'正面')+'</figcaption>'+photo(it,k)+'</figure>').join('')+
       '<figure><figcaption><b>C</b>参考图</figcaption><div class="refs n'+n+' '+arrangement+' '+([8,31].includes(it.n)?'portrait':'')+'">'+refs+'</div></figure></div>'+
     '<div class="details"><section><h2>走线顺序</h2><ol>'+it.steps.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol></section>'+
     '<section><h2>看图对照</h2><p>'+esc(it.compare)+'</p><p>'+esc(it.watch)+'</p></section></div>'+
-    '<div class="related"><button id="compare-'+it.id+'">'+icon('pair')+'与「'+rel.name+'」并排看</button><a href="#'+(printing?'plate-':'')+rel.id+'">翻到第 '+rel.num+' 页'+icon('next')+'</a><a href="'+walk+'">沿线看'+icon('out')+'</a>'+action+tying+pull+'</div>'+
+    '<div class="related"><button id="compare-'+it.id+'">'+icon('pair')+'与「'+rel.name+'」并排看</button><a href="#'+(printing?'plate-':'')+rel.id+'">翻到第 '+rel.num+' 页'+icon('next')+'</a><a href="'+walk+'">沿线看'+icon('out')+'</a>'+action+chart+tying+pull+'</div>'+
     '<footer><section><h2>参考图署名与许可</h2><ul>'+sources+'</ul></section><section><h2>延伸图解</h2>'+tabs+'</section></footer>'+
     '<div class="pfoot"><span>模型用于辨认结构，未标定材料或承载性能。</span><span>'+it.num+'　/　'+items.length+'</span></div>'+
     '</article>'

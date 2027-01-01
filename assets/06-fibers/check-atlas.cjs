@@ -34,6 +34,8 @@ async function check(){
     assert.deepEqual(links,it.n<=20?['tie.html#'+it.id]:[])
     const local=await p.locator('.related .action').evaluateAll(a=>a.map(el=>el.getAttribute('href')))
     assert.deepEqual(local,it.motion?['loom.html#'+it.motion]:[])
+    const edit=await p.locator('.related a[href^="swatch.html"]').evaluateAll(a=>a.map(el=>el.getAttribute('href')))
+    assert.deepEqual(edit,it.n>=51&&it.n<=55?['swatch.html#'+it.id]:[])
   }
   try{
     assert.equal(comparison.length,items.length)
@@ -92,6 +94,8 @@ async function check(){
     assert.deepEqual(targets,items.slice(0,20).map(it=>host+'tie.html#'+it.id))
     const actions=await p.locator('.phead .action').evaluateAll(a=>a.map(el=>el.href))
     assert.deepEqual(actions,items.slice(50).map(it=>host+'loom.html#'+it.motion))
+    const swatches=await p.locator('.phead a[href*="/swatch.html#"]').evaluateAll(a=>a.map(el=>el.href))
+    assert.deepEqual(swatches,items.slice(50,55).map(it=>host+'swatch.html#'+it.id))
     const a=await p.evaluate(async()=>{
       await document.fonts.ready
       await Promise.all(Array.from(document.querySelectorAll('main img')).map(im=>im.decode()))

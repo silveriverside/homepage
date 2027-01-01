@@ -57,6 +57,8 @@ async function verifyAll(p,embed){
         const link=document.querySelector('#tieLink'),id=run.id,n=FiberBook.find(id).n
         const loom=document.querySelector('#loomLink'),q=FiberBook.find(id)
         if(loom.hidden!==(n<51)||n>=51&&(!q.motion||loom.hash!=='#'+q.motion))throw Error('动作分解入口 '+id)
+        const chart=document.querySelector('#chartLink'),edit=n>=51&&n<=55
+        if(chart.hidden===edit||edit&&(chart.hash!=='#'+id||!document.querySelector('#refBody a[href="swatch.html#'+id+'"]'))||document.querySelector('#drawLink').hidden!==edit)throw Error('小样织图入口 '+id)
         if(link.hidden!==(n>20)||n<=20&&link.hash!=='#'+id)throw Error('打结入口 '+id)
         if(n<=20&&!document.querySelector('#refBody a[href="tie.html#'+id+'"]'))throw Error('图解入口 '+id)
         const imgs=Array.from(document.querySelectorAll('#refBody img'))
@@ -380,7 +382,8 @@ async function walk(p){
 async function mobile(browser){
   const p=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2})
   listen(p)
-  await load(p,'?sample=22&paused=1')
+  // 慢速光栅化时截图可能比走线过程耗时更久。把触控起点固定住，自动播放另在 walk 中检查。
+  await load(p,'?sample=22&paused=1&still=1')
   await snap(p,'mobile')
   const c=await p.context().newCDPSession(p)
   async function touch(type,points){
@@ -405,7 +408,10 @@ async function mobile(browser){
   await p.tap('#follow')
   await snap(p,'mobile-route')
   assert.ok(await p.locator('#traceBar').isVisible())
-  await p.tap('#trim');await p.tap('#cueNext')
+  await p.tap('#trim')
+  assert.equal(await p.evaluate(()=>__fibers.position),0)
+  await p.tap('#cueNext')
+  assert.ok(await p.evaluate(()=>__fibers.position>0&&__fibers.position<1))
   await snap(p,'mobile-cut')
   await p.tap('#traceEnd')
   await p.tap('#labToggle')

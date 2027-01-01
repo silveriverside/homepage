@@ -235,6 +235,10 @@ function select(it,changeUrl=true){
   $('loomLink').title='局部动作 · '+(it.focus||'成圈与加捻')
   $('tieLink').hidden=it.n>20
   $('tieHelp').href=$('tieLink').href='tie.html#'+(it.n<=20?it.id:'overhand')
+  const canChart=it.n>=51&&it.n<=55
+  $('drawLink').hidden=canChart
+  $('chartLink').hidden=!canChart
+  $('chartLink').href=$('chartHelp').href='swatch.html'+(canChart?'#'+it.id:'')
   $('drawLink').href='draw.html?play=1&a='+(it.n<=4?it.id:'overhand')+'&from='+it.id
   document.title=it.name+' · 线的走法'
   viewTween=null;active=0;events=null
@@ -304,13 +308,14 @@ function populateDrawer(){
   $('refTitle').textContent=it.name
   const imgs=it.photos.map((p,k)=>'<figure><button data-photo="'+k+'" title="放大参考图"><img src="'+p.src+'" alt="'+esc(it.name+' '+p.name)+'"></button><figcaption>'+credit(p)+'</figcaption></figure>')
   const action=it.motion?'<a class="paired" href="loom.html#'+it.motion+'">局部动作　'+esc(it.focus)+icon('play')+'</a>':''
+  const chart=it.n>=51&&it.n<=55?'<a class="paired" href="swatch.html#'+it.id+'">画一片自己的「'+esc(it.name)+'」'+icon('ic-chart')+'</a>':''
   const tying=it.n<=20?'<a class="paired" href="tie.html#'+it.id+'">从松绳看打结过程'+icon('play')+'</a>':''
   const pull=it.n<=4||it.id==='slip'?'<a class="paired" href="'+esc($('drawLink').getAttribute('href'))+'">对照收紧与抽脱'+icon('span')+'</a>':''
   const other='<button class="paired" data-id="'+related.id+'">对照看　'+related.name+icon('forward')+'</button>'
   const links=it.links.map(l=>link(l.url,l.label+icon('link'))).join('')
   $('refBody').innerHTML='<h3>走线要点</h3><ol>'+it.steps.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol><p class="watch">'+esc(it.watch)+'</p>'+
     '<a class="paired" href="atlas.html#'+it.id+'">正反面与参考图并排看'+icon('book')+'</a>'+
-    action+tying+pull+other+'<h3>参考图</h3><p class="detail">'+esc(it.compare)+'</p>'+imgs.join('')+'<h3>延伸图解</h3><div class="referenceLinks">'+links+'</div>'+
+    action+chart+tying+pull+other+'<h3>参考图</h3><p class="detail">'+esc(it.compare)+'</p>'+imgs.join('')+'<h3>延伸图解</h3><div class="referenceLinks">'+links+'</div>'+
     '<p class="caption">外部资料会在新标签页打开。图片中的方向、圈数和收尾可能与本样本不同。此处只演示结构，不能用于承重判断。</p>'
   $('refBody').scrollTop=0
 }

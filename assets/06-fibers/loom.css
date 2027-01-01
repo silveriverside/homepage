@@ -20,6 +20,7 @@ header{grid-column:1/-1;border-bottom:1px solid var(--line);padding:0 var(--pad)
 nav{margin-left:auto;gap:26px;font-size:14px;letter-spacing:.04em}
 nav a,nav button{height:41px}
 #about{width:39px;margin-right:-9px}
+@media(max-width:780px){#chart{display:none}}
 aside{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#b7b1a4 transparent;border-right:1px solid var(--line);padding:clamp(16px,3.2dvh,46px) 0 14px}
 .listHead{justify-content:space-between;padding:0 var(--pad) clamp(6px,1.2dvh,21px)}
 .listHead b{font:700 19px var(--display);letter-spacing:.08em}

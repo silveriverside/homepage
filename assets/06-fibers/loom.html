@@ -11,6 +11,7 @@
 </head>
 <body>
 <svg class="sprite" aria-hidden="true"><defs>
+  <symbol id="ic-chart" viewBox="0 0 24 24"><path d="M3 3h18v18H3zm6 0v18M15 3v18M3 9h18M3 15h18"/><path d="M9 9h6v6H9zM3 3h6v6H3zm12 12h6v6h-6z" fill="currentColor"/></symbol>
   <symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
   <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2c.5-3.5 5.6-3.3 5.6 0 0 2.6-3.1 2.1-3.1 4.5M12 17h.01" /></symbol>
   <symbol id="chevPrev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
@@ -46,6 +47,7 @@
   <span class="crumb">成圈与加捻</span>
   <nav>
     <a id="model" aria-label="打开成品样本" href="index.html#stockinette"><svg><use href="#cube"/></svg><span>成品样本</span></a>
+    <a id="chart" aria-label="小样织图" href="swatch.html"><svg><use href="#ic-chart"/></svg><span>小样织图</span></a>
     <a id="atlas" aria-label="打开正反面对照图册" href="atlas.html#stockinette"><svg><use href="#book"/></svg><span>图册</span></a>
     <button id="about" title="手法图解与仿真说明" aria-label="手法图解与仿真说明"><svg><use href="#info"/></svg></button>
   </nav>
@@ -144,7 +146,7 @@
   <div class="dh"><h2 id="guideTitle"></h2><button data-close aria-label="关闭"><svg><use href="#close"/></svg></button></div>
   <div id="intro"></div>
   <ol id="sequence"></ol>
-  <div id="refs"><a id="evidence" target="_blank" rel="noopener noreferrer"></a><a id="pair" href="atlas.html#stockinette"></a></div>
+  <div id="refs"><a id="evidence" target="_blank" rel="noopener noreferrer"></a><a id="pair" href="atlas.html#stockinette"></a><a id="chartGuide" href="swatch.html">画一片针织小样</a></div>
   <h3>怎样读画面</h3>
   <p id="explain"></p>
   <p>点亮「夹点」看驱动位置。深绿圈是持点，橙圈是工作端或临时辅助点。针和转盘按指定行程运动。每秒算 120 步，逐步求解伸长、弯曲、线与线之间的接触及摩擦。工具接触按光滑面近似。点「看钩口」看针钩中央的侧向剖面，色圆取自线芯交点，斜穿时也用圆截面表示。应变按小段当前长度与静长的差比计算，红色伸长，蓝色缩短。</p>
