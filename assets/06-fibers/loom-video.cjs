@@ -1,5 +1,5 @@
 // 浏览器的合成画布。只用现场求解结果、当前相机和钩口侧剖，不读预渲染图。
-module.exports = function prepareFilm({fps}){
+module.exports = function prepareFilm({fps,rowsOnly=false}){
   const stage=document.createElement('canvas')
   const W=stage.width=1920,H=stage.height=1080
   const c=stage.getContext('2d',{alpha:false})
@@ -54,7 +54,7 @@ module.exports = function prepareFilm({fps}){
     fill()
     type('线的走法',84,67,38,ink,title,'bold')
     rule(270,46,270,86)
-    type('成圈与加捻',302,68,27,muted)
+    type(rowsOnly?'再织一行':'成圈与加捻',302,68,27,muted)
     type(titleText,960,68,29,ink,song,'','center')
     type(number,1635,67,35,warm,latin,'italic','right')
     type(text,1836,68,26,muted,song,'','right')
@@ -64,6 +64,7 @@ module.exports = function prepareFilm({fps}){
     for(const ring of cuts){
       for(const pt of ring){
         const [x,y]=g.st.project(new THREE.Vector3(pt.x,pt.y,pt.z))
+        if(rowsOnly&&(x<15||x>g.st.w-15||y<15||y>g.st.h-15))throw Error('穿点过于靠近画框 '+[frame.step,x,y,g.st.w,g.st.h])
         dot(dx+x*s,dy+y*s,11*s,null,'#fff8df',6*s)
         dot(dx+x*s,dy+y*s,11*s,null,gold,3.6*s)
       }
@@ -95,7 +96,7 @@ module.exports = function prepareFilm({fps}){
   let item,plan,script,cut
   function prepare(ch){
     if(ch.compare)return comparison(ch)
-    v.select(ch.id,{play:false,view:'tool'})
+    v.select(ch.id,{play:false,view:'tool',edge:ch.edge,courses:ch.edge?2:1})
     v.g.reset()
     item=F.lesson(ch.id)
     plan=v.plan
@@ -124,10 +125,11 @@ module.exports = function prepareFilm({fps}){
     if(g.st.w!==wide||g.st.h!==tall)g.resize(wide,tall,1.32)
     v.at(step)
     const frame=v.frame
-    const cuts=item.id==='bind'?[F.passages(frame.p,plan.model.lines[0],plan.model.lines[1])]:F.gates(plan,frame.p)
-    chapter(F.groups[item.group],tw(item.number)+'   /   '+tw(F.lessons.length),'局部动作')
-    type(item.name,83,229,64,ink,title,'bold','left',485)
-    type(item.en,86,303,34,warm,latin,'italic','left',486)
+    const cuts=plan.cuts?plan.cuts(frame.p,frame.step):item.id==='bind'?[F.passages(frame.p,plan.model.lines[0],plan.model.lines[1])]:F.gates(plan,frame.p)
+    if(plan.edge)chapter('中间这一针留下两层','01   /   03','同纱折返')
+    else chapter(F.groups[item.group],tw(item.number)+'   /   '+tw(F.lessons.length),'局部动作')
+    type(plan.edge?'一根纱织两行':item.name,83,229,64,ink,title,'bold','left',485)
+    type(plan.edge?'One yarn, two courses':item.en,86,303,34,warm,latin,'italic','left',486)
     rule(86,353,522,353)
     const lines=plan.model.lines
     if(cut){
@@ -168,10 +170,12 @@ module.exports = function prepareFilm({fps}){
       drawModel(g.st.canvas,left,top,wide,tall)
       if(cuts.length)spots(g,frame,cuts,left,top)
     }
-    const colors=item.id==='draft'?[{name:'前束',color:'#d99c53'},{name:'后束',color:'#bc7942'}]:lines
+    const colors=plan.edge?[{name:'去程',color:plan.parts[3].color},{name:'片边回弯',color:plan.parts[5].color},
+      {name:'返程',color:plan.parts[4].color}]:item.id==='draft'?[{name:'前束',color:'#d99c53'},{name:'后束',color:'#bc7942'}]:lines
     if(cuts.length)key(603,156,colors.concat({name:'穿点',color:gold}))
     else if(!spin)key(603,156,colors)
     if(!cut&&!spin)type($('reading').textContent,1836,157,26,muted,song,'','right')
+    if(plan.edge&&!hide)type($('reading').textContent,1836,157,26,sea,song,'bold','right')
     if(hide)type('隐藏针具，保留受力结果',cut?1836:1600,157,23,warm,song,'','right')
     const x=84,b=1836,w=b-x,y=886
     const progress=min(1,j/script.moving)
@@ -197,40 +201,54 @@ module.exports = function prepareFilm({fps}){
     const count=ch.cases.length
     const width=count===3?544:844,height=576
     panels=ch.cases.map((o,i)=>{
-      const plan=F.make(o.id,{direction:o.direction})
+      const plan=ch.edge?FiberCourses.make(o.id,{edge:true}):F.make(o.id,{direction:o.direction})
       const live=F.start(plan,{noNeedle:!!o.remove,cache:true})
       const g=pool[i]||new FormationGraphics(document.createElement('canvas'),1)
       pool[i]=g;g.use(plan);g.resize(width,height,1.3)
       return {x:W/2+(i-(count-1)/2)*(count===3?598:905)-width*.5,y:236,w:width,h:height,live,g,o,plan}
     })
     const frames=round(ch.seconds*fps)
-    return {frames,proof:[0,round(.54*frames),round(.79*frames),frames-1]}
+    return {frames,proof:ch.edge?[0,.12,.29,.43,.61,.74,.81,.89,1].map(x=>round(x*(frames-1))):[0,round(.54*frames),round(.79*frames),frames-1]}
   }
   function side(j){
     const {name,note,seconds,hint,compare:letter}=compare
-    chapter(letter==='00'?'针织　·　钩编　·　纺纱':'同一时刻的对照',letter,letter==='00'?'十六个动作':'并排观察')
+    if(compare.edge)chapter(letter==='E'?'只看中间一针':'第一行相同，第二行分开计算',tw(compare.number)+'   /   03','并排观察')
+    else chapter(letter==='00'?'针织　·　钩编　·　纺纱':'同一时刻的对照',letter,letter==='00'?'十六个动作':'并排观察')
     type(name,960,182,46,ink,title,'bold','center')
     const t=min(1,j/((seconds-(letter==='00'?0:1.75))*fps))
     let peak=0
     const frames=panels.map(({live,o})=>{
       const a=o.from??0,b=o.to??1
-      const k=round(live.total*(a+(b-a)*t))
+      // 同纱篇在刚接住蓝线时放慢，始终取整步，不在两组物理状态间做形变。
+      const timetable=letter==='E'?[[0,7.98],[.15,8.59],[.36,13.22],[.58,18.5],[.72,19.26],[.84,19.75],[1,21.85]]:
+        [[0,12.92],[.12,13.33],[.48,18.46],[.79,19.81],[1,21.85]]
+      const k=compare.edge?round(120*TiePhysics.motion(timetable,t)[0]):round(live.total*(a+(b-a)*t))
       const f=live.seek(k)
       peak=max(peak,f.peak)
       return f
     })
     for(const [i,u] of panels.entries()){
       const {g,x,y,w,h,plan,o}=u,frame=frames[i]
-      const cuts=F.gates(plan,frame.p)
-      const peer=letter==='B'?frames[1-i]:null
-      g.render(frame,{tools:t<1||!!plan.turns||!!plan.bed,peer,removed:!!o.remove})
+      const cuts=plan.cuts?plan.cuts(frame.p,frame.step):F.gates(plan,frame.p)
+      const peer=letter==='B'||letter==='F'?frames[1-i]:null
+      if(letter==='E'){
+        const t=frame.step/120
+        const [yaw,pitch,y]=TiePhysics.motion([[7.9,-.32,.53,-.5],[10,-.36,.49,-.63],[13.6,-.7,.47,.39],
+          [16,-.79,.4,.89],[18.4,-.58,.47,.3],[19.53,-.45,.51,-.19],[21.85,-.39,.47,-.37]],t)
+        g.focus=[0,y,.17];g.yaw=yaw;g.pitch=pitch
+        g.zoom=1.07
+      }
+      const removed=!!o.remove&&(!plan.second||frame.step>=plan.secondStep)
+      g.render(frame,{tools:compare.edge?t<1:t<1||!!plan.turns||!!plan.bed,peer,removed})
       drawModel(g.st.canvas,x,y,w,h)
       if(letter!=='00')spots(g,frame,cuts,x,y)
       if(i)rule((x+panels[i-1].x+w)/2,278,(x+panels[i-1].x+w)/2,797,rib,1)
       type(o.label,x+w/2,848,31,ink,song,'bold','center')
       if(letter!=='00'){
         let read='穿过 '+F.pairs(cuts)+' / '+cuts.length+' 圈'
-        if(plan.bed){
+        if(plan.second&&frame.step>=plan.secondStep){
+          read='返程穿过 '+F.pairs(cuts)+' / '+cuts.length+' 个圈口'
+        }else if(plan.bed){
           const k=F.contents(plan,frame.p,g.state)
           read=!k?'中钩打开':k[1]&&k[3]?'旧圈和新纱':k[1]?'只留旧圈':k[3]?'只留新纱':'中钩为空'
         }
@@ -241,7 +259,13 @@ module.exports = function prepareFilm({fps}){
     const y=letter==='00'?907:938
     rule(84,y,1836,y,rib,2)
     if(letter!=='00')rule(84,y,84+t*1752,y,warm,3)
-    type(note,960,letter==='00'?955:983,33,ink,song,'','center',1710)
+    const step=frames[0].step
+    const words=letter==='E'?(step<1593?'成圈留下红圈，滑针留旧圈，集圈把旧圈和红色悬弧一起留下。':
+      step<2220?'这次三枚针都要成圈。从右往左接着织，留意中间一针穿过哪几层。':
+      step<2410?'滑针只穿过留下的旧圈，集圈要穿过两层。看蓝色线弯两侧的金环。':
+      '三组各织出三个新圈。右边那组多穿过一个圈口。'):
+      letter==='F'&&step>=2390?'左边的新线穿过四个圈口。右边的线弯没有穿过旧圈。':note
+    type(words,960,letter==='00'?955:983,33,ink,song,'','center',1710)
     type(hint,960,letter==='00'?1018:1035,24,muted,song,'','center',1670)
     return {step:frames[0].step,peak}
   }

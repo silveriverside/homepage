@@ -1,4 +1,4 @@
-// 离线导出成圈与加捻。node export-loom.cjs [--proof] [--resume] [--software]
+// 离线导出成圈与加捻。node export-loom.cjs [--rows] [--proof] [--resume] [--software]
 // 需要 Playwright 与 Chromium。导出影片还需要支持 libx264 的 ffmpeg，可用 FFMPEG 环境变量指定。
 // 先逐段生成短片，最后无损合并并写入可跳转章节。--resume 只用于续做同一版本。
 'use strict'
@@ -6,12 +6,24 @@ const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('n
 const {once}=require('node:events'),{spawn,spawnSync}=require('node:child_process')
 const {chromium}=require('playwright')
 const F=require('./formation.js'),layout=require('./loom-video.cjs')
-const fps=30,temp=path.resolve(__dirname,'../../shots/fibers/loom-film')
+const rowsOnly=process.argv.includes('--rows')
+const fps=30,temp=path.resolve(__dirname,'../../shots/fibers',rowsOnly?'rows-film':'loom-film')
 const proof=process.argv.includes('--proof'),resume=process.argv.includes('--resume')
 const limit=process.argv.find(x=>x.startsWith('--only='))?.split('=')[1].split(',')
 const ffmpeg=process.env.FFMPEG||'ffmpeg'
-const banner='线的走法 · 成圈与加捻'
+const banner=rowsOnly?'线的走法 · 一根纱织两行':'线的走法 · 成圈与加捻'
 function outline(){
+  if(rowsOnly)return [
+    {id:'tuck',edge:true,name:'一根纱织两行',number:1},
+    {id:'returns',edge:true,compare:'E',name:'同一针位的三种走法',seconds:19,number:2,
+      note:'看中间这一针。右边先开始接织，蓝线最后才到左边。',
+      hint:'三幅都在同一时刻观察，夹持和针具行程给定，线圈之间的接触逐步计算。',
+      cases:[{id:'course',label:'首行成圈'},{id:'miss',label:'首行滑针'},{id:'tuck',label:'首行集圈'}]},
+    {id:'pull-away',edge:true,compare:'F',name:'接着织，还是在这里撤针？',seconds:14,number:3,
+      note:'右侧在第二次升针前撤去三枚针。夹点和托纱边的行程不变。',
+      hint:'金环标出穿过虚拟截面的位置。这里只算三针、两行，省略了其余织片与机头。',
+      cases:[{id:'tuck',label:'三针继续成圈'},{id:'tuck',label:'只在第二行撤针',remove:true}]}
+  ]
   const script=[
     {id:'open',compare:'00',name:banner,seconds:6,
       note:'从一根线的弯曲，到一排相连的线圈。',
@@ -74,7 +86,7 @@ function join(rows){
   }
   fs.writeFileSync(path.join(temp,'clips.ffconcat'),list.join('\n')+'\n')
   fs.writeFileSync(path.join(temp,'time.ffmeta'),meta.join('\n')+'\n')
-  const output=path.join(temp,'../成圈与加捻.mp4')
+  const output=path.join(temp,rowsOnly?'../一根纱织两行.mp4':'../成圈与加捻.mp4')
   run(['-f','concat','-safe','0','-i','clips.ffconcat','-f','ffmetadata','-i','time.ffmeta',
     '-map','0:v','-map_metadata','1','-map_chapters','1','-an','-c:v','copy','-movflags','+faststart','-y',output])
   console.log(output,k,(k/fps).toFixed(3),fs.statSync(output).size)
@@ -92,7 +104,7 @@ async function main(){
     await p.goto(pathToFileURL(path.join(__dirname,'loom.html')).href+'?paused=1&cut=1#knit')
     await p.waitForFunction(()=>window.__loom?.ready)
     await p.addStyleTag({content:'#a{position:fixed!important;width:1248px!important;height:665px!important;left:0;top:0}'})
-    await p.evaluate(layout,{fps})
+    await p.evaluate(layout,{fps,rowsOnly})
     const rows=[]
     for(const [i,ch] of outline().entries()){
       if(limit&&!limit.includes(ch.id))continue
