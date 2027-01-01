@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f6f3ec">
+  <title>线的走法 · 成圈与加捻</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="loom.css">
+  <script>if(new URLSearchParams(location.search).get('embed')==='1')document.documentElement.className='embed'</script>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true"><defs>
+  <symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2c.5-3.5 5.6-3.3 5.6 0 0 2.6-3.1 2.1-3.1 4.5M12 17h.01" /></symbol>
+  <symbol id="chevPrev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="chevNext" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="ic-reset" viewBox="0 0 24 24"><path d="M4.6 10a7.7 7.7 0 1 1 1.25 6.5M4 5v5.5h5.5"/></symbol>
+  <symbol id="flip" viewBox="0 0 24 24"><path d="M12 3v3m0 5v2m0 5v3M9 5 3 8v9l6 2zm6 0 6 3v9l-6 2z"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M3 5q4-2 9 1 5-3 9-1v14q-4-2-9 1-5-3-9-1zM12 6v14"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M7 4.9Q7 3 8.7 4L20 11.1q1.5.9 0 1.8L8.7 20Q7 21 7 19z"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="3.5" d="M8 5.5v13m8-13v13"/></symbol>
+  <symbol id="route" viewBox="0 0 24 24"><circle cx="4" cy="17" r="2"/><circle cx="20" cy="7" r="2"/><path d="M6 17c3.5 0 5.6-1.9 6.4-5.5C14 3.7 6 5.2 8.2 10.1 10.7 15.4 15.5 7 18 7"/></symbol>
+  <symbol id="camera" viewBox="0 0 24 24"><path d="M5 7H3v13h18V7h-5l-1-3H9L7 7z"/><circle cx="12" cy="13.5" r="3.6"/></symbol>
+  <symbol id="rotate" viewBox="0 0 24 24"><path d="M8 8c-4 .7-6 2-6 4 0 2.6 4.4 4.6 10 4.6s10-2 10-4.6c0-2-2-3.3-6-4M9 14l3 2.6-3 3.2"/><path d="M12 3v8"/></symbol>
+  <symbol id="drag" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20m-13-7 3-3 3 3m-6 14 3 3 3-3M5 9l-3 3 3 3m14-6 3 3-3 3"/></symbol>
+  <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="repeat" viewBox="0 0 24 24"><path d="M3 11V9a4 4 0 0 1 4-4h12m-3-3 3 3-3 3m5 5v2a4 4 0 0 1-4 4H5m3 3-3-3 3-3"/></symbol>
+  <symbol id="cube" viewBox="0 0 24 24"><path d="M3 7l9-5 9 5v10l-9 5-9-5Zm0 0 9 5 9-5m-9 5v10"/></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><path d="M2 16q6 1 10-4t10-4"/><circle cx="12" cy="12" r="4"/></symbol>
+</defs></svg>
+<header class="hud">
+  <a class="brand" href="index.html#stockinette" title="回到三维操作台">
+    <svg viewBox="0 0 54 50" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+      <g id="emblem"><path d="M7 34C-8 18 15 5 27 18L39 30C50 41 35 54 24 43L10 29"/>
+      <path d="M47 16C62 32 39 45 27 32L15 20C4 9 19-4 30 7L44 21"/>
+      <path d="M17 13l-6 6c-6 6 1 14 7 8l15-15c9-9 19 2 9 12L26 40" stroke="var(--paper)" stroke-width="7.5"/>
+      <path d="M17 13l-6 6c-6 6 1 14 7 8l15-15c9-9 19 2 9 12L26 40" stroke="var(--accent)"/></g>
+    </svg>
+    <strong>线的走法</strong>
+  </a>
+  <span class="crumb">成圈与加捻</span>
+  <nav>
+    <a id="model" href="index.html#stockinette"><svg><use href="#cube"/></svg><span>成品样本</span></a>
+    <a id="atlas" href="atlas.html#stockinette"><svg><use href="#book"/></svg><span>图册</span></a>
+    <button id="about" title="手法图解与仿真说明" aria-label="手法图解与仿真说明"><svg><use href="#info"/></svg></button>
+  </nav>
+</header>
+<aside class="hud">
+  <div class="listHead"><b>动作分解</b><i>13</i></div>
+  <div id="choices" aria-label="切换动作"></div>
+</aside>
+<main>
+  <div id="top" class="hud">
+    <div class="heading">
+      <button id="showList" title="选择动作" aria-label="选择动作"><svg><use href="#grid"/></svg></button>
+      <div><div class="titleRow"><i id="seq"></i><h1 id="name"></h1></div><em id="en"></em></div>
+    </div>
+    <div class="compare" id="compare" hidden aria-label="针具对照">
+      <button data-view="tool" title="正常针具接触">有针</button>
+      <button data-view="remove" title="去掉针具，保留夹持与送线行程，从头复算">撤针</button>
+      <button data-view="both" title="同一时刻比较两次独立求解">并排看</button>
+    </div>
+    <div id="spin" hidden>
+      <div id="direction" class="compare" aria-label="转盘方向">
+        <button data-dir="-1">S 捻</button><button data-dir="1">Z 捻</button>
+      </div>
+      <select id="turns" aria-label="转盘圈数"><option value="1.5">1.5 圈</option><option value="2.5">2.5 圈</option><option value="3">3 圈</option></select>
+    </div>
+  </div>
+  <div id="stage" data-split="false">
+    <section class="pane" id="a">
+      <canvas id="view" aria-label="线材仿真，可拖动旋转或双指缩放" tabindex="0"></canvas>
+      <div class="spots hud" aria-hidden="true"></div>
+      <div class="badge hud" hidden></div>
+    </section>
+    <section class="pane" id="b" hidden>
+      <canvas id="second" aria-label="相同牵引行程撤针后的线材"></canvas>
+      <div class="spots hud" aria-hidden="true"></div>
+      <div class="badge hud"></div>
+    </section>
+    <div class="hud vertical">
+      <button id="closer" title="放大" aria-label="放大"><svg><use href="#plus"/></svg></button>
+      <button id="farther" title="缩小" aria-label="缩小"><svg><use href="#minus"/></svg></button>
+      <button id="back" title="另一面" aria-label="另一面"><svg><use href="#flip"/></svg></button>
+      <button id="reset" title="回到跟随视角" aria-label="回到跟随视角"><svg><use href="#ic-reset"/></svg></button>
+    </div>
+    <div class="hud" id="working" role="status" hidden></div>
+  </div>
+  <div class="hud settings">
+    <div id="layers">
+      <button id="tools" aria-pressed="true" title="仅切换显示，保留工具的实际作用"><svg><use href="#eye"/></svg><span>针具</span></button>
+      <button id="grips" aria-pressed="false" title="标记施力的材料点"><svg><use href="#pin"/></svg>夹点</button>
+      <button id="measure" aria-pressed="false" title="标出工作纱与旧圈张成面的交点"><svg><use href="#route"/></svg>穿点</button>
+      <button id="strain" aria-pressed="false" title="蓝色表示缩短，红色表示伸长">应变</button>
+    </div>
+    <div id="colors" aria-hidden="true"></div>
+    <button id="reading" title="查看测量方式与图解"></button>
+  </div>
+  <div class="hud caption">
+    <div><i id="chapter"></i><strong id="stepName"></strong></div>
+    <p id="detail"></p>
+    <button id="how" title="查看本动作图解、适用范围与参考来源">图解与出处<svg><use href="#link"/></svg></button>
+  </div>
+  <footer class="hud">
+    <div class="transport">
+      <button class="go" id="prev" title="上一步" aria-label="上一步"><svg><use href="#chevPrev"/></svg></button>
+      <button class="go" id="playback" title="播放" aria-label="播放"><svg><use href="#play"/></svg></button>
+      <button class="go" id="next" title="下一步" aria-label="下一步"><svg><use href="#chevNext"/></svg></button>
+    </div>
+    <div class="timeline">
+      <div class="track">
+        <div id="bar"><div id="computed"></div><div id="elapsed"></div></div>
+        <div id="ticks"></div>
+        <input id="cursor" type="range" min="0" max="900" step="1" value="0" aria-label="拖动时间，按方向键逐帧查看">
+      </div>
+      <div id="chapters" aria-label="按动作跳转"></div>
+    </div>
+    <output id="time"></output>
+    <select id="rate" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value=".75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select>
+    <button id="repeatOn" title="循环播放" aria-label="循环播放" aria-pressed="false"><svg><use href="#repeat"/></svg></button>
+  </footer>
+</main>
+<dialog id="list">
+  <div class="dh"><h2>选择动作</h2><button data-close aria-label="关闭"><svg><use href="#close"/></svg></button></div>
+  <div id="miniList"></div>
+</dialog>
+<dialog id="guide">
+  <div class="dh"><h2 id="guideTitle"></h2><button data-close aria-label="关闭"><svg><use href="#close"/></svg></button></div>
+  <div id="intro"></div>
+  <ol id="sequence"></ol>
+  <div id="refs"><a id="evidence" target="_blank" rel="noopener noreferrer"></a><a id="pair" href="atlas.html#stockinette"></a></div>
+  <h3>怎样读画面</h3>
+  <p id="explain"></p>
+  <p>点亮「夹点」看驱动位置。深绿圈是持点，橙圈是工作端或临时辅助点。针和转盘按指定行程运动。每秒算 120 步，逐步求解伸长、弯曲、线与线之间的接触及摩擦。工具接触按光滑面近似。应变按小段当前长度与静长的差比计算，红色伸长，蓝色缩短。</p>
+  <p>这里放大了圈口与工具间距。颜色用来分清各段，夹点代替手或相邻织片。未按实纱标定力、长度和时间。慢设备初次播放时会按求解进度减速，算过的帧可以直接回看。</p>
+  <h3>操作</h3>
+  <p>拖画面转视角，滚轮或双指缩放，按 Shift 拖动或双指平移。双击复位。按空格播放或暂停，左右键前后走一小段，选中进度条时可逐帧移动。按 R 复位，按 F 翻面。</p>
+</dialog>
+<div id="error" role="alert" hidden></div>
+<script src="three.min.js"></script>
+<script src="catalog.js"></script>
+<script src="patterns.js"></script>
+<script src="mechanics.js"></script>
+<script src="materials.js"></script>
+<script src="studio.js"></script>
+<script src="tie-physics.js"></script>
+<script src="formation.js"></script>
+<script src="formation-3d.js"></script>
+<script src="loom.js"></script>
+</body>
+</html>

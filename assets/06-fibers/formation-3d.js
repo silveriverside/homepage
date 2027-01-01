@@ -153,7 +153,7 @@ class Graphics{
     this.yaw=null;this.pitch=null;this.zoom=1;this.pan=[0,0];this.focus=null
   }
   resize(w,h,dpr){this.st.resize(w,h,dpr)}
-  aim(t,mode){
+  aim(t,mode,peer){
     const s=this.st,plan=this.plan
     const spin=this.spin
     const [yaw,pitch,X,Yc,Z,W,H]=this.shot=plan.shot?plan.shot(t):
@@ -169,6 +169,7 @@ class Graphics{
     // 依据两端和针钩的投影扩大画框，避免送线过程中截断线头。
     if(!this.focus&&this.yaw===null&&!this.spin){
       const box=s.bounds(s.body.matrixWorld,s.sim.p)
+      if(peer)box.union(s.bounds(s.body.matrixWorld,peer.p))
       for(const part of this.state.tools){
         if(['left','right','holder','needle'].includes(part.id))box.expandByPoint(new V().fromArray(part.points.at(-1)).applyMatrix4(s.body.matrixWorld))
         else if(part.id==='hook'){
@@ -187,12 +188,12 @@ class Graphics{
     s.camera.updateProjectionMatrix();s.camera.updateMatrixWorld(true)
     s.shadowsDirty=true
   }
-  render(frame,{tools=true,heat=false,split=false,full=false}={}){
+  render(frame,{tools=true,heat=false,split=false,full=false,peer=null}={}){
     const {st:s,plan}=this,t=frame.step*STEP
     const state=this.state=plan.rig(t)
     const p=s.sim.p
     p.set(frame.p)
-    this.aim(t,full)
+    this.aim(t,full,peer)
     const {n,heat:v,len}=s.sim
     for(let i=0;i<n;i++){
       const j=3*i
