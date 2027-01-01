@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-Hans"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
-<meta name="description" content="从金属片、整张折纸到九珠格点链，用可操作的三维实验追踪折叠时留下的层序、伸缩和接触。">
+<meta name="description" content="从金属片、整张折纸到九珠格点链和短肽模拟记录，用可操作的三维实验追踪折叠时留下的层序、伸缩和接触。">
 <title>折叠研究</title>
 <style>
 :root{color-scheme:light;--bg:#f6f4ec;--ink:#222a28;--accent:#8c3926;--muted:#625f57;--line:#25262030;--book:"Songti SC",STSong,"SimSun",serif}
@@ -98,6 +98,18 @@ article{align-self:center;padding-bottom:36px;min-width:0;max-width:480px}
 @media(max-width:880px){#evidence>div:first-child{flex-wrap:wrap}}
 @media(min-width:901px) and (max-width:1540px){nav{gap:16px 19px}.topic{gap:13px}.topic:not(:first-child){padding-left:18px}.topic button{font-size:13px}}
 @media(min-width:641px) and (max-width:1270px){nav{display:grid;gap:6px;padding-block:12px}.topic{display:flex;gap:17px;flex-wrap:wrap}.topic b{display:block;width:52px}.topic:not(:first-child){padding:0;border:0}}
+@media(min-width:1080px){
+ #nav{display:grid;grid-template-columns:minmax(0,1.63fr) minmax(0,1fr);gap:9px 2vw;padding-block:16px}
+ .topic{display:flex;align-items:center;column-gap:clamp(11px,1.25vw,23px);row-gap:5px;flex-wrap:wrap}
+ .topic b{width:48px;display:block;flex-shrink:0}
+ .topic:not(:first-child){padding:0;border:0}
+ .topic:nth-child(2){grid-area:2/1}
+ .topic:nth-child(3),.topic:nth-child(4){border-left:1px solid var(--line);padding-left:2vw}
+}
+@media(min-width:641px) and (max-width:1079px){
+ #nav{display:grid;grid-template-columns:1fr;gap:7px;padding-block:12px}.topic{display:flex;flex-wrap:wrap;gap:5px 15px}.topic b{display:block;width:48px}
+}
+@media(max-width:375px){#views{gap:3px}#views button{font-size:10px;padding:4px 6px}}
 </style></head>
 <body>
 <header class="wrap hud" id="top">
@@ -131,7 +143,7 @@ article{align-self:center;padding-bottom:36px;min-width:0;max-width:480px}
  <div id="entries"></div>
  <div id="prior"><span>最初的形状研究</span><a class="textLink" href="../../assets/05-metal-fold/index.html">金属折叠 ↗</a><a class="textLink" href="../../assets/07-fold-studies/index.html">折叠习作 ↗</a><a class="textLink" href="../../assets/08-free-folds/index.html">非周期折叠 ↗</a><a class="textLink" href="../../assets/09-fold-motion/index.html">17 件成形演示 ↗</a></div>
 </section>
-<section class="hud" id="forward"><h2 class="blockTitle">哪些折痕真的会动？</h2><p>把叶脉的排列画在一张纸上。从对折到一层层展开，哪些折线会跟着中线一起转动？换一组参与折叠的斜线，同一个中线折角还会露出同样多的纸面吗？</p></section>
+<section class="hud" id="forward"><h2 class="blockTitle">漏掉几帧，会改变判断吗？</h2><p>纸叶从俯视方向会隐藏折法。记录短肽运动时，改变两次采样之间的间隔，也可能看不见它曾短暂离开。接下来保持观察时长不变，单独检查采样对先后顺序的影响。</p></section>
 <footer id="foot" class="hud"><span>模型量均按各实验的定义读取，动画速度不代表实际时间。</span><a href="#top">回到顶部 ↑</a></footer>
 </main>
 <script>
@@ -149,13 +161,16 @@ const studies=[
 {"slug":"18-releasing","short":"松开的次序","topic":"片材","title":"压到一样平，\n松开以后呢？","lead":"上面是金属条，下面是八页纸。一起弯到 90° 再压平。先撤掉控制整体弯角的力矩，再撤去各段的模具。最后才松开压在纸页上的力。","cue":"上方金属条有塑性变形。下方纸页靠摩擦保持错位。进入完整实验，换成直接松开。","modes":[["一起成形","piece=0"],["撤去总弯矩","t=3&tab=1"],["分步撤模","t=4&tab=2&side"],["直接松开","t=4&mode=1&side"],["松开纸叠","end"]],"default":0,"fact":"21.19°　与　18.42°","caption":"保留层间压力时，分步撤模比直接松开多弯了约 2.77°。","finding":"整体弯矩为零时，局部还在受力。最后撤掉层间压力，纸叠恢复平直，金属留在 33.33°。点击完整实验里的“试试反例”，在四页波形纸上调换左右压力。分步撤模从多弯约 0.26° 变成少弯约 0.15°。","limit":"纸页只发生弹性弯曲与滑动，假设始终贴合。金属按矩形截面理想弹塑性模型计算。压弯、压平和卸载均为准静态的假设实验，未实测这些材料。","next":13,"follow":"换一个对齐点，松开的排序还会反转吗？","csv":"分步卸载.csv"},
 {"slug":"19-vortex-shell","topic":"片材","short":"旋涡与回弹","title":"松手后，\n旋涡能留下多少？","lead":"回到最初那张照片。从平片出发，沿着旋涡压弯，再让模具的作用降到零。左侧对照用纯弹性片，右侧同时记录折角和面内拉压留下的塑性变形。","cue":"切到“弹性对照”看松手后的差别。在完整实验里可以移动分界线，点一条折线追踪角度，或放大伸缩最大的位置。","modes":[["一起成形","compare=1"],["弹性对照","end&compare=1&mat=4"],["看伸缩","t=1&heat&die=1&compare=4"],["侧看回弹","end&side&mat=2&compare=2"]],"default":0,"fact":"83.72%","caption":"原模完全松开后，按原片对应位置的高度投影，留下约八成的原纹起伏。","finding":"原模和校正模都允许折角与面内塑性。换用校正模，全程超限面积的最大值由 2.67% 降到 0.21%，局部最大伸缩却从 18.33% 升到 35.62%。九条路径的 576 个回放区间内，零厚度中面未检出穿插。","limit":"模具通过分布弹簧施力。纯弹性片在卸载时会突然换形，细分步长后发生位置有变化。这里按准静态计算，第 11 轮另行加入惯性。六种金属外观没有各自的实测材料参数。","next":11,"follow":"加上惯性和阻尼，这条折线什么时候反向？","csv":"成形回弹.csv"},
 {"slug":"20-snapback","topic":"片材","short":"撤力的一瞬","title":"起伏为零，\n薄片就平了吗？","lead":"接过上一轮的旋涡。模具已经松开一部分，现在突然撤去余下的力。先看原纹起伏变成零的那一刻，再从侧面看这张片。","cue":"青色与原纹同向，橙色反向。进入完整实验，切到“再等一会”，点“折角过零”再放大看横截面。","modes":[["撤去外力","case=0"],["过零侧视","cross&side"],["局部方向","cross&heat"],["强弱对照","low&heat&compare=3"],["再等一会","long&case=1&mat=2"]],"default":0,"fact":"70.85%","caption":"原纹的高度投影第一次相抵时，其余方向的起伏仍有参考纹样的七成。","finding":"保留部分模具，再单独改变速度阻尼。第 5,809 条边分别在 τ 约为 5.37、8.46 和 14.17 时反向。若只看到 τ = 4，三条都会错过。到 τ = 40，三条折角却都接近 −30°。","limit":"三维薄壳由节点质量、速度阻尼、伸缩和弯曲共同驱动。τ 没有标定为实物秒数。另有同样无阻尼、改用向后欧拉的对照，用来分清计算误差和阻尼。","next":12,"follow":"换成格点链，少记一些信息会漏掉什么？","csv":"撤力轨迹.csv"},
-{"slug":"21-chain-memory","topic":"格点链","short":"多记哪一项","title":"记住上一步，\n还是当前形状？","lead":"从同一条链出发。在“按结果选路”里，左边只在十二步内达标的走法里抽一条，右边从其余走法里抽一条。对这个起点，两类结果的模型概率分别是 34.61% 和 65.39%。","cue":"看第七步，绕同一颗珠转向不同方向。完整实验里可换回随机抽取，也可以更换起点、记录项和预测窗口。","modes":[["按结果选路","seed=7"],["第七步","t=7"],["转动途中","t=6.5"],["随机两次","pair=1"],["同步复现","pair=2"]],"default":0,"fact":"241 / 256","caption":"换 256 种分组，预测十二步内达标时，额外近邻有 241 次同时胜过只记当前和加记上一步。","finding":"先写下检验方法，再按前六珠同形整组留出、平衡加权。只记当前、多记上一步和额外近邻的误差依次为 7.59、7.48、7.30 个百分点。只预测一步，多记上一步在指定的分组里略占优。点“看例外”可复现另 15 种十二步的分组。","limit":"比较的是同一张九珠格点图上的简化记录。完整构象的概率由全图递推求出，其他起点用于校准简表。重复分组不增加独立样本，也不能据此预测真实蛋白质。","next":9,"follow":"同样的终点，改变松开的顺序还有影响吗？","csv":"预测复查.csv"},
-{"slug":"22-free-pages","topic":"折纸","short":"纸边停在哪里","title":"纸弯成同一条弧，\n两端也会一样齐吗？","lead":"两张纸在弯区两头受到等量的压力，中间留空。先看下方放大的纸边。切换到第二条路径，整片弯得一样，边缘却停在了另一个位置。","cue":"放大图以内页作参照，向右为正，单位为毫米。进入实验后可拖动滑块选择一整条历史，或试试把对齐点换到右端。","modes":[["从平片开始","lens&pos=0"],["第一条路径","lens&t=1&pos=0"],["第二条路径","lens&t=1&pos=1"],["左侧稍重","lens&t=1&balance=.001&pressure"],["中部补压","lens&t=1&balance=.001&back=.01&pressure"]],"default":0,"fact":"0.1542 mm","caption":"压到 135°，外页左边缘可从 +0.0827 到 +0.2369 mm。两条路径的储能和累计耗散都相同。","finding":"四页纸压成波形再压平，左端对齐时分步松开比直接松开多留 0.262°，右端对齐时少留 0.150°。放开两端后仍多留 0.114°，同时恢复左右镜像对称。两页纸单调弯成圆弧时，可直接从累计压力达到一半的位置算出纸边范围。","limit":"曲率和受力有唯一解，层间的整体平移可能不唯一。这里采用指定压力、强制贴合和理想干摩擦。换一条加载历史可以改变纸边位置，已经弯好的纸不能据此认定能随意拉动。","next":3,"follow":"回到一整张纸，怎样追踪最初的纸面？","csv":"双页解析.csv"}
+{"slug":"21-chain-memory","topic":"格点链","short":"多记哪一项","title":"记住上一步，\n还是当前形状？","lead":"从同一条链出发。在“按结果选路”里，左边只在十二步内达标的走法里抽一条，右边从其余走法里抽一条。对这个起点，两类结果的模型概率分别是 34.61% 和 65.39%。","cue":"看第七步，绕同一颗珠转向不同方向。完整实验里可换回随机抽取，也可以更换起点、记录项和预测窗口。","modes":[["按结果选路","seed=7"],["第七步","t=7"],["转动途中","t=6.5"],["随机两次","pair=1"],["同步复现","pair=2"]],"default":0,"fact":"241 / 256","caption":"换 256 种分组，预测十二步内达标时，额外近邻有 241 次同时胜过只记当前和加记上一步。","finding":"先写下检验方法，再按前六珠同形整组留出、平衡加权。只记当前、多记上一步和额外近邻的误差依次为 7.59、7.48、7.30 个百分点。只预测一步，多记上一步在指定的分组里略占优。点“看例外”可复现另 15 种十二步的分组。","limit":"比较的是同一张九珠格点图上的简化记录。完整构象的概率由全图递推求出，其他起点用于校准简表。重复分组不增加独立样本，也不能据此预测真实蛋白质。","next":16,"follow":"走出格点，只看两端能辨认短肽的形状吗？","csv":"预测复查.csv"},
+{"slug":"22-free-pages","topic":"折纸","short":"纸边停在哪里","title":"纸弯成同一条弧，\n两端也会一样齐吗？","lead":"两张纸在弯区两头受到等量的压力，中间留空。先看下方放大的纸边。切换到第二条路径，整片弯得一样，边缘却停在了另一个位置。","cue":"放大图以内页作参照，向右为正，单位为毫米。进入实验后可拖动滑块选择一整条历史，或试试把对齐点换到右端。","modes":[["从平片开始","lens&pos=0"],["第一条路径","lens&t=1&pos=0"],["第二条路径","lens&t=1&pos=1"],["左侧稍重","lens&t=1&balance=.001&pressure"],["中部补压","lens&t=1&balance=.001&back=.01&pressure"]],"default":0,"fact":"0.1542 mm","caption":"压到 135°，外页左边缘可从 +0.0827 到 +0.2369 mm。两条路径的储能和累计耗散都相同。","finding":"四页纸压成波形再压平，左端对齐时分步松开比直接松开多留 0.262°，右端对齐时少留 0.150°。放开两端后仍多留 0.114°，同时恢复左右镜像对称。两页纸单调弯成圆弧时，可直接从累计压力达到一半的位置算出纸边范围。","limit":"曲率和受力有唯一解，层间的整体平移可能不唯一。这里采用指定压力、强制贴合和理想干摩擦。换一条加载历史可以改变纸边位置，已经弯好的纸不能据此认定能随意拉动。","next":14,"follow":"同一张纸，为什么能沿相同的折线折出不同形状？","csv":"双页解析.csv"},
+{"slug":"23-pleated-leaf","topic":"折纸","short":"叶脉之间","title":"多折一对，\n就展开得更快吗？","lead":"这两张纸画着一样的折痕。左边沿全部斜线折起，右边每隔一对才折。等中线折到相同角度，换到俯视叠合，再看侧面。","cue":"「多折更慢」固定叶柄的方向，右边只多折了第一对斜线。进入实验可以挑选 256 种折法，也能打印当前两张纸的折痕图。","modes":[["并排展开","lens&labels"],["俯视叠合","lens&labels&view=1&t=0"],["侧面","lens&labels&view=2&t=0"],["多折更慢","lens&labels&pair=2&view=3&mat=1&first=0"],["渐变侧脉","lens&labels&pair=3&view=1&t=0&mat=2"]],"default":0,"fact":"589 / 1,024","caption":"在这组参数下，只多折一对斜线，589 组更早张开到九成，435 组更晚。","finding":"倾角相同的斜线会让 256 种折法在指定方向逐点重合，侧面却大不相同。把斜线的倾角从 50° 逐渐减到 30°，同一半角下，全折和只折中线的叶尖在对齐图上相距纸长的 11.47%。","limit":"折线外的纸面视为无厚度的刚性面片。压折阶段规定角度，松手后用折痕的弹性、阻尼和整张纸的惯量求解。这里的时间没有换算成秒，也没有模拟真实叶片的生长。","next":11,"follow":"如果手是慢慢松开的，薄片何时反向？","csv":"时间汇总.csv","supplement":["A4 纸样","../../assets/23-pleated-leaf/叶形纸-50-255-85.pdf"]},
+null,
+{"slug":"25-cln-trajectory","topic":"短肽","short":"靠近的两端","title":"两端靠近时，\n整条链也折好了吗？","lead":"同一条短肽，左边是 15.4 纳秒，右边是 279.6 纳秒。虚线连接链的两端。旋转画面，看看链从哪里折回。","cue":"「两次达标」标出两段记录的起点，灰线代表晶体参照。「从头播放」每 0.2 纳秒有一帧。进入实验可切换五条轨迹和二十份核磁参照。","modes":[["端距相近","lens&labels"],["球棍","lens&labels&style=2&spin"],["叠合","lens&labels&view=1&spin"],["两次达标","lens&labels&ghost&style=1&a=44&b=393"],["从头播放","lens&labels&play&view=2&style=1&a=0"]],"default":0,"fact":"0.444 / 0.080 nm","caption":"两帧的端距相差约 0.0013 纳米。分别对齐到同一份晶体结构后，十个点到参照的均方根距离却相差约 0.364 纳米。","finding":"第一条模拟记录里，端距和十点偏差首次连续六帧达到各自门槛，起点相隔 69.8 纳秒。改成连续二十六帧，只差 2.2 纳秒。端距很早就短暂达标了。","limit":"采用 shinji iida 发布的 CLN025 教学模拟，按 CC BY 4.0 提取坐标、重绘与比较。实验参照为 PDB 5AWL 与 2RVD。五条记录各 300 纳秒，不能从中估算普遍的蛋白质折叠时间。折带的宽度与转向只为显示。","next":14,"follow":"只看一幅投影，能分辨有哪些折法吗？","csv":"逐帧几何.csv"}
 ];
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search),embed=params.get('embed')==='1';
 const pad=i=>String(i).padStart(2,'0');
-const category=['折纸','片材','格点链'];
+const category=['折纸','片材','格点链','短肽'];
 document.body.classList.toggle('embed',embed);
 let current=-1,view=0,revision=0,loaded=false;
 const topNav=[],entries=[],base='../../assets/';
@@ -167,18 +182,19 @@ for(const topic of category){
  const group=document.createElement('div');group.className='topic';
  const title=document.createElement('b');title.textContent=topic;group.append(title);
  studies.forEach((s,id)=>{
-   if(s.topic!==topic)return;
+   if(!s||s.topic!==topic)return;
    const item=button(s.short,()=>select(id));
    item.dataset.study=id;topNav[id]=item;group.append(item);
  });
  $('nav').append(group);
 }
 studies.forEach((s,id)=>{
+ if(!s)return;
  const e=button('',()=>select(id,undefined,true),'entry');
  for(const [cls,t] of [['over',pad(id)],['name',s.short],['q',s.title.replace('\n','')],['note',s.caption],['go','↗']]){
    const text=document.createElement('span');text.textContent=t;text.className=cls;e.append(text);
  }
- $('entries').append(e);entries.push(e);
+ $('entries').append(e);entries[id]=e;
 });
 $('readme').href=notes('README.md');$('repo').href=notes('研究问题.md');
 function updateView(i,remember=true){
@@ -189,7 +205,7 @@ function updateView(i,remember=true){
  loaded=false;$('loading').hidden=false;
  $('try').href=$('open').href=url;
  const stage=$('stage'),frame=document.createElement('iframe');
- stage.querySelector('footer').hidden=q.split('&').includes('lens');
+ stage.querySelector('footer').hidden=$('open').hidden=q.split('&').includes('lens');
  frame.title=s.short+' · '+name;frame.id='scene';frame.allowFullscreen=true;
  frame.addEventListener('load',()=>{
    if(seq!==revision)return;
@@ -206,7 +222,7 @@ function select(id,i,up=false,remember=true){
  current=id;const s=studies[id];
  document.title=s.short+' · 折叠研究';
  $('tag').textContent=pad(id)+'　/　'+s.topic+'　'+s.short;
- $('stage').classList.toggle('dark',s.topic==='格点链');
+ $('stage').classList.toggle('dark',s.topic==='格点链'||s.topic==='短肽');
  $('question').textContent=s.title;
  for(const key of ['lead','cue','fact','caption','finding','limit'])$(key).textContent=s[key];
  topNav.forEach((n,j)=>n.setAttribute('aria-pressed',j===id));
@@ -229,5 +245,5 @@ function restore(){
 }
 addEventListener('hashchange',()=>{if(/^#s\d+/.test(location.hash))restore()});
 restore();
-window.__foldResearch={get ready(){return loaded},select,updateView,state:()=>({current,view,revision,total:studies.length})};
+window.__foldResearch={get ready(){return loaded},select,updateView,state:()=>({current,view,revision,total:studies.filter(Boolean).length})};
 </script></body></html>
