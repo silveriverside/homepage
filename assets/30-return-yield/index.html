@@ -43,6 +43,24 @@ html.embed.lens #band{height:100%}
 @media(max-width:980px) and (min-width:741px){#presets{grid-column:2}}
 @media(max-width:740px){#presets{padding:7px 0 12px}#presets .grid{margin-top:6px}#presets button{min-height:31px}#presets h2{font-size:17px}}
 @media(max-width:380px){#section .group{gap:2px}#section button{padding:4px 5px;font-size:11px}#section #focus{padding-inline:2px}}
+
+#testBench,.tuned #phase,.tuned #presets{display:none}
+.tuned #testBench{display:block;border-top:none}
+#testBench p{font-size:13px;line-height:1.52}
+#factor{max-width:150px;font-size:14px}
+#testBench .group{gap:6px}
+#testBench .group button{flex:1}
+#drives button,#airJump button,#dist button{padding-inline:7px;font-variant-numeric:tabular-nums}
+#dist{flex-grow:0}
+#testBench output{font-size:15px}
+#testBench .callout{padding:7px 11px;background:#e3ebe5;border-radius:4px}
+#testBench .callout.cross{background:#f5e3cc}
+#headroom{margin:2px 0 3px}#testBench #where{padding:2px 0;min-height:23px;font-size:12px}
+#explore{color:var(--teal);border-color:#aec1b4;background:#e4ede6;text-align:center}
+#starts button:nth-child(4),#starts button:nth-child(5){font-size:13px}
+#starts #explore{grid-column:1/-1;min-height:30px}
+@media(min-width:741px) and (max-width:980px){#testBench{grid-column:1;grid-row:1}.tuned aside section.block:nth-child(4){grid-column:2;border-top:0}}
+@media(max-width:390px){#testBench #dist button{padding-inline:5px}#testBench .group{gap:4px}#factor{font-size:13px}}
 </style></head><body>
 <main>
 <header class="hud">
@@ -62,7 +80,7 @@ html.embed.lens #band{height:100%}
  </section>
 </article>
 <aside class="hud">
- <section class="block" id="presets"><div class="row"><h2>停在关键处</h2><button id="home" class="link">回到开始</button></div><div class="grid" id="starts"><button>中间多出两段</button><button>最后一条窄缝</button><button>两端即将消失</button><button>只换固定角</button></div></section>
+ <section class="block" id="presets"><div class="row"><h2>停在关键处</h2><button id="home" class="link">回到开始</button></div><div class="grid" id="starts"><button>中间多出两段</button><button>最后一条窄缝</button><button>两端即将消失</button><button>只换固定角</button><button id="explore">只改一个参数　·　让中央相接 →</button></div></section>
  <section class="block" id="phase">
    <div class="row"><h2>哪里会屈服？</h2><button class="link" id="method">界限与数据 ↗</button></div>
    <canvas id="map" tabindex="0" aria-label="移动距离和速度阻尼，点击或方向键调整"></canvas>
@@ -71,6 +89,21 @@ html.embed.lens #band{height:100%}
    <label class="row" for="drag">速度阻尼<output id="co"></output></label><input id="drag" type="range" min="0" max="1.5" step=".00001" aria-label="速度阻尼">
    <div id="jumps" class="group"><button>−0.01 mm</button><button>到界限</button><button>+0.01 mm</button></div>
    <p id="margin"></p>
+ </section>
+ <section class="block" id="testBench">
+   <div class="row"><h2>中央会相接吗？</h2><button class="link" id="leaveBench">回到平移实验</button></div>
+   <p>从同一张薄片松手，每次只改一项。先看无阻尼，再添一点阻尼。</p>
+   <div class="row"><select id="factor" aria-label="调整项"><option>面弯曲系数 B</option><option>线铰刚度 k</option><option>弹性极限角 Y</option><option>压折峰值 Q</option><option>面和折痕同比</option></select><output id="factual"></output></div>
+   <div class="row"><label for="delta">相对原值</label><output id="dValue"></output></div>
+   <input type="range" id="delta" min="-2" max="2" step=".01" aria-label="相对原值改变百分数">
+   <div class="group" id="drives"><button>−1%</button><button>原值</button><button>+1%</button><button>到临界</button></div>
+   <div class="row"><span>三道线平移</span><div class="group" id="dist"><button>0</button><button>10.8</button><button>21.6 mm</button></div></div>
+   <label class="row" for="air">速度阻尼<output id="cValue"></output></label>
+   <input type="range" id="air" min="0" max=".007" step=".000001" aria-label="微小速度阻尼">
+   <div class="group" id="airJump"><button>无阻尼</button><button>刚触界</button><button>略高</button></div>
+   <div class="callout"><div class="row"><strong id="result"></strong><button class="link" id="examine">比较五组 ↗</button></div>
+     <p id="headroom"></p><button class="link" id="where">看例子　·　同一阻尼，换三处平移量 →</button>
+   </div>
  </section>
  <section class="block"><div class="row"><h2>沿一条折痕</h2><button id="numbers" class="link">这一刻 ↗</button></div>
    <div id="measures"><div class="pair"><span>经历屈服的弧长</span><b id="length" class="hot"></b></div><div class="pair"><span id="gapName">中间空白</span><b id="gap"></b></div></div>
@@ -85,7 +118,8 @@ html.embed.lens #band{height:100%}
 'use strict';
 const {sin,cos,atan,atan2,asin,sqrt,hypot,PI,abs,max,min,floor,ceil,round,exp}=Math;
 const bound=(x,lo,hi)=>max(lo,min(x,hi)),S=x=>x*x,D=180/PI;
-const stripW=.68,B=.002,kH=.025,cD=.38,limit=PI/6;
+
+const stripW=.68,cD=.38;
 const designs=[{name:'七道折线',q:1.08,b:[.085,.110,.255,.280,.425,.450,.595],h:[[.045,2],[.012,4]],mat:3,i:0,n:7,a:[1,1,1,1,1,1,1],shift:0}];
 const flip=j=>j%2?-1:1;
 function wave(d,u){
@@ -163,9 +197,16 @@ function interpolate(h,a,b,m,n,t){
  return a+(b-a)*t*t*(3-2*t)+h*z*t*(z*m-t*n);
 }
 
+const experimentNames=['面弯曲刚度','线铰刚度','弹性极限角','压到底的折量','面和折痕同比'];
+function coefficients(j=0,percent=0){
+ if(j<0||j>4||abs(percent)>2.00001)throw Error('只核对此次参数范围');
+ const f=1+percent/100;
+ return {B:.002*(j===0||j===4?f:1),kH:.025*(j===1||j===4?f:1),limit:(PI/6)*(j===2?f:1),qTop:1.08*(j===3?f:1)};
+}
+function family({B,kH,limit,qTop}){
 // 此组只移动偶数条折线，旋转条带的有效宽度 x 随之改变。
-const qTop=1.08,hVar=(.045**2+.012**2)*.5,uW=.085;
-function drawn(mm,far){const a=designs[0];return {...a,b:a.b.map((v,j)=>j%2?v+mm/180:v),i:100};}
+const hVar=(.045**2+.012**2)*.5,uW=.085;
+function drawn(mm,far){const a=designs[0];return {...a,q:qTop,b:a.b.map((v,j)=>j%2?v+mm/180:v),i:100};}
 function widthOf(mm,far=false){return .025+(far?21.6-mm:mm)/180}
 function moments(x){const l=3*x+uW;return [l*l*l/3+14*x*x*(.17-x),l*hVar]}
 function analyticM(q,x,L2){
@@ -208,6 +249,10 @@ function contactBands(q){
  if(q>=qTouch)return [];
  if(q<=qAll)return [[0,1]];
  const p=requiredSlope(q);
+ if(q===qCenter){
+   const b=contactBands(qCenter-1e-14);
+   if(b.length===3)return [b[0],[b[1][0],.5],[.5,b[1][1]],b[2]];
+ }
  const bounds=[0,.5];
  // F'/π = .096 cos²(2πu) + .09 cos(2πu) − .048
  for(const sign of [1,-1]){
@@ -368,10 +413,10 @@ const guideM=new Map();
 function axialTable(N=128,R=256){
  const key=N+'_'+R;
  if(guideM.has(key))return guideM.get(key);
- const a=[],l=.25,h=(1.10-l)/R;
- for(let i=-1;i<=R+1;i++)a.push(lengthSpeed(l+i*h,N));
+ const a=[],l=.25,h=(1.10-l)/R,K=ceil((1.102-l)/h);
+ for(let i=-1;i<=K+1;i++)a.push(lengthSpeed(l+i*h,N));
  function value(q){
-   const v=(q-l)/h,i=bound(floor(v),0,R-1),t=v-i;
+   const v=(q-l)/h,i=bound(floor(v),0,K-1),t=v-i;
    const m=a[i],p=a[i+1],b=a[i+2],c=a[i+3];
    return p+t*((b-p)+(1-t)*((2-t)*(2*p-m-b)+(1+t)*(2*b-p-c))/6);
  }
@@ -418,7 +463,7 @@ function atTime(o,t){
 }
 // 层次状态只判定真实越界的区间，触界时给出独立的界限提示。
 const screenTol=3e-8;
-function snapToCut(q){return abs(q-qTouch)<screenTol?qTouch:abs(q-qDip)<screenTol?qDip:q}
+function snapToCut(q){return abs(q-qTouch)<screenTol?qTouch:abs(q-qDip)<screenTol?qDip:abs(q-qCenter)<screenTol?qCenter:q}
 function boundaryAt(g,mm,far=false){
  const u=bound((far?21.6-mm:mm)/.18,0,120),i=min(119,floor(u)),t=u-i;
  function f(k){
@@ -440,6 +485,48 @@ function mapData(N=256,SN=192,V=smoothForce,far=false){
  }
  return data;
 }
+ function room(){return energyTop-smoothForce(qCenter).V}
+ return {B,kH,limit,qTop,uW,pMax,hVar,uDip,pDip,pCenter,qTouch,qDip,qCenter,qAll,qWell,qFree,energyTop,lengthOne,drawn,widthOf,moments,analyticM,lengthSpeed,theta,localCritical,slopeAt,requiredSlope,gauss,integral,contactBands,reverse,forceTable,zeroOf,smoothForce,branch,meet,axialTable,walk,atTime,screenTol,snapToCut,boundaryAt,positionAt,mapData,room};
+}
+const baseModel=family(coefficients());
+const {uW,pMax,hVar,uDip,pDip,pCenter,lengthOne,widthOf,moments,analyticM,lengthSpeed,theta,slopeAt,gauss,integral,zeroOf,branch:baseBranch,axialTable,atTime,screenTol,boundaryAt,positionAt,mapData}=baseModel;
+let {B,kH,limit,qTop,qTouch,qDip,qCenter,qAll,qWell,qFree,energyTop,drawn,localCritical,requiredSlope,contactBands,reverse,forceTable,smoothForce,branch,meet,walk,snapToCut}=baseModel;
+let currentPhysics=baseModel;
+function applyPhysics(F){
+ ({B,kH,limit,qTop,qTouch,qDip,qCenter,qAll,qWell,qFree,energyTop,drawn,localCritical,requiredSlope,contactBands,reverse,forceTable,smoothForce,branch,meet,walk,snapToCut}=F);
+ currentPhysics=F;
+}
+
+// 余量为正，材料能越过中央。余量为负，中央仍有一段空白。
+function central(f){
+ const g=f.reverse(f.qFree);
+ return {q:f.qFree,target:f.qCenter,m:f.room(),delta:f.qCenter-f.qFree,power:g.work,
+   space:g.bands.length>3?(g.bands[2][0]-g.bands[1][1])*180:null,
+   n:g.bands.length,middle:max(0,theta(f.qTop,S(pCenter))-theta(f.qFree,S(pCenter))-2*f.limit)*D};
+}
+function trial(j,p){return central(family(coefficients(j,p)))}
+function thresholdPercent(j){
+ const r=p=>trial(j,p).m;
+ if(r(-2)*r(2)>0)return null;
+ return zeroOf(r,-2,2,35);
+}
+function centerDamping(f,d,N=112,SN=128){
+ if(f.room()<-1e-14)return null;
+ if(f.room()<=1e-14)return 0;
+ const m=f.meet(f.qCenter,N,SN);
+ return m.damp(widthOf(d));
+}
+// 额外材料实验的阻尼很小。扣去零阻尼动能积分漂移，用已知的精确能量差作截距。
+function criticalNear(f,d,N=96,SN=128){
+ const R=f.room();
+ if(R<-1e-13)return null;
+ if(R<=1e-13)return 0;
+ const m=f.meet(f.qCenter,N,SN);m.set(widthOf(d));
+ const err=m.residual(0)-R;
+ return zeroOf(c=>m.residual(c)-err,0,.06,32);
+}
+// 由 sensitivity.cjs 使用 thresholdPercent 重新求根并逐项核对，供快速切换。
+const calibratedCuts=[.5420539803453721,-.5391315960441716,-.3895682220463641,.47476181999081746,null];
 </script>
 <script id="locus" type="application/json">[[0,1.284229704715699,0.20507884374632113],[0.18000000000000002,1.2517247315297482,0.19984536202701975],[0.36000000000000004,1.2206547896332722,0.1948459886594378],[0.5400000000000001,1.1909444075511146,0.19006810403305963],[0.7200000000000001,1.1625212929222926,0.1854996635690327],[0.9,1.1353165124080533,0.1811292185305433],[1.0800000000000003,1.1092645705796258,0.176945921516392],[1.2600000000000002,1.08430341396911,0.17293952077983477],[1.4400000000000002,1.060374380617077,0.16910034656842754],[1.62,1.0374221108220354,0.16541929193027727],[1.8,1.015394431159848,0.1618877898488904],[1.9800000000000002,0.9942422209904862,0.15849778811440274],[2.1600000000000006,0.9739192684168074,0.1552417229855223],[2.3400000000000003,0.9543821209450698,0.15211249242139502],[2.5200000000000005,0.9355899347264085,0.14910342945489674],[2.7,0.9175043252183741,0.14620827611412324],[2.8800000000000003,0.9000892213044835,0.14342115817663625],[3.0600000000000005,0.8833107242813867,0.14073656094700482],[3.24,0.8671369726592957,0.1381493061756487],[3.4200000000000004,0.8515380133618464,0.1356545301862866],[3.6,0.8364856796378035,0.13324766323734138],[3.7800000000000002,0.8219534758048894,0.13092441011559686],[3.9600000000000004,0.8079164687911771,0.12868073193789087],[4.14,0.7943511863419417,0.1265128291256019],[4.320000000000001,0.7812355216789229,0.12441712550099737],[4.5,0.7685486443523359,0.12239025345587606],[4.680000000000001,0.7562709169945947,0.1204290401329331],[4.86,0.744383817664243,0.11853049456163944],[5.040000000000001,0.7328698674658654,0.1166917956915654],[5.220000000000001,0.7217125631231056,0.11491028126391711],[5.4,0.7108963141998856,0.11318343746751225],[5.58,0.7004063846590043,0.11150888932269254],[5.760000000000001,0.6902288384738995,0.10988439174633413],[5.94,0.6803504890125396,0.10830782124565985],[6.120000000000001,0.6707588519321916,0.10677716819867555],[6.3,0.6614421013356377,0.10529052967700636],[6.48,0.6523890289589644,0.10384610277179718],[6.66,0.6435890061717373,0.10244217838584291],[6.840000000000001,0.6350319485851514,0.10107713545761499],[7.0200000000000005,0.6267082830814843,0.09974943558478344],[7.2,0.6186089170879541,0.09845761801790331],[7.38,0.6107252099299103,0.09720029499698057],[7.5600000000000005,0.6030489461151092,0.095976147405338],[7.74,0.5955723104060553,0.09478392071702046],[7.920000000000001,0.5882878645517167,0.0936224212176171],[8.100000000000001,0.5811885255578773,0.09249051247553552],[8.28,0.5742675453856236,0.09138711204917627],[8.46,0.5675184919751928,0.09031118840897534],[8.640000000000002,0.5609352314980924,0.0892617580614683],[8.82,0.5545119117535933,0.08823788286014178],[9,0.5482429466241001,0.08723866748863429],[9.180000000000001,0.5421230015184619,0.08626325710480387],[9.360000000000001,0.5361469797297786,0.08531083513520343],[9.540000000000001,0.5303100096465414,0.08438062120643508],[9.72,0.5246074327577617,0.083471869207699],[9.9,0.5190347923950185,0.08258386547134933],[10.080000000000002,0.5135878231627657,0.08171592706690944],[10.26,0.5082624410086964,0.08086740019808758],[10.440000000000001,0.5030547338916449,0.08003765869688095],[10.620000000000001,0.497960953006384,0.07922610260828833],[10.8,0.49297750452780065,0.07843215685926452],[10.98,0.48810094183960473,0.07765527000555039],[11.16,0.48332795821630725,0.07689491305319507],[11.340000000000002,0.47865537992873897,0.07615057834726713],[11.520000000000001,0.47408015974468753,0.07542177852582199],[11.7,0.46959937079890324,0.074708045532077],[11.88,0.4652102008109864,0.07400892968445305],[12.06,0.46090994662569074,0.07332399879800278],[12.240000000000002,0.45669600905745256,0.07265283735461026],[12.42,0.4525658880192509,0.0719950457199161],[12.6,0.44851717791874535,0.07135023940276142],[12.780000000000001,0.4445475633029332,0.07071804835521789],[12.96,0.44065481473938917,0.07009811631058938],[13.140000000000002,0.4368367849164656,0.06949010015654267],[13.32,0.43309140495097154,0.06889366934223062],[13.5,0.42941668089059704,0.06830850531622445],[13.680000000000001,0.4258106903983503,0.06773430099411826],[13.860000000000001,0.42227157960979866,0.06717076025387314],[14.040000000000001,0.4187975601515177,0.0666175974575367],[14.22,0.4153869063122215,0.06607453699649568],[14.4,0.412037952357025,0.06554131286128495],[14.580000000000002,0.40874908997744797,0.06501766823174648],[14.76,0.4055187658676118,0.06450335508844773],[14.940000000000001,0.40234547942230847,0.06399813384376785],[15.120000000000001,0.3992277805467097,0.0635017729900369],[15.300000000000002,0.39616426757442014,0.0630140487660924],[15.48,0.39315358528534716,0.0625347448394109],[15.66,0.3901944230202048,0.062063652003814695],[15.840000000000002,0.3872855128836932,0.061600567891389346],[16.02,0.3844256280348759,0.0611452966988395],[16.200000000000003,0.3816135810558876,0.06069764892566809],[16.380000000000003,0.3788482223987444,0.06025744112542952],[16.56,0.3761284389035495,0.05982449566846526],[16.740000000000002,0.3734531523850251,0.059398640515553325],[16.92,0.37082131828361753,0.05897970900167593],[17.1,0.36823192437890384,0.05856753962990524],[17.280000000000005,0.36568398955961356,0.058161975874838845],[17.46,0.3631765626501533,0.05776286599444802],[17.64,0.3607087212885176,0.05737006285022517],[17.82,0.3582795708545632,0.056983423736085115],[18,0.3558882434445536,0.05660281021397395],[18.180000000000003,0.35353389689129244,0.05622808795720857],[18.360000000000003,0.3512157138259795,0.055859126600068976],[18.540000000000003,0.34893290078110795,0.05549579959432549],[18.720000000000002,0.34668468733121927,0.05513798407213244],[18.9,0.3444703252706063,0.05478556071392404],[19.080000000000002,0.34228908782512235,0.05443841362279045],[19.26,0.3401402688979829,0.054096430203514956],[19.44,0.3380231823459212,0.05375950104706817],[19.62,0.3359371612859263,0.05342751981942229],[19.8,0.3338815574307432,0.053100383155594955],[19.980000000000004,0.33185574045063504,0.05277799055744481],[20.160000000000004,0.3298590973616342,0.052460244295787106],[20.34,0.32789103193880464,0.052147049316715766],[20.52,0.325950964152355,0.05183831315144971],[20.7,0.32403832962660317,0.05153394582993087],[20.880000000000003,0.32215257911985873,0.05123385979715067],[21.060000000000002,0.32029317802556534,0.050937969834478736],[21.240000000000002,0.31845960589276956,0.05064619298167372],[21.42,0.31665135596421123,0.050358448464237426],[21.6,0.31486793473374064,0.05007465762201946]]</script>
 <script>
@@ -981,23 +1068,34 @@ const plans=[
  {mm:18.0,c:.38,far:true,mat:7,pick:-1,focus:false}
 ];
 const state={...plans[0],...home,t:0,tab:0,loop:false,playing:false,align:false,detail:false,color:true,
-  rate:1,panX:0,panY:0,marker:false,study:0};
+  rate:1,panX:0,panY:0,marker:false,study:0,tuned:false,factor:0,delta:0};
 const speeds=[.25,.5,1,2];
 let engine,track,paper,bbox,live,frame,mesh,graph,chart,lastStamp=0,updated=0,lost=false,dirty=0,drawKey='',solveKey='',mapKey='',traceKey='';
 let statusLine='',lastAngle=0,physical=null;
+const tunings=new Map();
+function cutOf(j){return calibratedCuts[j]}
+function trialOf(j,p,mm){
+ const key=[j,p,mm].join('/');
+ if(tunings.has(key))return tunings.get(key);
+ const F=family(coefficients(j,p)),u={F,crit:criticalNear(F,mm),answer:central(F)};
+ if(tunings.size>12)tunings.delete(tunings.keys().next().value);
+ tunings.set(key,u);return u;
+}
 function solve(){
  const {mm,c,far}=state,x=widthOf(mm,far);
- const key=[mm,c,far].join('/');
+ const key=[mm,c,far,state.tuned,state.factor,state.delta].join('/');
  if(solveKey===key)return;
  const t0=performance.now();
+ const bench=state.tuned?trialOf(state.factor,state.delta,mm):null;
+ applyPhysics(bench?bench.F:baseModel);
  paper=drawn(mm,far);
  const angles=boundaryAt(locus,mm,far);
- track=walk(mm,c,far,160);
+ track=walk(mm,c,far,160,{axial:axialTable()});
  const cuts=angles.map((p,i)=>positionAt(locus,c,i,far));
  bbox=shapeRange(paper,far);solveKey=key;
  const rev=reverse(snapToCut(track.min));
  const gap=gapWidth(rev);
- physical={x,angles,cuts,rev,gap,count:rev.bands.length,atEnd:abs(track.min-qTouch)<=screenTol,atDip:abs(track.min-qDip)<=screenTol,ms:performance.now()-t0};
+ physical={x,angles:bench?null:angles,cuts:bench?[null,null]:cuts,bench,rev,gap,count:rev.bands.length,atEnd:abs(track.min-qTouch)<=screenTol,atDip:abs(track.min-qDip)<=screenTol,ms:performance.now()-t0};
  // 播放中触界的一瞬按等号处理。当前不可分辨的极短段按本页精度并入触界读数。
  if(physical.atEnd)track.first=track.t;
  if(physical.atDip)track.inside=track.t;
@@ -1010,7 +1108,7 @@ function moment(){
  const q=t<0?qTop:snapToCut(now.q),rev=reverse(q),bands=rev.bands;
  const end=bands.length?bands[0][1]:0;
  const marker=(state.pick>=0?state.pick/180:-1);
- const segments=[end,bands[1]&&bands.length===4?bands[1][0]:-1,bands.length===4?bands[1][1]:-1,marker];
+ const segments=[end,bands.length>=3?bands[1][0]:-1,bands.length===3?1:bands.length===4?bands[1][1]:-1,marker];
  const phase=t<0?'压折中':t<=1e-8?'松手':t>track.t-1e-7?'首次回转':'回程中';
  const width=gapWidth(rev);
  const rawQ=t<0?now.q:q;
@@ -1097,9 +1195,9 @@ function coordinates(){
  const left=(state.align?'展开图':sides[+state.far]+'固定')+(tiny?'':'　移动 '+fmt(state.mm,3)+' mm');
  const right=state.align?'保留屈服标记':phase+'　τ '+fmt(state.t,3);
  title(left,p,p+4,teal,small?12:14);title(right,W-p,p+4,ink,small?12:14,'right');
- const liveLabel=state.t<0?'沿七条曲线压折':rev.bands.length?rev.bands.length+' 段　'+pLen(rev.fraction):abs(live.q-qTouch)<=1e-8?'恰好触界':'未反向屈服';
+ const liveLabel=state.t<0?'沿七条曲线压折':rev.bands.length===4&&live.width===0?'中央触界':rev.bands.length?rev.bands.length+' 段　'+pLen(rev.fraction):abs(live.q-qTouch)<=1e-8?'恰好触界':'未反向屈服';
  title(liveLabel,p,H-p-4,rev.bands.length?rust:teal,small?12:15);
- const other=(tiny?'c ':'阻尼 ')+fmt(state.c,3)+(tiny?'':'　折量 '+fmt(live.q,4));
+ const other=(tiny?'c ':'阻尼 ')+fmt(state.c,state.tuned?6:3)+(tiny?'':'　折量 '+fmt(live.q,4));
  title(other,W-p,H-p-4,ink,small?12:14,'right');
 }
 
@@ -1144,21 +1242,31 @@ function profile(){
  const yLabel=mode===0?'反向屈服界限 q':mode===1?'新增永久折角 / °':'松手后的折量 q';
  const at=state.pick>=0?state.pick:90,zoom=state.focus&&!isTime;
  const anchor=zoom?(state.pick>=0?(at<=21?0:at>=159?180:90):90):90;
- const half=physical.gap?bound(ceil(physical.gap*.75/3)*3,9,54):45;
+ const half=state.tuned?bound(ceil((physical.gap??0)*.75/3)*3,9,54):physical.gap?bound(ceil(physical.gap*.75/3)*3,9,54):45;
  const left=zoom?anchor===0?0:anchor===180?174:90-half:0,right=zoom?anchor===0?6:anchor===180?180:90+half:180;
  const x=u=>l+(r-l)*(u-left)/(right-left);
  const middleZoom=half>9;
  const O=state.t<0?0:state.t,P=live.q,yr=mode===0?(zoom?(anchor===90?middleZoom?[.315,.331]:[.31686,.31888]:[.378,.3867]):[.305,.395]):mode===1?(zoom&&anchor===90?(middleZoom?[0,1.5]:[0,.22]):[0,8.1]):[.24,1.13];
+ const dh=!zoom?0:anchor===90?qCenter-baseModel.qCenter:qTouch-baseModel.qTouch;
+ if(state.tuned&&mode===0){
+   if(!zoom)yr.splice(0,2,.291,.405);
+   else if(anchor===90&&half===9)yr.splice(0,2,.31644+dh,.31865+dh);
+   else {yr[0]+=dh;yr[1]+=dh}
+ }
  const y=v=>b-(v-yr[0])*mh/(yr[1]-yr[0]);
  graph={l,r,t,b,x,y,left,right,measure:z=>bound(left+(z-l)/(r-l)*(right-left),left,right)};
  const ticks=mode===0?(zoom?(anchor===90?middleZoom?[.317,.321,.325,.329]:[.317,.3178,.3186]:[.38,.382,.384,.386]):[.31,.33,.35,.37,.39]):mode===1?(yr[1]<1?[0,.1,.2]:yr[1]<2?[0,.5,1,1.5]:[0,2,4,6,8]):[.3,.5,.7,.9,1.1];
- const read=isTime?'τ '+fmt(O,3):state.pick>=0?fmt(at,2)+' mm　'+(mode===0?fmt(localCritical(S(slopeAt(at/180))),5):fmt(live.rise*D,3)+'°'):zoom?'中央间隙':'原纸位置 / mm';
+ if(state.tuned&&mode===0){
+   if(!zoom)ticks.splice(0,5,.30,.32,.34,.36,.38,.40);
+   else for(let i=0;i<ticks.length;i++)ticks[i]+=dh;
+ }
+ const read=isTime?'τ '+fmt(O,3):state.pick>=0?fmt(at,2)+' mm　'+(mode===0?fmt(localCritical(S(slopeAt(at/180))),5):fmt(live.rise*D,3)+'°'):zoom?'中央位置':'原纸位置 / mm';
  const textSize=tiny?10:small?11:12;
  txt(c,yLabel,5,t*.42,ink,textSize,'left',true);txt(c,read,W-3,t*.42,quiet,textSize,'right');
  const ystep=H<106&&ticks.length>=4?2:1;
  for(let i=0;i<ticks.length;i+=ystep){
    const v=ticks[i];line(c,[l,y(v)],[r,y(v)],'#53605428');
-   const digits=zoom&&mode===0?(middleZoom?3:4):mode===0?2:1;
+   const digits=zoom&&mode===0?(middleZoom&&!state.tuned?3:4):mode===0?2:1;
    txt(c,fmt(v,digits),l-4,y(v),quiet,small?9.6:10.5,'right');
  }
  const divisions=isTime?4:small?4:6;
@@ -1196,6 +1304,11 @@ function profile(){
        if(!zoom)txt(c,'此刻 q '+fmt(P,4)+' ↑',W*.5,t+7,quiet,11,'center');
      }else line(c,[l,y(P)],[r,y(P)],'#7c492d',1.25,[5,4]);
    }
+   if(state.tuned&&anchor===90&&zoom&&data.length>=3&&!live.width){
+     const mid=x(90),s=data.length===3?'中央已屈服':'刚触界';
+     c.fillStyle='rgba(253,252,246,.89)';c.fillRect(mid-42,t+4,84,17);
+     txt(c,s,mid,t+12,rust,textSize,'center',true);
+   }
    if(live.width&&anchor===90&&zoom){
      const ca=x(180*data[1][1]),cb=x(180*data[2][0]);
      if(ca>=l&&cb<=r){
@@ -1228,6 +1341,8 @@ function update(){
  const key=solveKey;
  if(traceKey!==key){
    traceKey=key;
+   if(state.tuned)paintBench();
+   else{
    el('move').value=mm;el('drag').value=c;
    set('mm',fmt(mm,4)+' mm');set('co',fmt(c,5));
    set('far','换到'+sides[1-Number(far)]);
@@ -1238,6 +1353,7 @@ function update(){
    let text=link?name+'在 '+fmt(link[1],4)+' mm 触界。平移量'+sign+'时，'+name+'有一部分发生反向屈服。':c>angles[0]?'当前阻尼下，全程没有新增的塑性折角。':'当前阻尼下，所有平移量的段数都相同。';
    set('margin',text+'　这里的两条阻尼界限为 '+fmt(angles[1],5)+' 和 '+fmt(angles[0],5)+'。');
    for(const [i,b]of [...el('jumps').children].entries())b.disabled=!link||link[1]+(i-1)*.01<0||link[1]+(i-1)*.01>21.6;
+   }
    const stops=stopList();
    for(const [i,b]of [...el('jumpList').children].entries())b.disabled=stops[i]==null;
    [...el('starts').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===state.study));
@@ -1249,14 +1365,16 @@ function update(){
  set('play',state.playing?'暂停':t>track.t-1e-7?'重播':'播放');
  set('length',fmt(rev.length*180,3)+' mm');
  const cnt=rev.bands.length;
- const metric=cnt===4?'两内段间隔投影':cnt===2?'每端长边投影':'距两端界限 Δq';
+ const metric=cnt===3?'正中新增永久角':cnt===4?'两内段间隔投影':cnt===2?'每端长边投影':'距两端界限 Δq';
  set('gapName',metric);
- set('gap',t<0?'—':cnt===4?fmt(width)+' mm':cnt===2?fmt(180*live.end,3)+' mm':signed(live.q-qTouch,6));
+ set('gap',t<0?'—':cnt===3?fmt((theta(qTop,S(pCenter))-theta(live.low,S(pCenter))-2*limit)*D,5)+'°':cnt===4?fmt(width)+' mm':cnt===2?fmt(180*live.end,3)+' mm':signed(live.q-qTouch,6));
  let remark;
- if(t<0)remark='沿同一组曲线压至折量 1.08。原纸的长度保持不变。松手后再统计反方向新增的永久折角。';
+ if(t<0)remark='沿同一组曲线压至折量 '+fmt(qTop,4)+'。原纸的长度保持不变。松手后再统计反方向新增的永久折角。';
  else if(abs(live.q-qTouch)<1e-10)remark='此刻两端刚好触到界限。只有继续回落，才会出现有长度的橙色弧段。';
  else if(abs(live.q-qDip)<1e-10)remark='两处内部极值刚好触界。两端已经出现橙色，但内部还没有新增的屈服弧长。';
  else if(!cnt)remark=track.first==null?'这次没有越界。此处的零只指回程没有新增的塑性变形，压折时留下的永久转角仍在。':'折量还在回落。先触界的是折痕的两个端点。可以跳至两端触界，继续慢放。';
+ else if(cnt===3)remark='中央新增了永久折角。内侧的两段连成了一段，另外两处空白仍在。';
+ else if(cnt===4&&width===0)remark='两侧都越过了界限。正中这一点刚触界，还没有新增永久角。';
  else if(cnt===4)remark=(c===0&&t>=track.t-1e-7?'即使完全不加阻尼，':'')+ (state.focus&&state.tab!==2?'中间仍有一条空白。图中细线标出沿纸长方向的距离。':'中间仍有一条空白。放大折痕中部，量两段橙线之间沿纸长方向的距离。');
  else if(physical.atDip&&t>=track.t-1e-7)remark='内段刚好触界。向更低的阻尼移动一点，就有两段新的橙线。';
  else remark='只有长边两端屈服。'+(track.inside!=null?'折量继续回落时，中间还会添两段。':'橙线按原纸位置显示。点「展开看」检查每一道折痕。');
@@ -1297,7 +1415,12 @@ function jump(i){const at=stopList()[i];if(at!=null)seek(at)}
 function configure(p={}){
  const old=solveKey,rem=track&&track.t-state.t<1e-7;
  Object.assign(state,p);
- state.mm=bound(state.mm,0,21.6);state.c=bound(state.c,0,1.5);
+ if(state.tuned){
+   state.factor=round(bound(state.factor,0,4));state.delta=bound(state.delta,-2,2);
+   state.far=false;state.mm=10.8*bound(round(state.mm/10.8),0,2);
+ }else{state.factor=0;state.delta=0}
+ document.documentElement.classList.toggle('tuned',state.tuned);
+ state.mm=bound(state.mm,0,21.6);state.c=bound(state.c,0,state.tuned?.007:1.5);
  state.zoom=bound(state.zoom,.35,7);
  solve();
  if(p.t==='end'||!('t' in p)&&(rem||!old))state.t=track.t;
@@ -1306,7 +1429,7 @@ function configure(p={}){
  queue();
 }
 function preset(i){
- configure({...home,...plans[i],detail:i===2,study:i,t:'end',playing:false,color:true,align:false,tab:0});
+ configure({...home,...plans[i],tuned:false,detail:i===2,study:i,t:'end',playing:false,color:true,align:false,tab:0});
 }
 function change(p){configure({study:-1,playing:false,t:'end',...p})}
 function show(title,body){
@@ -1317,13 +1440,15 @@ function show(title,body){
 }
 function guide(){
  show('看懂这张薄片',
- '<h3>先看它怎样松开</h3><p>按重播，看平片沿七条弯线折起。松手瞬间速度为零。回程还有导向，第一道或最后一道纸带的方向固定。折痕各处的弹性角极限取 30°。压折已经留下永久转角。这里的橙色只记松手后，反方向又产生塑性变形的部分。页面在首次回转时停住。</p>'+
+ '<h3>先看它怎样松开</h3><p>按重播，看平片沿七条弯线折起。松手瞬间速度为零。回程还有导向，第一道或最后一道纸带的方向固定。基准实验把弹性极限角设为 30°。压折已经留下永久转角。这里的橙色只记松手后，反方向又产生塑性变形的部分。页面在首次回转时停住。</p>'+
  '<h3>读两条界限</h3><p>在右图点选平移量与阻尼，也可用下面的滑杆。纵向按阻尼的平方根排刻度，横向按长边 180 mm 换算。青绿色区域为四段，赭色为两段，灰色为零段。选中一个阻尼后，如果存在对应的临界位置，可以直接跳到界限，再向两侧各移 0.01 mm。</p>'+
  '<h3>定位到一处材料</h3><p>选择屈服位置，图中的曲线是每个位置的折量界限。回程折量降过曲线的区域会增加永久折角。虚线是此刻的折量。点曲线或点三维薄片，读原纸长边位置。白色细线指向同一截面。按「近看」让镜头跟随截面。靠近端点时标出该端投影长度。按「展开看」只改变显示，保持已经记录的塑性区间。点空白清除选择。</p>'+
+ '<h3>让中央相接</h3><p>在参数实验中，先归零阻尼，对比五种变化。「到临界」调节所选参数并取消阻尼，让中央刚好触界。再令中央能越过界限，按「刚触界」找回足以抵消能量余量的阻尼。结果卡显示首次回转的状态，片材、曲线和下方读数跟随当前帧。</p>'+
  '<h3>时间和材料</h3><p>长边记为 1。按 τ = −4 至 0 的规定行程压折，然后按全片惯量、线铰弹塑性、带面弯曲和黏性阻尼积分。为方便看清，松手和屈服前后改变播放倍率。拖动折量图可按模型时间等距定位。空格播放，方向键前后一步，F 展开，R 复位视角。材料菜单只控制光泽、颜色和纹路。</p>'+
  '<p>忽略厚度、重力、起皱、工具碰撞和折痕宽度。这里的速度、能量和阻尼没有实测标定。<a href="NOTES.md" target="_blank" rel="noopener">推导与复核 ↗</a></p>');
 }
 function dataDialog(){
+ if(state.tuned)return tableBench();
  const a=physical.angles;
  const row=m=>{const f=boundaryAt(locus,m,state.far);return '<tr><td>'+fmt(m,4)+'</td><td>'+fmt(f[1],7)+'</td><td>'+fmt(f[0],7)+'</td></tr>'};
  show('两条界限　'+sides[+state.far]+'固定',
@@ -1349,9 +1474,67 @@ function numbers(){
  row('动能',k?'—':energyText(live.K),'0')+row('阻尼耗散',k?'—':energyText(live.D),energyText(track.D))+
  row('广义质量',k?'—':energyText(live.M),energyText(track.rows.at(-1).M))+'</table></div>'+
  '<h3>此刻的屈服段</h3><p>'+(l.bands.length?l.bands.map(([a,b])=>fmt(180*a,4)+' 至 '+fmt(180*b,4)+' mm').join('<br>'):'还没有越界的弧段。')+'</p>'+
- '<p>以上区间按原纸长边投影定位。回程起点储能 '+fmt(energyTop,8)+'。计算步的最大能量差 '+energyText(track.err)+'。<a href="第一次回转.csv" download>172 组条件 ↗</a></p>');
+ '<p>以上区间按原纸长边投影定位。回程起点储能 '+fmt(energyTop,8)+'。计算步的最大能量差 '+energyText(track.err)+'。'+(state.tuned?'<a href="材料参数试算.csv" download>2,005 组试算 ↗</a>':'<a href="第一次回转.csv" download>172 组条件 ↗</a>')+'</p>');
 }
 
+const varies=[1,-1,-1,1,1];
+function startTrial(i=0,p=varies[i]){
+ change({...home,...plans[1],tuned:true,factor:i,delta:p,detail:true,study:-1,tab:0,t:'end',playing:false,color:true,align:false});
+}
+function paintBench(){
+ const {factor:j,delta:p,c,mm}=state,{bench,count,gap}=physical,{crit,answer}=bench,cut=cutOf(j);
+ const touch=abs(track.min-qCenter)<=screenTol,connected=count===3;
+ el('factor').selectedIndex=j;
+ set('factual',[fmt(B,7),fmt(kH,7),fmt(limit*D,5)+'°',fmt(qTop,6),'× '+fmt(1+p/100,5)][j]);
+ set('dValue',signed(p,5)+'%');el('delta').value=p;
+ set('cValue',fmt(c,7));el('air').value=c;
+ [...el('drives').children].forEach((b,i)=>{
+   if(i===3)b.disabled=cut==null;
+   b.setAttribute('aria-pressed',i===3?(cut!=null&&abs(cut-p)<1e-7&&c===0):abs(p-(i-1))<1e-8);
+ });
+ [...el('dist').children].forEach((b,i)=>b.setAttribute('aria-pressed',abs(mm-10.8*i)<1e-7));
+ [...el('airJump').children].forEach((b,i)=>{
+   b.disabled=i>0&&(crit==null||crit===0&&i===1);
+   b.setAttribute('aria-pressed',i===0?c===0:i===1?(crit>0&&touch):crit!=null&&abs(c-crit-.00004)<1e-10);
+ });
+ el('result').parentElement.parentElement.classList.toggle('cross',connected);
+ set('result',connected?'回转时已相接':touch?'回转时中央触界':'回转时相隔 '+fmt(gap,3)+' mm');
+ const example=j===0&&p===1&&abs(c-.00046)<1e-9;
+ set('where',example?'下一处　·　移到 '+(mm===0?'10.8':mm<20?'21.6':'0')+' mm →':'看例子　·　同一阻尼，换三处平移量 →');
+ const first=example?'只动折痕，面弯曲系数仍为原来的 101%。':cut!=null?'无阻尼时，'+signed(cut,4)+'% 刚好触界。':'两种刚度同比变化，零阻尼下的间隔不变。';
+ const second=crit==null?'当前改变量下，即使没有阻尼也够不到中央。':crit===0?'再加一点阻尼，中央会重新分开。':'这次的临界阻尼约为 '+fmt(crit,7)+'。更低时中央将相接。';
+ set('headroom',first+second);
+}
+function tableBench(){
+ const {bench}=physical,{answer:s,crit}=bench;
+ const body=experimentNames.map((key,j)=>{
+  const v=cutOf(j),which=v==null?'不相接':v>0?'增大':'减小';
+  return '<tr><td>'+key+'</td><td>'+(v==null?'无':signed(v,5)+'%')+'</td><td>'+which+'</td></tr>';
+ }).join('');
+ const near=(t)=>fmt(t,8);
+ show('只改一项，中央会相接吗？',
+ '<p>近角固定，其他量取原始值。各项在原值上下 2% 内变化。无阻尼时的临界值与平移量无关。过了临界值以后，正中才出现新增永久角。</p>'+
+ '<div class="wide"><table><tr><th>所选参数</th><th>无阻尼临界值</th><th>相接方向</th></tr>'+body+'</table></div>'+
+ '<h3>这次的薄片</h3><p>面弯曲系数 B = '+fmt(B,8)+'，线铰刚度 k = '+fmt(kH,8)+'，弹性极限角 Y = '+fmt(limit*D,5)+'°，压折峰值 Q = '+fmt(qTop,6)+'。回程从静止开始。</p>'+
+ '<p>中央折量界限 '+near(qCenter)+'，无阻尼回转 '+near(s.q)+'，当前阻尼下回转 '+near(track.min)+'。回转折量越低，越容易越过中央。</p>'+
+ '<p>最初能量减去到达中央界限时的储能与新增塑性功，余量为 '+signed(s.m*1e6,5)+' × 10⁻⁶。余量为正，才可能加上阻尼后仍然越过中央。这里把负值当作到达中央还欠的能量。'+(crit>0?'当前平移量下，临界阻尼为 '+fmt(crit,8)+'。':'')+'</p>'+
+ '<p>阻尼临界值由两条动能曲线相接得到。回放用逐时积分，折量差不超过 3 × 10⁻⁸ 时显示触界。此刻正中这一点不增加永久角。</p>'+
+ '<p><a href="材料参数试算.csv" download>2,005 个参数点</a>　·　<a href="中央能量复核.csv" download>能量与时间</a>　·　<a href="恢复阻尼.csv" download>重加阻尼</a></p>');
+}
+function bindBench(){
+ const group=(id,act)=>[...el(id).children].forEach((b,i)=>b.onclick=()=>act(i));
+ el('leaveBench').onclick=()=>preset(1);
+ el('examine').onclick=tableBench;
+ el('where').onclick=()=>{
+   change({mm:state.factor===0&&state.delta===1&&abs(state.c-.00046)<1e-9?(state.mm+10.8>21.61?0:state.mm+10.8):0,c:.00046,factor:0,delta:1,pick:90,tab:0,focus:true,color:true});
+ };
+ el('factor').onchange=()=>{const j=el('factor').selectedIndex;change({factor:j,delta:varies[j],c:0})};
+ el('delta').oninput=e=>change({delta:+e.target.value});
+ el('air').oninput=e=>change({c:+e.target.value});
+ group('drives',i=>change(i===3?{delta:cutOf(state.factor),c:0}:{delta:i-1}));
+ group('dist',i=>change({mm:i*10.8}));
+ group('airJump',i=>change({c:i===0?0:physical.bench.crit+(i===1?0:.00004)}));
+}
 // 选中三角形时将屏幕坐标用透视权重还原为材料坐标。
 function labelAt(px,py){
  let best=-Infinity,u=-1;
@@ -1455,7 +1638,7 @@ function bind(){
  };
  const group=(n,fn)=>[...el(n).children].forEach((e,i)=>e.onclick=()=>fn(i));
  group('jumpList',jump);group('starts',i=>{
-   preset(i);if(!embed&&stage.getBoundingClientRect().top<0)stage.scrollIntoView({block:'start',behavior:reduced?'instant':'smooth'});
+   if(i===4)startTrial();else preset(i);if(!embed&&stage.getBoundingClientRect().top<0)stage.scrollIntoView({block:'start',behavior:reduced?'instant':'smooth'});
  });
  group('plots',i=>configure({tab:i}));
  group('jumps',i=>{
@@ -1464,7 +1647,7 @@ function bind(){
    change({mm:limit[1]+(i-1)*.01,tab:0,focus:outer,detail:outer,align:false,pick:outer?0:180*uDip});
  });
  el('help').onclick=guide;el('method').onclick=dataDialog;el('numbers').onclick=numbers;el('close').onclick=()=>el('dialog').close();
- pointerInput();
+ pointerInput();bindBench();
  addEventListener('keydown',e=>{
    if(e.ctrlKey||e.metaKey||e.altKey||el('dialog').open||e.target.closest('select,input,button'))return;
    if(e.code==='Space'){e.preventDefault();play(!state.playing)}
@@ -1488,15 +1671,21 @@ function start(){
     detail:qs.has('close')||j===2,mat:round(read('mat',p.mat,0,7)),loop:qs.has('loop'),align:qs.has('plain'),color:!qs.has('bare'),
     t:qs.has('t')?read('t',0,-4,2.5):playing?-4:'end',playing,focus:p.focus||qs.has('focus')};
  if(qs.has('critical'))opts.mm=positionAt(locus,opts.c,0,opts.far)??positionAt(locus,opts.c,1,opts.far)??opts.mm;
+ if(qs.has('tune')){
+   const k=round(read('tune',0,0,4)),m=10.8*round(read('mm',10.8,0,21.6)/10.8);
+   Object.assign(opts,{tuned:true,study:-1,factor:k,delta:read('delta',varies[k],-2,2),mm:m,c:read('c',0,0,.007),
+      far:false,mat:round(read('mat',4,0,7)),pick:read('point',90,-1,180),focus:!qs.has('full')});
+   if(qs.has('critical'))opts.c=trialOf(k,opts.delta,m).crit??0;
+ }
  bind();configure(opts);render();el('warning').hidden=true;
 }
 try{start()}catch(e){set('warning',e.message);throw e}
 window.__returnYield={
- get ready(){return updated>0&&!lost},play,seek,jump,configure,preset,
- geometry:()=>mesh.g,limits:mm=>boundaryAt(locus,mm,state.far),
+ get ready(){return updated>0&&!lost},play,seek,jump,configure,preset,startTrial,
+ geometry:()=>mesh.g,limits:mm=>state.tuned?null:boundaryAt(locus,mm,state.far),
  state:()=>({...state,updated,gl:engine.error(),q:live.q,phase:live.phase,count:live.rev.bands.length,length:live.rev.length,
    bands:live.rev.bands,gap:live.width,added:live.rev.work,first:track.first,inside:track.inside,min:track.min,end:track.t,angles:physical.angles,
-   cuts:physical.cuts,peak:track.peak,ms:physical.ms,err:track.err,fit:frame.fit,focusMm:state.pick,anchor:frame.screen(...mesh.anchor),
+   qCenter,qTop,room:physical.bench?.answer.m,crit:physical.bench?.crit,cut:state.tuned?cutOf(state.factor):null,rise:live.rise,segments:live.segments,cuts:physical.cuts,peak:track.peak,ms:physical.ms,err:track.err,fit:frame.fit,focusMm:state.pick,anchor:frame.screen(...mesh.anchor),
    center:frame.screen(...atRail(mesh,.5)),left:frame.screen(...atRail(mesh,0))}),
  sample:t=>atTime(track,t),screen:u=>frame.screen(...atRail(mesh,u))
 };

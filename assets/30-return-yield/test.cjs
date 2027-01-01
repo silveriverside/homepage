@@ -17,9 +17,9 @@ async function read(p){
  const s=await p.evaluate(()=>window.__returnYield.state());
  assert.equal(s.gl,0);assert.ok(s.err<2e-8);
  assert.ok(s.t>=-4&&s.t<=s.end+1e-8);
- assert.ok(s.q>=-.0001&&s.q<=1.080001);
+ assert.ok(s.q>=-.0001&&s.q<=s.qTop+.000001);
  if(s.t>=0)assert.ok(s.q>=s.min-4e-8);
- assert.ok([0,2,4].includes(s.count));
+ assert.ok([0,2,3,4].includes(s.count));
  return s;
 }
 async function shot(p,id,full=false){
@@ -34,6 +34,57 @@ async function shot(p,id,full=false){
 (async()=>{
  const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
  try{
+ {
+ const t=await open(b,1440,900,'case=1&paused');
+ const go=(id,i=0)=>t.locator('#'+id+' button').nth(i).click();
+ await t.click('#explore');let z=await shot(t,'tune');
+ assert.ok(z.tuned&&z.count===3&&z.rise>0);
+ near(z.crit,.00042300727,3e-8);near(z.cut,.54205398);
+ await go('drives',1);z=await shot(t,'tune-base');assert.equal(z.count,4);near(z.gap,3.86786659,.0002);
+ await go('drives',3);z=await shot(t,'tune-zero');near(z.gap,0);assert.equal(z.rise,0);
+ await go('drives',2);await go('airJump',1);z=await shot(t,'tune-crit');near(z.gap,0);near(z.c,z.crit,1e-10);
+ await go('airJump',2);z=await shot(t,'tune-loss');assert.ok(z.gap>.4);
+ await go('dist',0);z=await shot(t,'tune-change');assert.equal(z.count,3);
+ await go('dist',2);z=await shot(t,'tune-far');assert.equal(z.count,4);
+ for(const [d,n]of [[0,3],[10.8,4],[21.6,4]]){
+   await t.click('#where');z=await shot(t,'tune-u'+n+'-'+Math.round(d));
+   assert.equal(z.count,n);near(z.mm,d);near(z.c,.00046,1e-9);
+ }
+ await t.click('#examine');await shot(t,'tune-table');await t.click('#close');
+ for(let i=1;i<5;i++){
+   await t.selectOption('#factor',{index:i});z=await shot(t,'tune-factor-'+i);
+   assert.equal(z.factor,i);assert.equal(z.count,i===4?4:3);
+   if(i===4){assert.equal(z.cut,null);near(z.gap,3.86786659,.001)}
+   else{assert.ok(z.crit>0);await go('drives',3);z=await shot(t,'tune-limit-'+i);near(z.gap,0);near(z.q,z.qCenter,1e-7)}
+ }
+ await t.selectOption('#factor',{index:3});
+ const maxDiff=await t.evaluate(async()=>{
+   const api=__returnYield;
+   let err=0,n=0;
+   for(let k=0;k<5;k++)for(const v of [-2,2]){
+     api.configure({factor:k,delta:v,c:0,t:'end'});
+     await new Promise(r=>requestAnimationFrame(r));
+     const s=api.state();
+     if(s.gl||s.count!==((v>0?[0,3]:[1,2]).includes(k)?3:4))throw Error('越界判断 '+[k,v,s.count]);
+     if(s.crit!=null){
+       api.configure({c:s.crit,t:'end'});await new Promise(r=>requestAnimationFrame(r));
+       const p=api.state();err=Math.max(err,Math.abs(p.min-p.qCenter));n++;
+       if(p.gap!==0)throw Error('未触界 '+[k,v,p.gap]);
+     }
+   }
+   return [n,err]
+ });
+ console.log('两端点',maxDiff);assert.equal(maxDiff[0],4);assert.ok(maxDiff[1]<3e-8);
+ await t.click('#leaveBench');z=await shot(t,'tune-reset');assert.ok(!z.tuned);near(z.gap,3.86786659,.0002);await t.close();
+ const m=await open(b,375,764,'tune=2&delta=-1&close&paused',true);z=await shot(m,'tune-phone',true);assert.equal(z.count,3);
+ await m.tap('#airJump button:nth-child(2)');z=await shot(m,'tune-phone-cut',true);near(z.gap,0);
+ for(const w of [320,775,992,1280]){
+  await m.setViewportSize({width:w,height:794});await shot(m,'tune-width-'+w,true);
+ }
+ await m.close();
+ const e=await open(b,750,490,'embed=1&tune=0&delta=1&close&lens&labels&paused');z=await shot(e,'tune-embed');assert.equal(z.count,3);
+ assert.ok(!await e.locator('#testBench').isVisible());await e.close();
+}
  const p=await open(b,1440,900,'paused');
  const ctrl=id=>p.click('#'+id),group=(id,i)=>p.locator('#'+id+' button').nth(i).click();
  const preset=i=>group('starts',i),event=i=>group('jumpList',i),bound=i=>group('jumps',i);

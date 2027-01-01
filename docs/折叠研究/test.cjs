@@ -77,14 +77,27 @@ function snap(p,name,fullPage=false){
 })(b);
    const p=await page(b,1432,896,'study=03');await check(p,3,0);await snap(p,'paper');await snap(p,'all',true);
    const ids=await p.evaluate(()=>studies.map((s,i)=>s?[i,s.default,s.modes.length]:null).filter(Boolean));
-   for(const [i,d,n] of ids){
+   const wanted=process.argv.find(v=>v.startsWith('--study='));
+   const sample=wanted?ids.filter(row=>row[0]===+wanted.split('=')[1]):ids;
+   assert.ok(sample.length,'找不到指定的研究');
+   for(const [i,d,n] of sample){
      await p.click('[data-study="'+i+'"]');await check(p,i,d);
      if(i!==0&&i!==3)await snap(p,'experiment-'+i);
      if(full)for(let m=0;m<n;m++){
        if(m===d)continue;
        await p.locator('#views button').nth(m).click();await check(p,i,m);
+       if(wanted)await snap(p,'experiment-'+i+'-mode-'+m);
      }
      console.log(i,full?n:1,'画面核对完毕');
+   }
+   if(wanted){
+     const [id,d,n]=sample[0];await p.reload();await check(p,id,full&&n>1?(d===n-1?n-2:n-1):d);await p.close();
+     const phone=await page(b,360,740,'study='+id);await check(phone,id,d);
+     if(full)for(let k=0;k<n;k++){
+       if(k===d)continue;
+       await phone.locator('#views button').nth(k).tap();await check(phone,id,k);await snap(phone,'short-'+id+'-'+k);
+     }
+     await phone.close();assert.deepEqual(errors,[]);console.log(online?'线上':'离线','指定实验的桌面、窄屏、触控及复载通过');return;
    }
    await p.click('#entries .entry:nth-child(4)');await check(p,3,0);
    await p.click('#follow');await check(p,1,0);
