@@ -4,6 +4,8 @@ import * as T from 'three';
 import { smooth, V } from '../../lib/geometry.js';
 import { haoliang, listen, release } from './haoliang.js';
 import { backstage, rehearse, dismantle } from '../../shell/backstage.js';
+import { pavilion, sleep, alight, fly, inside } from './pavilion.js';
+import { album, aperture, inspect, lens, releaseEye, wakeAt } from './compound.js';
 import { enamel } from './plume.js';
 import { finial } from './finial.js';
 import { shimmer } from './shimmer.js';
@@ -23,7 +25,14 @@ export function dream(ctx){
   let t=0,clock=0,returning=null,close=0,exposure=0,scale=1,ripple=-100;
   let pearl,discarded=false,focus=false;
   let shoal,river,built=null,choice=null,splash=-100,heat=0;
-  let open;
+  const selected=V(),aligned=V();
+  function hold(hand){
+    if(examining||!pearl||t<lens||t>=releaseEye||returning!==null)return;
+    inspect(pearl,hand,selected);
+    examining=true;
+  }
+  let lake,book,examining=false,magnify=0;
+  let open,garden,shade,studio,light=1,depth=1;
   queue.add(function*(){
     if(ctx.warming){
       const scratch=new T.WebGLRenderTarget(1,1);
@@ -50,6 +59,13 @@ export function dream(ctx){
       return river;
     });
   }
+  function prepareGarden(){
+    if(garden||discarded)return;
+    garden=queue.add(function*(){
+      shade=yield* pavilion(ctx,open(),object=>{studio=object;});
+      return shade;
+    });
+  }
   function preflight(){
     if(!story.dream||story.frozen)return;
     ready();
@@ -73,6 +89,7 @@ export function dream(ctx){
     back.hidden=false;
     story.visited.add('glaze');
     ready();
+    prepareGarden();
   }
   const words=['zhuang','hui'].map(name=>document.querySelector('#'+name));
   function closeRail(){for(const b of words)b.hidden=true;}
@@ -96,7 +113,7 @@ export function dream(ctx){
   back.addEventListener('keydown',backKey);
   function wake(){
     if(!playing||returning!==null)return;
-    paused=false;drag=null;
+    paused=false;drag=null;examining=false;
     closeRail();
     returning=Math.min(t,ZOOM);
     back.hidden=true;
@@ -105,6 +122,9 @@ export function dream(ctx){
   back.addEventListener('click',wake);
 
   function key(e,route){
+    if(playing&&e.type==='keyup'&&e.code==='KeyE'){
+      examining=false;return true;
+    }
     if(e.type!=='keydown')return false;
     if(!playing){
       if(discarded)return false;
@@ -121,6 +141,9 @@ export function dream(ctx){
     if(t>=listen&&!choice&&(e.code==='ArrowLeft'||e.code==='ArrowRight')){
       select(e.code==='ArrowLeft'?'zhuang':'hui');return true;
     }
+    if(e.code==='KeyE'&&t>=lens&&t<releaseEye){
+      hold(motion);return true;
+    }
     if(e.code==='Space'||e.code==='KeyP'){paused=!paused;return true;}
     if(e.code==='Enter'){paused=false;return true;}
     return false;
@@ -129,7 +152,14 @@ export function dream(ctx){
     if(playing){
       if(returning!==null)return true;
       pointer.set(p.nx,p.ny,0);
+      if(t>=lens){
+        if(type==='down')hold(pointer);
+        if(type==='up'||type==='cancel'||type==='leave')examining=false;
+        if(type==='leave')pointer.set(0,0,0);
+        return true;
+      }
       if(t>6.22){
+        if(type==='down'&&t>=sleep&&shade?.touch(clock,p))ctx.audio.action('wing');
         if(type==='down'&&t<release+2.41){splash=clock;river?.touch(p);ctx.audio.action('water');}
         if(type==='leave')pointer.set(0,0,0);
         return true;
@@ -176,13 +206,23 @@ export function dream(ctx){
     if(!paused)clock+=dt;
     if(returning===null){
       const old=t;
-      if(!paused&&!drag)t+=dt;
+      if(!paused&&!drag&&!examining)t+=dt;
       if(old<listen&&t>=listen)canvas.setAttribute('aria-label','濠梁上。左边是庄子，右边是惠子。触碰一处字迹，也可以用左右方向键。');
       if(!choice&&t>=listen){
         if(!story.tour&&!['hui','zhuang'].includes(story.dream))t=listen;
         else if(t>=release)select(story.dream==='hui'?'hui':'zhuang',true);
       }
-      if(t>release+3.81)wake();
+      if(old<sleep&&t>=sleep){
+        canvas.setAttribute('aria-label','竹帘后有人枕着衣袖。轻轻移动视线，按空格停看，按 Esc 回到风里。');
+      }
+      if(old<alight&&t>=alight){
+        story.visited.add('butterfly');
+        canvas.setAttribute('aria-label','蝶落在笔尖上。轻点翅膀，按空格停看，按 Esc 回到风里。');
+      }
+      if(old<lens&&t>=lens){
+        canvas.setAttribute('aria-label','每一格里都有一座屋子。按住或按 E 近看，松开继续。');
+      }
+      if(t>wakeAt)wake();
     }else{
       returning=Math.max(0,returning-dt*1.36);
       if(returning===0){
@@ -191,7 +231,8 @@ export function dream(ctx){
         pointer.set(0,0,0);
       }
     }
-    motion.lerp(pointer,1-Math.exp(-dt*3.));
+    magnify=ease(magnify,Number(examining),1-Math.exp(-dt*6.1));
+    motion.lerp(pointer,1-Math.exp(-dt*(t>=lens?6.:3.)));
   }
 
   function compose(route,dt,draw){
@@ -238,8 +279,31 @@ export function dream(ctx){
         x,y,dist,tile:1.-smooth(2.06,4.17,t)*glide,yaw:.13*motion.x+.14*(1-slide),pitch:1.32-.53*slide+.074*motion.y,
         px:motion.x,py:motion.y,ripple:clock-ripple
       });
-      if(swim>5.08)shoal().frame(swim,clock,1,motion,choice,clock-splash,returning===null);
-      else river?.hide();
+      depth=1;
+      if(swim>sleep-1.39){
+        if(!book)book=album(ctx,pearl,lake);
+        // 零散取景，避免在进梦后的头十二帧连续画十二次湖面与水下倒影。
+        if(swim>inside-.992||swim>sleep-1.39+.841*book.count)book.expose(swim>inside-.992);
+      }
+      if(swim>=lens){
+        shade?.hide();river?.hide();
+        aperture(pearl,swim,clock,camera.aspect,motion,magnify,selected);
+        aligned.copy(selected).project(pearl.camera);
+        depth=smooth(releaseEye-.394,wakeAt,swim);
+        light=1;
+      }else if(swim>=sleep){
+        river?.hide();
+        garden().frame(swim,clock,motion,choice);
+        depth=shade.depth;
+        light=smooth(sleep,sleep+.73,swim);
+      }else{
+        shade?.hide();
+        if(swim>5.08){
+          shoal().frame(swim,clock,1,motion,choice,clock-splash,returning===null);
+          depth=river.depth;
+        }else river?.hide();
+        light=1.-smooth(sleep-.23,sleep,swim);
+      }
     }
     return draw&&exposure<1;
   }
@@ -249,9 +313,9 @@ export function dream(ctx){
       renderer.render(ctx.scene,camera);
     }else if(exposure<1){
       const glass=melt.store();
-      const pigment=pearl.render(false,heat>0&&river?river.depth:1);
+      const pigment=pearl.render(false,depth,light);
       melt.blend(glass,pigment,exposure);
-    }else pearl.render(true,heat>0&&river?river.depth:1);
+    }else pearl.render(true,depth,light);
   }
   function dispose(){
     if(discarded)return;
@@ -264,14 +328,18 @@ export function dream(ctx){
     closeRail();
     queue.close();roof.dispose();
     if(built)dismantle(ctx,built);
+    if(studio)dismantle(ctx,studio);
+    book?.dispose();
     pearl?.dispose();melt.dispose();
   }
   return {key,move,wheel,advance,compose,render,dispose,preflight,resume:queue.start,
+    bind(source){lake=source;},pause(){examining=false;drag=null;},
     get active(){return playing;},
     sound(){return {place:'dream',progress:t,clock,choice,splash,paused,leaving:returning!==null};},
     info(){return {
-      place:playing?(returning!==null?'return':t<1.96?'roof':t<7.42?'enamel':t<listen?'fish':t<release?'bridge':'iris'):'flight',dream:t,clock,queued,
-      heat,choice,...river?.info(),close,exposure,paused,holding:!!drag,pan:offset.toArray(),ripple,lensScale:scale,finished:done,
+      place:playing?(returning!==null?'return':t<1.96?'roof':t<7.42?'enamel':t<listen?'fish':t<release?'bridge':t<sleep?'iris':t<alight?'sleep':t<fly?'brush':t<lens?'wing':t<releaseEye?'facets':'tiles'):'flight',dream:t,clock,queued,
+      views:book?.count??0,magnify,examining,selected:selected.toArray(),aligned:aligned.toArray(),crystal:pearl?.u.u_crystal.value??0,
+      heat,choice,...river?.info(),...shade?.info(),light,close,exposure,paused,holding:!!drag,pan:offset.toArray(),ripple,lensScale:scale,finished:done,
       tile:!discarded?roof.target():null,glass:playing&&pearl?pearl.info():null
     };}
   };

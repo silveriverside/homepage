@@ -134,11 +134,11 @@ varying vec3 world, slope;
 varying vec2 foamFront;
 uniform sampler2D reflection, through, field, paint, trail;
 uniform float penned;
-uniform vec2 resolution, home;
+uniform vec2 resolution, home, frameOrigin;
 uniform float time, horizon, sunX, sunGlow, emergence, raw, glimpse,turn;
 uniform vec2 breach;
 void main() {
-  vec2 uv = gl_FragCoord.xy / resolution;
+  vec2 uv = (gl_FragCoord.xy-frameOrigin) / resolution;
   // 调试：?water=raw 时直接显示未加笔触的倒影，用来对位置
   if (raw > .5) {
     gl_FragColor = vec4(texture2D(reflection, vec2(uv.x, 1. - uv.y)).rgb, 1.);
@@ -437,6 +437,7 @@ export function createWater(ctx, { backdrop, castle, trace }) {
     through: { value: through.texture },
     field: { value: field },
     resolution: { value: size },
+    frameOrigin: { value: new T.Vector2() },
     time: { value: 0 },
     horizon: { value: 0.5 },
     sunX: { value: 0.7 },
@@ -512,6 +513,51 @@ export function createWater(ctx, { backdrop, castle, trace }) {
       return state;
     },
     // 在主画面渲染之前调用：先从镜像相机画一遍倒影；水丘期间再画一遍「透过水帘看到的城堡」
+    // 蝶眼里的每格都在原地重新拍。复用湖的倒影机位与波面，
+    // 只看第一层的屋子和远山。保持主相机、时钟与上一帧的倒影不变。
+    portrait(view,plate,mirror,time) {
+      const previous=renderer.getRenderTarget();
+      const saved=size.clone(),mask=surface.layers.mask,shown=surface.visible;
+      const prev={};
+      for(const k of ['horizon','sunX','sunGlow','emergence','glimpse','time','penned','reflection'])prev[k]=uniforms[k].value;
+      const prior={...backdrop.sun};
+      try{
+        view.getWorldDirection(forward);
+        twin.copy(view);
+        twin.position.y=-view.position.y;
+        forward.y*=-1;
+        twin.up.set(0,1,0);
+        twin.lookAt(forward.add(twin.position));
+        twin.updateMatrixWorld(true);
+        surface.visible=false;
+        backdrop.aim(twin);
+        renderer.setRenderTarget(mirror);
+        renderer.render(scene,twin);
+        backdrop.aim(view,true);
+        uniforms.horizon.value=backdrop.sun.horizon;
+        uniforms.sunX.value=backdrop.sun.x;
+        uniforms.sunGlow.value=T.MathUtils.smoothstep(backdrop.sun.y-backdrop.sun.horizon,0,.07);
+        uniforms.emergence.value=19;
+        uniforms.glimpse.value=uniforms.penned.value=0;
+        uniforms.time.value=time;
+        uniforms.reflection.value=mirror.texture;
+        const rect=plate.viewport;
+        size.set(rect.z,rect.w);
+        uniforms.frameOrigin.value.set(rect.x,rect.y);
+        surface.visible=true;surface.layers.enable(1);
+        renderer.setRenderTarget(plate);
+        renderer.render(scene,view);
+      }finally{
+        surface.layers.mask=mask;
+        surface.visible=shown;
+        size.copy(saved);
+        for(const k of Object.keys(prev))uniforms[k].value=prev[k];
+        uniforms.frameOrigin.value.set(0,0);
+        backdrop.aim(camera);
+        Object.assign(backdrop.sun,prior);
+        renderer.setRenderTarget(previous);
+      }
+    },
     render(time, emergence, glimpse, breach, penAge = Infinity) {
       // 到书上再见到它。轻点不让已消失的旧笔迹重新发亮。
       uniforms.penned.value = (1 - T.MathUtils.smoothstep(penAge, .52, 3.2))

@@ -27,7 +27,16 @@ const step=(page,dt,draw=false)=>page.evaluate(([dt,draw])=>{
   __stage.advance(dt,{fps:60,draw});
   const {set,state}=__stage.info();
   if(draw){
-    const gl=document.querySelector('#stage').getContext('webgl2');
+    const canvas=document.querySelector('#stage'),gl=canvas.getContext('webgl2');
+    if(state.place==='tiles'){
+      const sample=document.createElement('canvas');
+      sample.width=140;sample.height=84;
+      const g=sample.getContext('2d');g.drawImage(canvas,0,0,140,84);
+      const data=g.getImageData(0,0,140,84).data;
+      let black=0;
+      for(let i=0;i<data.length;i+=4)if(data[i]+data[i+1]+data[i+2]<39)black++;
+      state.black=black/(140*84);
+    }
     if(gl.getError()!==gl.NO_ERROR||gl.isContextLost()) throw Error('WebGL 异常');
   }
   return {...state,set,wake:!document.getElementById('wake').hidden};
@@ -146,6 +155,80 @@ async function debate(browser,web,phone,bank,buttons=true){
     !closed&&answer.choice===bank&&sight.choice===bank&&sight.place==='iris'&&
     Math.hypot(...sight.fishEye.slice(0,2))<.05,[answer.choice,sight.fishEye]);
   await photo(page,tag+'-虹膜');
+  let last=sight;
+  const to=async t=>last=await step(page,Math.max(0,t-last.dream),true);
+  if(buttons){
+    const room=await to(23.454);
+    const framed=p=>p.slice(0,2).every(v=>Math.abs(v)<1);
+    check(tag+' 穿过鱼眼能看见案头和睡颜',room.place==='sleep'&&room.light===1&&framed(room.face)&&framed(room.tip),
+      [room.face,room.tip]);
+    await photo(page,tag+'-竹影');
+    const brush=await to(25.916);
+    const gap=p=>Math.hypot((p.wrist[0]-p.tip[0])*width/2,(p.wrist[1]-p.tip[1])*height/2);
+    check(tag+' 蝶足落笔，翅膀覆有细鳞',brush.perched&&brush.butterfly&&gap(brush)<1.4&&
+      brush.wings>3300&&framed(brush.wingTip),[brush.wings,gap(brush),brush.wingTip]);
+    await photo(page,tag+'-笔尖');
+    await tap(page,phone,width*(1+brush.wingTip[0])/2,height*(1-brush.wingTip[1])/2);
+    const pulse=await to(26.149);
+    check(tag+' 翅尖有触感，受惊时足仍搭在笔尖',
+      Math.abs(brush.clock-pulse.breath)<.001&&pulse.bend<brush.bend-.051&&gap(pulse)<1.4,
+      [brush.clock,pulse.breath,gap(pulse),pulse.bend,brush.bend]);
+    const flying=await to(28.94);
+    check(tag+' 振翅离笔后镜头能跟上',!flying.perched&&flying.place==='wing'&&framed(flying.wing),flying.wing);
+    await photo(page,tag+'-起飞');
+    const eye=await to(31.524);
+    check(tag+' 蝶眼居中，十二幅取景就绪',eye.views===12&&Math.hypot(...eye.facet.slice(0,2))<.093,[eye.facet,eye.views]);
+    await photo(page,tag+'-复眼');
+  }
+  const wide=await to(33.334);
+  check(tag+' 复眼接成一片，包括定帧直达',wide.views===12&&wide.crystal===1&&wide.place==='facets',wide.views);
+  await photo(page,tag+'-十二扇窗');
+  const x=Math.round(.792*width),y=Math.round(.309*height);
+  const touch=phone?await page.context().newCDPSession(page):null;
+  if(!buttons)await page.keyboard.down('e');
+  else if(touch)await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+  else {await page.mouse.move(x,y);await page.mouse.down();}
+  const look=await step(page,.893,true);
+  const picked=Math.hypot(...look.selected.slice(0,2));
+  check(tag+' 按住一格，选中的那一格从原处来到正中',
+    look.examining&&(!buttons||picked>.1)&&look.magnify>.963&&look.dream===wide.dream&&
+    Math.hypot(...look.aligned.slice(0,2))<.04,[look.selected,look.aligned,look.magnify]);
+  await photo(page,tag+'-近看');
+  if(!buttons)await page.keyboard.up('e');
+  else if(touch)await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  else await page.mouse.up();
+  last=await step(page,.794,true);
+  check(tag+' 抬手，时间继续，镜头退回原位',!last.examining&&last.magnify<.011&&last.dream>wide.dream,last.magnify);
+  if(!buttons){
+    await page.keyboard.press('Escape');
+    const away=await step(page,1.91,true);
+    check('复眼也能提前退出',away.finished&&away.place==='flight'&&!away.wake,away.route);
+  }else{
+    for(const frame of [36.514,36.783,37.061]){
+      const tile=await to(frame);
+      check(tag+' 六边形变回瓦时未露出大片空洞 '+frame,tile.crystal>0&&tile.crystal<1&&tile.black<.014,[tile.crystal,tile.black]);
+      if(frame===36.783)await photo(page,tag+'-归瓦');
+    }
+    const exit=await to(40.618);
+    check(tag+' 醒来时种子仍在原来的屋顶边',exit.place==='flight'&&exit.finished&&!exit.wake&&
+      exit.route>=wide.route&&exit.route<wide.route+.167,[wide.route,exit.route]);
+    await photo(page,tag+'-回屋');
+    const land=await step(page,18.4,true);
+    await page.keyboard.press('Space');
+    let room=await step(page,6.03,true);
+    check(tag+' 书房保留濠梁和梦蝶的经过',land.landed&&room.place==='book'&&
+      ['fish','butterfly'].every(f=>room.seen.includes(f)),room.seen);
+    if(!phone){
+      for(const place of ['book','cabinet','film']){
+        if(room.place!==place)break;
+        await page.keyboard.press('Space');
+        room=await step(page,place==='film'?15.12:7.46,true);
+      }
+      const hall=await step(page,6.44,true);
+      check('旧窗的两道皮影来自来路',hall.set==='b1-passage'&&['sky','shore'].every(f=>hall.recalled.includes(f)),
+        [hall.set,hall.place,hall.recalled]);
+    }
+  }
   await page.close();
 }
 

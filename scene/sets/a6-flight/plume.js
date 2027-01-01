@@ -6,6 +6,7 @@ import { rehearse } from '../../shell/backstage.js';
 import { pigment, structuralColour, vertexFrame } from './pigment.js';
 import { layers, assembly, attributes, shellForm, facet } from './lamella.js';
 import { meridian, alignScale, lateral } from './meridian.js';
+import { lattice, tessera } from './compound.js';
 import { optics, warmLayers } from './scale-optics.js';
 
 const field=`
@@ -33,7 +34,8 @@ function surfZ(x, y, t){
 
 const vertexShader=`${attributes}
 uniform mat4 projectionMatrix,viewMatrix;
-uniform float tile,wrap;
+uniform float tile,wrap,u_crystal;
+${tessera}
 ${meridian}
 invariant gl_Position;
 ${field}
@@ -65,11 +67,15 @@ void main(){
     center=mix(center,anchor,s);
   }
   ${facet}
+  glassId=vec2(0.);glassUV=vec2(0.);
+  if(u_crystal>0.)meet(wp,a_uv,a_side,ab,u_crystal,i_ang.z);
   gl_Position = projectionMatrix*viewMatrix*vec4(wp,1.);
 }`;
 
 const fragmentShader=`${structuralColour}
-uniform float wrap;
+uniform float wrap,u_crystal;
+in vec2 glassUV,glassId;
+${lattice}
 ${lateral}
 layout(location=0) out vec4 outColor;
 layout(location=1) out vec4 outAux;
@@ -81,6 +87,14 @@ void main(){
     fog*=1.-wrap;
     fog=min(1.,fog+wrap*smoothstep(3.41,3.61,abs(v_ab.y)));
   }
+  if(u_crystal>0.){
+    vec3 houses=memory(glassUV,glassId,.48+.36*cos(glassId.x*1.93+glassId.y*1.34));
+    float leave=clamp((1.-u_crystal)*1.432-.298*v_seed.y-.102*length(glassId)/6.,0.,1.);
+    col=mix(houses,col,smoothstep(.017,.927,leave));
+    float sink=smoothstep(.047,.293,1.-u_crystal);
+    col*=mix(1.,.938+.046*dot(normalize(v_normal),normalize(vec3(.116,.217,.921))),sink);
+    fog*=1.-u_crystal;
+  }
   outColor = vec4(col*(1.0 - fog), 1.0 - fog);
   outAux = vec4(clamp((distance(v_worldPos, u_camPos) - u_focus.x)/u_focus.y, -1.0, 1.0), 0.0, 0.0, 1.0);
 }`;
@@ -88,7 +102,8 @@ void main(){
 export function* enamel(ctx) {
   const layer=new T.Scene(),camera=new T.PerspectiveCamera(35,1,.1,80);
   camera.up.set(0,0,1);
-  const u={...pigment(),u_flowT:{value:0},tile:{value:0},wrap:{value:0},u_swim:{value:0},u_force:{value:1}};
+  const u={...pigment(),u_album:{value:null},u_size:{value:new T.Vector2()},u_unfold:{value:new T.Vector2()},
+    u_crystal:{value:0},u_flowT:{value:0},tile:{value:0},wrap:{value:0},u_swim:{value:0},u_force:{value:1}};
   const shared={glslVersion:T.GLSL3,uniforms:u,vertexShader,side:T.DoubleSide,blending:T.NoBlending};
   const pass=new T.RawShaderMaterial({...shared,colorWrite:false,
     fragmentShader:'precision highp float;void main(){}'});
@@ -141,6 +156,9 @@ export function* enamel(ctx) {
     const {x=0,y=0,yaw=0,pitch=.68,dist=6.8,px=0,py=0,ripple=100}=options;
     clock=time;
     u.tile.value=options.tile??0;
+    u.u_crystal.value=0;
+    u.u_unfold.value.set(0,0);
+    ctx.renderer.getDrawingBufferSize(u.u_size.value);
     u.wrap.value=0;array.visible=true;far.visible=false;
     camera.up.set(0,0,1);camera.near=.1;camera.far=80;camera.fov=35;
     u.u_time.value=u.u_flowT.value=time;
@@ -188,7 +206,8 @@ export function* enamel(ctx) {
       array.visible=macro;
       far.visible=!macro;
     },
-    render(direct=false,depth=1){return lens.expose(layer,camera,clock,direct,depth);},
+    clear(){array.visible=false;far.visible=false;},
+    render(direct=false,depth=1,light=1){return lens.expose(layer,camera,clock,direct,depth,light);},
     info(){return {hdr:lens.hdr,samples:lens.samples,levels:[big.length,small.length],
       origin:u.u_rippleOrigin.value.toArray(),dist:u.u_focus.value.x};},
     dispose

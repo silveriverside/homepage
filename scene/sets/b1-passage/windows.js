@@ -369,6 +369,30 @@ function shadow(name,lite,alternate=false){
       for(let k=0;k<9;k++)dot(dark,114+44*Math.sin(k),209+k*12,3);
       break;
     case 'sky':
+      if(alternate){
+        // 记得的是落在笔上的一拍。两侧都去过的人仍会在对面看见鹤。
+        g.save();g.translate(199,301);g.rotate(-.431);
+        pen(dark,11,[-155,101,-11,37]);
+        fill(warm,'M-19 34 Q-8 15 17 15 Q11 35 -19 41',dark,3);
+        for(const s of [-1,1]){
+          g.save();g.scale(s,1);
+          fill(dark,'M0 -18 C60 -96 151 -102 142 -74 Q135 -12 98 -5 C121 22 112 66 58 63 L79 99 L49 73 Q14 65 0 13Z');
+          fill('#66b697','M13 -12 Q46 -61 116 -73 Q122 -47 89 -21 L31 -8 Q95 -3 80 28 Q47 66 13 25Z',dark,2);
+          for(let k=0;k<7;k++){
+            const a=(k-3)*.259;
+            pen(dark,3,[12,-7,38+76*Math.cos(a),-18+78*Math.sin(a-.3)]);
+            dot(cream,125-k*4,-59+k*7,2.8,1.87,-.8);
+          }
+          dot(warm,67,43,15,11,-.44);
+          dot(dark,67,41,11,8,-.44);
+          dot(cream,72,41,4.5);
+          pen(dark,2.8,'M0 -22 Q7 -62 33 -61');
+          dot(dark,33,-61,3);
+          g.restore();
+        }
+        dot(dark,0,4,8,38);dot(honey,-3,-24,2.36);
+        g.restore();break;
+      }
       for(let k=0;k<7;k++)gull(80+rng()*241,204+rng()*176,.29+rng());
       pen(dark,3,'M52 516Q151 400 240 269');
       fill(umber,[149,238,240,186,288,225,256,290,186,320],dark,3);
@@ -578,7 +602,7 @@ const film=`
 `;
 const actions={
   field:'quantum',leaf:'reread',crane:'crane',oracle:'turtle',waves:'storm',piano:'key',
-  note:'opened',mirror:'mirror',shore:'fish'
+  note:'opened',mirror:'mirror',shore:'fish',sky:'butterfly'
 };
 
 export function* memories(scene,ctx) {

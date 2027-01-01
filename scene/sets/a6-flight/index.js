@@ -53,6 +53,7 @@ export function create(ctx, prepared) {
   function enter(previous) {
     if (!previous?.lead || !previous.carry) throw Error('飞行需要水面的导引种子');
     lake = previous;
+    path.bind(lake);
     exit.stroke = lake.path;
     ctx.canvas.setAttribute('aria-label','随风绕行。轻移指尖改变种子的方向。');
     ({study,hill}=prepared ?? {study:createStudy(ctx,lake.window),hill:headland(ctx)});
@@ -250,6 +251,7 @@ export function create(ctx, prepared) {
     release:()=>exit.finished,
     dispose() { study?.dispose();hill?.dispose();path.dispose(); },
     resume(){hill.start();path.resume();},
+    pause(){path.pause();touch=false;control.set(0,0,0);},
     sound: () => path.active?path.sound():({place:'flight',progress:t,route}),
     debug() {
       const point = pose.seed;

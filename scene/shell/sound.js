@@ -69,6 +69,8 @@ export function soundscape(context) {
       swish(t,361,.138,.14);
     } else if(what==='leaf'){
       sample(t,.021,.72,.51,-.34,1.08);
+    } else if(what==='wing'){
+      swish(t,2110,.131,.093,.14);swish(t+.073,1277,.169,.059,.4);
     } else if(what==='water'){
       tone(t,394,.17,.043,2.08);swish(t,1500,.32,.106);
     }
@@ -82,7 +84,8 @@ export function soundscape(context) {
     const silence=hall&&progress>8.55&&progress<11.32;
     const dream=place==='dream'&&!s.leaving;
     const deep=dream&&((progress>5.44&&progress<11.96)||(progress>17.52&&progress<20.59));
-    const mood=deep?'water':silence?'quiet':hall&&progress>11.32?'sun':late?'door':inside?'study':hall?'stone':'wind';
+    const hush=dream&&progress>20.32&&progress<27.58;
+    const mood=deep?'water':hush?'study':silence?'quiet':hall&&progress>11.32?'sun':late?'door':inside?'study':hall?'stone':'wind';
     if(mood!==zone) {
       zone=mood;
       const [gain,hz]=({water:[.164,149],quiet:[0,47],sun:[.116,970],door:[.13,173],stone:[.07,247],study:[.037,361],wind:[.1,633]})[mood];
@@ -128,6 +131,12 @@ export function soundscape(context) {
         tone(t+.043,496,.122,.019,1.92,dir);
       }
       if(here(17.76))swish(t,156,1.31,.23);
+      // 竹片相互擦过。第一次落脚轻，离开时翅膀几乎就贴在耳边。
+      if(here(20.89)){sample(t,1.57,.42,.097,-.46,.81);swish(t+.17,715,.722,.143,.36);}
+      if(here(22.83)||here(24.32))swish(t,1712,.217,.042,.371);
+      if(here(25.31))swish(t,3450,.147,.051,.286);
+      if(here(27.42)||here(27.877)||here(28.29))action('wing',t);
+      if(here(29.39))swish(t,1262,.42,.074,-.12);
     } else if(place==='book'){
       if(here(.47))sample(t,0,1.25,1,.22,.79);
       if(s.auto&&(here(3.95)||here(7.61)))action('leaf',t);

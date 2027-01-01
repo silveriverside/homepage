@@ -452,6 +452,7 @@ export function create(ctx) {
       exit.matchOpening=matchOpening;
       exit.flower = flower;
       exit.carry = carry;
+      exit.portrait=(view,plate,mirror)=>water.portrait(view,plate,mirror,t);
       exit.visible = () => castle.group.visible;
     }
   }

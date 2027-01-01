@@ -76,7 +76,7 @@ void main(){
 }`;
 const final=`precision highp float;
 in vec2 v_uv;
-uniform sampler2D u_tex; uniform float u_aspect; uniform float u_time;
+uniform sampler2D u_tex; uniform float u_aspect; uniform float u_time; uniform float u_light;
 out vec4 o;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
 void main(){
@@ -97,7 +97,7 @@ void main(){
   c *= 1.0 - 0.45*smoothstep(0.35, 1.05, r);              // 暗角
   float g = hash(floor(gl_FragCoord.xy*0.5) + fract(u_time)*91.7) - 0.5;
   c += g*0.02*(1.0 - 0.5*l);                              // 颗粒
-  o = vec4(c, 1.0);
+  o = vec4(mix(vec3(.019,.036,.052),c,u_light), 1.0);
 }`;
 
 export function optics(ctx) {
@@ -119,7 +119,7 @@ export function optics(ctx) {
     const uniforms={
       u_scene:{value:scene.textures[0]},u_aux:{value:scene.textures[1]},u_bloom:{value:mips[0].texture},
       u_tex:{value:null},u_texel:{value:new T.Vector2()},
-      u_aspect:{value:1},u_maxCoc:{value:0},u_bloomAmt:{value:.48},u_sat:{value:1.08},u_time:{value:0}
+      u_light:{value:1},u_aspect:{value:1},u_maxCoc:{value:0},u_bloomAmt:{value:.48},u_sat:{value:1.08},u_time:{value:0}
     };
     const mat=new T.RawShaderMaterial({
       glslVersion:T.GLSL3,uniforms,vertexShader,fragmentShader,depthWrite:false,depthTest:false,
@@ -147,7 +147,7 @@ export function optics(ctx) {
     renderer.setRenderTarget(target);
     renderer.render(film,eye);
   }
-  function expose(layer,camera,time,direct=false,depth=1){
+  function expose(layer,camera,time,direct=false,depth=1,light=1){
     resize();
     const saved=renderer.getRenderTarget(),clear=renderer.autoClear,alpha=renderer.getClearAlpha();
     renderer.getClearColor(black);
@@ -163,6 +163,7 @@ export function optics(ctx) {
       materials[3].uniforms.u_maxCoc.value=.012*scene.height*depth;
       pass(3,scene,ldr);
       materials[4].uniforms.u_time.value=time;
+      materials[4].uniforms.u_light.value=light;
       if(!direct)output.setSize(scene.width,scene.height);
       pass(4,ldr,direct?saved:output);
       return output.texture;

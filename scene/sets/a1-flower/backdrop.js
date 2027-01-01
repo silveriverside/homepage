@@ -124,7 +124,7 @@ export function createBackdrop(ctx) {
   const sun = { x: .71, y: .6, horizon: .5 };
 
   // 把画板摆到某台相机正前方。倒影那一遍用镜像相机来摆，摆完再换回来。
-  function aim(cam) {
+  function aim(cam,standIn=false) {
     const half = DISTANCE * Math.tan(cam.fov * Math.PI / 360);
     const w = 2 * half * cam.aspect, h = 2 * half;
     cam.getWorldDirection(forward);
@@ -139,8 +139,8 @@ export function createBackdrop(ctx) {
     const horizon = .5 - forward.y * DISTANCE / (h * Math.max(.001, Math.hypot(forward.x, forward.z)));
     fit(plate, cam, forward, horizon, crop);
     uniforms.portraitMix.value = portrait ? 1 : 0;
-    // 只让主镜头更新光尘和湖面的参考点。
-    if (cam === camera) {
+    // 只让主镜头或蝶眼里的取景镜头更新湖面的参考点。
+    if (cam === camera || standIn) {
       sun.x = (plate.sun[0] - crop.z) / crop.x;
       sun.y = (plate.sun[1] - crop.w) / crop.y;
       sun.horizon = horizon;
