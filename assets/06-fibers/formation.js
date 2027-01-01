@@ -80,7 +80,9 @@ function start(plan,settings={}){
   const controls=(g,t)=>{
     const state=plan.rig(t)
     tools.state=state
-    tools.update(settings.noNeedle&&plan.gateCount?state.tools.filter(q=>q.id==='rail'):state.tools)
+    // 接织对照保留第一行，从第二行开始撤去针具。两次求解都保留托纱边。
+    const remove=settings.noNeedle&&plan.gateCount&&(!plan.secondStep||round(t/STEP)>=plan.secondStep)
+    tools.update(remove?state.tools.filter(q=>q.id==='rail'):state.tools)
     plan.controls(g,t,state)
   }
   const run=new Tying({...plan,controls},settings)

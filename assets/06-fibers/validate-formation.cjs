@@ -44,6 +44,7 @@ function needleClearance(s,bars){
   }
   return ratio
 }
+const sweepTotal={pairs:0,withTool:0}
 function check(id,options={}){
   const plan=F.make(id,options),run=F.start(plan,{...options,cache:true}),s=run.sim
   const {lines}=plan.model,l=lines[0],aux=lines[1],working=lines.at(-1),n=s.n,rest=s.len.slice()
@@ -51,15 +52,17 @@ function check(id,options={}){
   let peak=0,shift=0,total=0,dist=1,tool=1,extra='',start,draw
   const first=Array(plan.gateCount).fill(-1)
   const length=lines.map(a=>rest.slice(a.start,a.stop-1).reduce((x,y)=>x+y))
+  const sweep=process.argv.includes('--sweep')?require('./validate-motion.cjs').create(s):null
+  let prior=run.tools.bars
   let prevPairs=0
   for(let k=0;k<=run.total;k++){
     if(k)run.step()
     const {p}=s,rec=run.current
     assert.equal(p.length,n*3)
     assert.equal(rec.step,k)
-    const r={ratio:1},b={ratio:1}
-    s.prepareContacts()
-    s.collide(false,1,r)
+    if(k&&sweep)sweep.check(run.frames[k-1].p,rec.p,prior,run.tools.bars,k)
+    prior=run.tools.bars
+    const r=s.capture(),b={ratio:1}
     run.tools.project(s,b)
     if(k%8===0||k===run.total){
       const indep=minRatio(s)
@@ -160,20 +163,25 @@ function check(id,options={}){
     extra='平均搭接 '+[start,draw,F.overlap(plan,p)].map(v=>f(v,3)).join(' / ')
   }
   const row=[...info,f(peak*100,4),f(total*100,4),f(shift),f(dist),f(tool),extra]
+  if(sweep)for(const k in sweepTotal)sweepTotal[k]+=sweep.data[k]
   console.log(row.join('  '))
   return row
 }
-const all=[]
-for(const it of F.lessons){
-  if(!it.opts.turns){
-    all.push(check(it.id))
-    if(F.make(it.id).gateCount)all.push(check(it.id,{noNeedle:true}))
-  }else for(const direction of [-1,1]){
-    for(const turns of it.id==='draft'?[1.4]:[1.5,2.5,3])all.push(check(it.id,{direction,turns}))
+module.exports={needleClearance}
+if(require.main===module){
+  const all=[]
+  for(const it of F.lessons){
+    if(!it.opts.turns){
+      all.push(check(it.id))
+      if(F.make(it.id).gateCount)all.push(check(it.id,{noNeedle:true}))
+    }else for(const direction of [-1,1]){
+      for(const turns of it.id==='draft'?[1.4]:[1.5,2.5,3])all.push(check(it.id,{direction,turns}))
+    }
   }
+  if(process.argv.includes('--csv')){
+    const cols='动作,条件,材料点,求解步,最大段应变%,单根总长最大变化%,最大步移与直径比,线芯最小间距比,工具最小间距比,末态或首次穿越'
+    require('node:fs').writeFileSync(require('node:path').join(__dirname,'成圈复算.csv'),'\ufeff'+cols+'\n'+all.map(a=>a.join(',')).join('\n')+'\n')
+  }
+  if(sweepTotal.pairs)console.log('步间检查',JSON.stringify(sweepTotal))
+  console.log('通过 '+all.length+' 组，共 '+all.reduce((a,b)=>a+b[3],0)+' 步。')
 }
-if(process.argv.includes('--csv')){
-  const cols='动作,条件,材料点,求解步,最大段应变%,单根总长最大变化%,最大步移与直径比,线芯最小间距比,工具最小间距比,末态或首次穿越'
-  require('node:fs').writeFileSync(require('node:path').join(__dirname,'成圈复算.csv'),'\ufeff'+cols+'\n'+all.map(a=>a.join(',')).join('\n')+'\n')
-}
-console.log('通过 '+all.length+' 组，共 '+all.reduce((a,b)=>a+b[3],0)+' 步。')
