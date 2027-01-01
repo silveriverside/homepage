@@ -45,13 +45,13 @@
   </a>
   <span class="crumb">成圈与加捻</span>
   <nav>
-    <a id="model" href="index.html#stockinette"><svg><use href="#cube"/></svg><span>成品样本</span></a>
-    <a id="atlas" href="atlas.html#stockinette"><svg><use href="#book"/></svg><span>图册</span></a>
+    <a id="model" aria-label="打开成品样本" href="index.html#stockinette"><svg><use href="#cube"/></svg><span>成品样本</span></a>
+    <a id="atlas" aria-label="打开正反面对照图册" href="atlas.html#stockinette"><svg><use href="#book"/></svg><span>图册</span></a>
     <button id="about" title="手法图解与仿真说明" aria-label="手法图解与仿真说明"><svg><use href="#info"/></svg></button>
   </nav>
 </header>
 <aside class="hud">
-  <div class="listHead"><b>动作分解</b><i>13</i></div>
+  <div class="listHead"><b>动作分解</b><i>16</i></div>
   <div id="choices" aria-label="切换动作"></div>
 </aside>
 <main>
@@ -90,6 +90,11 @@
       <button id="reset" title="回到跟随视角" aria-label="回到跟随视角"><svg><use href="#ic-reset"/></svg></button>
     </div>
     <div class="hud" id="working" role="status" hidden></div>
+  </div>
+  <div class="hud" id="middle" hidden>
+    <span>中间一针</span>
+    <button data-mid="course">成圈</button><button data-mid="miss">滑针</button><button data-mid="tuck">集圈</button>
+    <output id="caught"></output>
   </div>
   <div class="hud settings">
     <div id="layers">

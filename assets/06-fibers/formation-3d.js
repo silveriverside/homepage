@@ -188,7 +188,7 @@ class Graphics{
     s.camera.updateProjectionMatrix();s.camera.updateMatrixWorld(true)
     s.shadowsDirty=true
   }
-  render(frame,{tools=true,heat=false,split=false,full=false,peer=null}={}){
+  render(frame,{tools=true,heat=false,split=false,full=false,peer=null,removed=false}={}){
     const {st:s,plan}=this,t=frame.step*STEP
     const state=this.state=plan.rig(t)
     const p=s.sim.p
@@ -200,7 +200,7 @@ class Graphics{
       v[i]=len[i]?hypot(p[j]-p[j+3],p[j+1]-p[j+4],p[j+2]-p[j+5])/len[i]-1:v[i-1]
     }
     s.uniforms.heat.value=heat?1:0;s.uniforms.diagram.value=split?1:0
-    this.tools.forEach((fn,i)=>fn(state.tools[i],tools))
+    this.tools.forEach((fn,i)=>fn(state.tools[i],tools&&(!removed||state.tools[i].id==='rail')))
     if(this.rotor)this.rotor(state,tools)
     s.render(true)
   }

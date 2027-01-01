@@ -32,6 +32,11 @@ i{font:italic 15px var(--latin);color:var(--accent)}
 .item[aria-current=true]{background:var(--deep);color:var(--white);font-weight:600}
 .item[aria-current=true] i{color:#f0d2ab}
 main{grid-column:-2 / -1;grid-row:2;min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto auto;position:relative}
+main.withBed{grid-template-rows:auto minmax(0,1fr) auto auto auto auto}
+#middle{display:flex;align-items:center;justify-content:center;gap:6px;padding:6px var(--pad) 3px;color:var(--muted);font-size:13px}
+#middle button{height:29px;border:1px solid var(--line);border-radius:17px;padding:0 12px}
+#middle button[aria-pressed=true]{background:var(--deep);border-color:var(--deep);color:var(--white)}
+#middle output{color:var(--accent);width:10em;margin-left:10px}
 #top{padding:clamp(15px,3dvh,38px) var(--pad) 0;justify-content:space-between;gap:10px}
 .heading{gap:11px}
 #showList{display:none}
@@ -167,6 +172,10 @@ dialog::backdrop{background:#21241c47;backdrop-filter:blur(7px)}
   #layers button{padding:0 7px}
 }
 @media(max-width:630px){
+  #middle{justify-content:space-between;font-size:12px;gap:3px}
+  #middle span{display:none}
+  #middle output{width:auto;text-align:right;margin:0}
+  #middle button{padding:0 11px}
   :root{--pad:16px;--head:54px}
   header{gap:13px}
   .brand{gap:7px}
@@ -261,6 +270,11 @@ dialog::backdrop{background:#21241c47;backdrop-filter:blur(7px)}
   #chapters{display:none}
 }
 @media(max-height:530px){
+  #middle{justify-content:flex-start;position:absolute;left:0;top:44px;pointer-events:none;z-index:1}
+  #middle button{pointer-events:auto;background:var(--paper)}
+  #middle span,#middle output{display:none}
+  main.withBed{grid-template-rows:auto minmax(0,1fr) auto auto auto}
+  #middle button{font-size:12px;height:25px;padding:0 9px}
   :root{--head:0px;--pad:14px}
   header{display:none}
   #top{padding-top:4px;min-height:42px}
@@ -289,5 +303,11 @@ dialog::backdrop{background:#21241c47;backdrop-filter:blur(7px)}
   #layers button{font-size:12px}
 }
 .embed body{display:block}
+@media(min-width:1001px) and (min-height:616px){
+ .group h3{padding-block:clamp(6px,1.35dvh,17px) 3px}
+ .item{height:clamp(29px,3.84dvh,48px)}
+ #choices{padding-bottom:5px}
+ aside{padding-top:clamp(13px,2.2dvh,35px)}
+}
 .embed #stage[data-split=true]{padding-right:0}
 .embed main,.embed #stage{display:flex;width:100%;height:100%}

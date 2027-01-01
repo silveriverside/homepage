@@ -77,7 +77,7 @@ async function samples(p,embed){
       }
       const plan=a.plan
       return {id:a.id,total:a.total,step:a.step,main:data(document.querySelector('#view')),
-        alt:a.mode==='both'?data(document.querySelector('#second')):null,sub:plan.gateCount,
+        alt:a.mode==='both'?data(document.querySelector('#second')):null,sub:plan.gateCount-(plan.hold?1:0),
         pairs:FiberFormation.pairs(FiberFormation.gates(plan,a.frame.p)),
         other:a.mode==='both'?FiberFormation.pairs(FiberFormation.gates(plan,a.remove.frames[a.step].p)):null,
         count:a.g.st.renderer.info.memory.geometries,
@@ -142,7 +142,15 @@ async function control(p){
   await p.click('#choices [data-lesson=hook3]')
   await p.click('#about');await snap(p,'guide')
   await p.keyboard.press('Escape')
-  console.log('图层、撤针、进退、键盘、慢放、转数与相机通过。')
+  await p.click('#choices [data-lesson=course]')
+  await p.evaluate(()=>__loom.at(1015))
+  for(const [key,msg] of [['course','中钩 · 新纱'],['miss','中钩 · 旧圈'],['tuck','中钩 · 旧圈和新纱']]){
+    await p.click('[data-mid='+key+']');await ready(p)
+    assert.equal(await p.locator('#caught').innerText(),msg)
+    assert.equal(await p.evaluate(()=>__loom.step),1015)
+    await snap(p,key+'-front')
+  }
+  console.log('图层、撤针、进退、键盘、慢放、转数、相机与三针联动通过。')
 }
 async function mobile(browser){
   const p=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce',offline:true})
@@ -179,7 +187,7 @@ async function main(){
       return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)
     }))
     assert.equal(await p.evaluate(()=>document.querySelectorAll('[id]').length===new Set([...document.querySelectorAll('[id]')].map(b=>b.id)).size),true)
-    assert.equal(F.lessons.length,13)
+    assert.equal(F.lessons.length,16)
     for(const it of items.slice(50))assert.equal(F.lesson(it.motion).id,it.motion)
     if(layout)await testLayout(p)
     else{

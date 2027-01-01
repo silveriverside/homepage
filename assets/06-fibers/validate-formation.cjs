@@ -101,19 +101,33 @@ function check(id,options={}){
   assert.deepEqual(run.seek(run.total).p,new Float32Array(p))
   if(plan.gateCount){
     const cuts=F.gates(plan,p)
-    assert.equal(F.pairs(cuts),run.noNeedle?0:plan.gateCount)
-    assert.ok(cuts.every(c=>c.length===(run.noNeedle?0:2)))
+    assert.equal(F.pairs(cuts),run.noNeedle?0:plan.gateCount-(plan.hold?1:0))
+    assert.ok(cuts.every((c,j)=>c.length===(run.noNeedle||plan.hold&&j===1?0:2)))
     if(!run.noNeedle){
+      let prev=null,when=0
       for(const [j,c] of cuts.entries()){
+        if(!c.length)continue
         assert.equal(c[0].dir,['knit','k2tog'].includes(id)?-1:1)
         assert.ok(c[0].at<c[1].at-1)
-        assert.ok(first[j]>0&&(!j||first[j]>first[j-1]))
-        if(j){
-          const prev=cuts[j-1]
-          assert.ok(c[0].at>prev[0].at&&c[1].at<prev[1].at,id+' 线弯进出次序异常')
+        assert.ok(first[j]>when)
+        if(prev){
+          if(plan.bed)assert.ok(c[0].at>prev[1].at,id+' 相邻针位应当取同一根纱的不同线弯')
+          else assert.ok(c[0].at>prev[0].at&&c[1].at<prev[1].at,id+' 线弯进出次序异常')
         }
+        prev=c;when=first[j]
       }
-      extra='先后穿过 '+first.map(q=>f(q*STEP,3)).join(' / ')+' 秒'
+      extra='先后穿过 '+first.map(q=>q<0?'留圈':f(q*STEP,3)).join(' / ')+' 秒'
+      if(plan.bed){
+        const a=id==='miss'?[0,1,0,0]:id==='tuck'?[0,1,0,1]:[0,0,0,1]
+        for(let k=run.total-100;k<=run.total;k+=4){
+          const r=plan.rig(k*STEP)
+          for(const j of [0,1,2]){
+            const held=F.contents(plan,run.frames[k].p,r,j)
+            assert.deepEqual(held,j===1?a:[0,0,0,1],id+' 第 '+k+' 步第 '+(j+1)+' 针钩内的材料')
+          }
+        }
+        extra+=id==='miss'?' 中钩仅有旧圈':id==='tuck'?' 中钩旧圈与新纱同在':' 三钩各留一新圈'
+      }
       if(['knit','purl','k2tog'].includes(id)){
         const tip=plan.rig(plan.seconds).tools[0].points.at(-1)
         for(const a of lines.slice(0,-1))for(let i=a.start;i<a.stop;i++)assert.ok(p[3*i+2]>tip[2]+.25)

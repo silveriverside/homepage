@@ -80,7 +80,7 @@ function start(plan,settings={}){
   const controls=(g,t)=>{
     const state=plan.rig(t)
     tools.state=state
-    tools.update(settings.noNeedle&&plan.gateCount?[]:state.tools)
+    tools.update(settings.noNeedle&&plan.gateCount?state.tools.filter(q=>q.id==='rail'):state.tools)
     plan.controls(g,t,state)
   }
   const run=new Tying({...plan,controls},settings)
@@ -137,6 +137,90 @@ function needle(opts={}){
     g.add(gate.length+supply.length-1,[X,Y,Z],.27)
   }
   return {model,seconds,rig,controls,phases,iterations:9,bend:.59,drag:.949,mu:.24}
+}
+// 三枚针共用一根纬纱。两根铜杆只近似沉降片承托纱线的边界，撤针时仍保留。
+function knitBed({tuck=false,miss=false}={}){
+  const n=3,P=3.024,gap=.536,seconds=7.5+gap*(n-1)
+  const basic=needle(),gate=basic.model.lines[0].points,colors=['#186560','#87913c','#276588']
+  const b=P+5.75,r=.129
+  const xs=[-P,0,P]
+  const offset=(p,x)=>[p[0]+x,p[1],p[2]]
+  const rows=xs.map((x,i)=>row(gate.map(p=>offset(p,x)),r,colors[i],'旧圈 '+(i+1)))
+  const supply=seq(round(2*b/.146),u=>[b*(2*u-1),.838,-1.72])
+  rows.push(row(supply,r,copper,'工作纱'))
+  const model=textile('weft-row',rows,[.18,.58])
+  const phases=times([
+    [0,'三只旧圈','三枚针各带一只旧圈。留意横过整排的砖红色工作纱。'],
+    [.65,'升针',miss?'只有两侧升针。中针留在低位，旧圈留在针钩内。':tuck?'中针只升到集圈位置。中间这只旧圈没有退到针舌下方。':'针舌打开，三只旧圈都退到各自的针杆上。'],
+    [2.47,'垫纱',miss?'工作纱横过中针上方，只进入两侧针钩。':'同一根纱进入三个钩口。工作纱中段没有夹点。'],
+    [3.72,'闭口',tuck?'中针和两侧一样接住新纱，却没有放掉旧圈。':'观察第一枚针的针舌转动，再看相邻针的时间差。'],
+    [5.52,'脱圈',miss||tuck?'两侧带出新圈。看中针，它没有将新纱穿过旧圈。':'三枚针依次下降。点亮「穿点」，看三对交点出现的次序。'],
+    [7.09,miss?'一段浮线':tuck?'两层同挂':'看沉降弧',miss?'中针只留旧圈。红线跨过这一针，在两侧成圈。':tuck?'中针同时留住旧圈和新增的悬弧。下一次成圈要一同穿过两层。':'看两个托纱点之间的弯弧。三个新圈横向相连，共用一根线。']
+  ])
+  function rig(t){
+    const tools=[]
+    const {Y,Z,retreat}=basic.rig(t)
+    let take=0
+    for(let j=0;j<n;j++){
+      const tau=t-j*gap*span(t,3.51,3.51+gap*(n-1)+.37)
+      const bar=basic.rig(miss&&j===1?0:tau),x=xs[j]
+      // 滑针不升针。集圈只升到旧圈留在针舌上的高度。两侧退圈后回到垫纱高度。
+      let dy=0
+      if(tuck&&j===1)dy=min(1.41,max(bar.H,.27))-bar.H
+      else if(!(miss&&j===1))dy=min(0,1.888-bar.H)*span(t,1.97,2.53)
+      for(const part of bar.tools)tools.push({...part,points:part.points.map(([a,b,c])=>[x+a,b+dy,c])})
+      if(j<n-1){
+        const u=x+P*.5
+        tools.push(roundBar('rail',[u,.035,-1.953],[u,.035,1.4],.16,'#a26238'))
+      }
+      // 按钩头行程估计需要送入的余量。两个端点之间没有对新纱的牵引或位置替换。
+      const D=max(0,.35-(bar.H+dy)+.252)
+      if(!miss||j!==1)take+=hypot(1,D)-1
+    }
+    return {tools,X:b-1.094*take,Y:min(max(Y,.77*(1-span(t,4.7,5.61))),.838),Z:Z+.11*span(t,2.45,3.31),retreat}
+  }
+  function controls(g,t,{X,Y,Z,retreat}){
+    for(let j=0;j<n;j++){
+      const l=model.lines[j],m=(l.points.length-1)/2
+      const yy=tuck&&j===1?-.48*span(t,5.21,6.45):0
+      const dz=j===1&&tuck?min(retreat,.07):miss&&j===1?0:retreat
+      for(const k of [0,round(.42*m),round(.61*m),round(.79*m),m,round(1.21*m),round(1.39*m),round(1.58*m),m*2]){
+        const p=l.points[k]
+        g.add(l.start+k,[p[0],p[1]+yy,p[2]-dz],k===m?.8:.36,1,1)
+      }
+    }
+    const w=model.lines[n]
+    g.add(w.start,[-X,Y,Z],.27)
+    g.add(w.stop-1,[X,Y,Z],.27)
+  }
+  const shot=t=>motion([[0,-.87,.487,0,0,.1,10.45,5.55],[2,-.767,.328,0,.97,.22,11.86,6.76],
+    [4.852,-.67,.449,0,.49,.13,10.084,5.5],[6.23,-.33,.687,0,-.31,.03,10.073,5.5],[seconds,-.18,.38,0,-.52,.13,9.33,5.16]],t)
+  return {model,seconds,phases,controls,rig,shot,bed:true,hold:miss||tuck,iterations:13,bend:.59,mu:.18,drag:.983}
+}
+// 针舌已经闭合时，用针钩、针杆和针舌的实际中心线围出钩口，逐根求交。
+// 跨过针头上方的浮线与留在针钩内的悬弧，可以据此区分。
+function contents(plan,p,state,j=1){
+  const hook=state.tools.filter(a=>a.id==='hook')[j],latch=state.tools.filter(a=>a.id==='latch')[j]
+  if(!hook||!latch||distance(latch.points[1],hook.points.at(-1))>.2)return null
+  const x=hook.points[0][0]
+  const poly=[...hook.points.slice(1),latch.points[1],latch.points[0]]
+  function inside(y,z){
+    let ok=false
+    for(let i=0;i<poly.length;i++){
+      const [,a,b]=poly[i],[,c,d]=poly[(i+1)%poly.length]
+      if((b<z)!==(d<z)&&a+(c-a)*(z-b)/(d-b)>y)ok=!ok
+    }
+    return ok
+  }
+  return plan.model.lines.map(line=>{
+    let count=0
+    for(let i=line.start*3;i<3*(line.stop-1);i+=3){
+      if((p[i]<x)===(p[i+3]<x))continue
+      const t=(x-p[i])/(p[i+3]-p[i])
+      if(inside(mix(p[i+1],p[i+4],t),mix(p[i+2],p[i+5],t)))count++
+    }
+    return count
+  })
 }
 // 钩编局部。将钩上若干圈在视野外分段、分色，比较同一次引线穿过几个圈。
 // 每个圈仍由一段可弯曲的实体材料组成，钩头上不挂新纱的控制点。
@@ -464,7 +548,7 @@ function yarnOver(){
   return {model,phases,rig,controls,seconds,shot,roll:.14,bend:.626,drag:.932,iterations:10,mu:.221}
 }
 // 这些是局部动作，成品编号仍保持 01 至 70。
-const groups=['棒针','舌针','钩针','纺纱']
+const groups=['棒针','舌针','钩针','纺纱','三针联动']
 const lessons=[]
 function add(id,name,en,group,sample,make,notes,evidence,opts={}){
   lessons.push({id,name,en,group,sample,make,notes,evidence,opts,number:lessons.length+1})
@@ -506,6 +590,14 @@ add('ply-two','双股合捻','Two-ply yarn',3,67,plying,
 add('ply-three','三股合捻','Three-ply yarn',3,68,plying,
   '三根单纱的下端相差三分之一周。换成端视角，检查三股有没有保持环绕次序。驱动转数按转盘计算，线芯卷数会因夹持柔度、松紧和接触略有差异。',
   ['三股及以上','https://spinoffmagazine.com/3-ply/'],{n:3,turns:-2.5})
+const basicsMachine=['舌针、集圈与浮线','https://cottonworks.com/learning-hub/knitting/knit-basics/']
+add('course','三针连续成圈','Three adjacent stitches',4,51,knitBed,
+  '一段完整的工作纱跨过三个针位。三枚舌针先升起，随后依次带线穿过三只旧圈。针与针之间的短铜杆代表沉降片的托纱边。旧圈各截取一段，邻接织物由夹持行程代替。切换同组三种动作可停在相同时刻比较。',
+  ['针床与沉降片','https://cottonworks.com/learning-hub/knitting/knit-machinery/'])
+add('miss','中针滑针','Miss · float stitch',4,57,knitBed,
+  '把中针留在低位。旧圈继续挂在钩内，工作纱横跨这个针位，仅在两侧成圈。对照集圈，看看中间的红线在钩头上面还是钩内。托纱边界相同，送纱量随各针下降行程调整。',basicsMachine,{miss:true})
+add('tuck','中针集圈','Tuck stitch',4,58,knitBed,
+  '中针升起一部分，旧圈没有完全退出针舌。中针接到新纱，回落时仍保留旧圈和悬弧。这里只演示第一轮。打开成品的「沿线看」，可以再追下一横列如何一起穿过两层。',basicsMachine,{tuck:true})
 function lesson(key){return lessons.find(q=>q.id===key||q.number===Number(key))||lessons[1]}
 function make(key,settings={}){
   const it=lesson(key)
@@ -515,7 +607,7 @@ function make(key,settings={}){
     opt.turns=sign*(it.id==='draft'?1.4:[1.5,2.5,3].includes(+settings.turns)?+settings.turns:2.5)
   }
   const plan=it.make(opt)
-  plan.gateCount=['knit','purl','k2tog','needle','hook1','hook2','hook3'].includes(it.id)?plan.model.lines.length-1:0
+  plan.gateCount=plan.bed||['knit','purl','k2tog','needle','hook1','hook2','hook3'].includes(it.id)?plan.model.lines.length-1:0
   plan.lesson=it
   return plan
 }
@@ -581,7 +673,7 @@ function around(p,l){
   }
   return phi/TAU
 }
-const api={around,pairs,passages,gates,angle,overlap,groups,lessons,lesson,make,start,Tooling,needle,plying,drafting,hooking,hand,cast,bind,yarnOver}
+const api={contents,knitBed,around,pairs,passages,gates,angle,overlap,groups,lessons,lesson,make,start,Tooling,needle,plying,drafting,hooking,hand,cast,bind,yarnOver}
 if(node)module.exports=api
 else root.FiberFormation=api
 })(globalThis)

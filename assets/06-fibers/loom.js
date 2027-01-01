@@ -43,7 +43,8 @@ function choices(where){
       const b=button(q.name,'item',()=>{
         if($('list').open){guideResume=false;$('list').close()}
         if(q===lesson){seek(0);play(true);return}
-        load(q,{view:mode,play:!reduced.matches||playing})
+        if(plan.bed&&q.group===4)changeMiddle(q)
+        else load(q,{view:mode,play:!reduced.matches||playing})
       })
       const it=document.createElement('i')
       it.textContent=two(q.number)
@@ -68,7 +69,9 @@ function buildGuide(){
     const label=document.createElement('b')
     label.textContent=q.label;b.prepend(label);li.append(b);return li
   }))
-  $('explain').textContent=plan.gateCount?
+  $('explain').textContent=plan.bed?
+    '任一时刻切换中间一针，比较三种行程。两侧针按同一轨迹运动，端点送纱量按三针的行程计算。穿点统计穿去又穿回的一对交点。「中钩」在针舌闭合时，测量有哪些线段穿过钩口。撤去三枚针后仍保留托纱边界，按原端点轨迹复算。':
+    plan.gateCount?
     '「针具」只管可见性。「撤针」从第一帧移走针具，仍按同一组夹点轨迹送线。「并排看」在同一时刻和视角显示两次计算。程序用一条虚线把截开的旧圈闭合，数工作纱从圈口穿去又穿回的成对交点。金圈标出交点。这是局部判据，不能保证整个织片的结构。':
     lesson.id==='draft'?'搭接量取四对纤维束内端沿竖轴的平均交叠距离，以展示单位计。转数指转盘转过的角度。':
     plan.turns?'转数取转盘的角度。实绕读取两根纱同一进度处的相对方位，沿纱线累加。从上向下读，正面的斜线与字母 S 或 Z 的中段同向。':
@@ -96,7 +99,7 @@ function load(it,opts={}){
   const {direction=0,turns=0}=opts
   if(direction)settings.direction=direction
   if(turns)settings.turns=turns
-  const prior=!change?[g.yaw,g.pitch,g.zoom,g.pan]:null
+  const prior=!change||plan?.bed&&it.group===4?[g.yaw,g.pitch,g.zoom,g.pan]:null
   plan=F.make(lesson.id,settings)
   tool=F.start(plan)
   remove=plan.gateCount?F.start(plan,{noNeedle:true}):null
@@ -108,6 +111,9 @@ function load(it,opts={}){
   $('name').textContent=it.name
   $('en').textContent=it.en
   $('compare').hidden=!plan.gateCount
+  $('middle').hidden=!plan.bed
+  document.querySelector('main').classList.toggle('withBed',!!plan.bed)
+  all('[data-mid]').forEach(el=>pressed(el,it.id===el.dataset.mid))
   $('spin').hidden=!plan.turns
   $('tools').lastElementChild.textContent=plan.turns?'转盘':'针具'
   $('turns').hidden=it.id==='draft'
@@ -145,7 +151,7 @@ function view(next,remember=true){
   stage.dataset.split=String(mode==='both')
   stage.classList.toggle('removed',mode==='remove')
   $('b').hidden=mode!=='both'
-  $('tools').disabled=mode==='remove'
+  $('tools').disabled=mode==='remove'&&!plan.bed
   $('a').querySelector('.badge').hidden=mode==='tool'
   phase=-1
   if(remember)address()
@@ -253,7 +259,7 @@ function render(){
   if(!frame||b&&!other)return
   const cuts=intersect(frame)
   const paint=(el,f,removed,test,peer)=>{
-    g.render(f,{tools:!removed&&options.tools,heat:options.strain,full:!!b,peer})
+    g.render(f,{tools:options.tools,heat:options.strain,full:!!b,peer,removed})
     if(!embed)marks(el,f,test)
     if(mode!=='tool')el.querySelector('.badge').textContent=(removed?'撤针':'有针')+' · 穿过 '+F.pairs(test)+' / '+test.length+' 圈'
   }
@@ -263,6 +269,11 @@ function render(){
   }
   paint($('a'),frame,a.noNeedle,cuts,other)
   $('reading').textContent=reading(frame,cuts,other)
+  if(plan.bed){
+    const inHook=F.contents(plan,frame.p,g.state)
+    $('caught').textContent=mode==='remove'?'撤针后无钩口':!inHook?'中钩打开':
+      inHook[1]&&inHook[3]?'中钩 · 旧圈和新纱':inHook[1]?'中钩 · 旧圈':inHook[3]?'中钩 · 新纱':'中钩 · 空'
+  }
   update(k)
   dirty=false;didDraw=true;shotCount++
 }
@@ -345,6 +356,10 @@ for(const id in options)$(id).onclick=()=>{
   options[id]=!options[id];legend();drawLater()
 }
 for(const el of all('[data-view]'))el.onclick=()=>view(el.dataset.view)
+function changeMiddle(q){
+  if(q!==lesson)load(q,{t:goal*STEP,view:mode,play:playing})
+}
+for(const el of all('[data-mid]'))el.onclick=()=>changeMiddle(F.lesson(el.dataset.mid))
 function respin(opts){
   const t=goal*STEP
   load(lesson,{...opts,t,play:playing})
