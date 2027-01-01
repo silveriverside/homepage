@@ -79,6 +79,100 @@ async function watch(browser,web,portrait,turn,embed=portrait) {
   check(tag+' 进飞行后仍是同一座屋子',next.set==='a6-flight'&&same(next),next.set);
   await page.close();return peak;
 }
+
+// 长按看湖底与划水的分界。横屏用鼠标、键盘，竖屏走真实的浏览器触摸事件和取消。
+async function linger(browser,web,portrait){
+  const viewport=portrait?{width:468,height:912}:{width:1152,height:648};
+  const {width:w,height:h}=viewport;
+  const tag=portrait?'竖停':'横停';
+  const page=await browser.newPage({viewport,hasTouch:portrait,deviceScaleFactor:1});
+  page.setDefaultTimeout(225000);
+  page.on('pageerror',e=>errors.push(e.message.slice(0,240)));
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,260));});
+  await page.goto(web+'?at=0&q='+(portrait?'low&embed=1':'high'));
+  await page.waitForFunction(()=>window.__stage?.ready);
+  const next=(t=0,draw=false)=>page.evaluate(([t,draw])=>{
+    __stage.advance(t,{fps:60,draw});
+    const {set,state,sound,memory}=__stage.info();
+    if(draw){
+      const gl=document.querySelector('#stage').getContext('webgl2');
+      if(gl.getError()!==gl.NO_ERROR||gl.isContextLost())throw Error('WebGL 异常');
+    }
+    return {...state,set,sound,memory};
+  },[t,draw]);
+  const snap=name=>page.screenshot({path:path.join(out,tag+'-'+name+'.jpg'),quality:95});
+  const cdp=await page.context().newCDPSession(page);
+  // CDP 返回只表示浏览器已接收消息。触屏移动可能等到下一次刷新才提交给页面。
+  await page.evaluate(()=>{
+    const seen=window.touchAt={};
+    for(const type of ['pointerdown','pointermove','pointercancel']) {
+      window.addEventListener(type,e=>{if(e.pointerType==='touch')seen[type]=e.clientX;});
+    }
+  });
+  const touch=async(type,x,y)=>{
+    await cdp.send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x:x*w,y:y*h}]:[]});
+    const event={touchStart:'pointerdown',touchMove:'pointermove',touchCancel:'pointercancel'}[type];
+    await page.waitForFunction(([k,u])=>k in window.touchAt&&(u===null||Math.abs(window.touchAt[k]-u)<2),
+      [event,x?x*w:null],{timeout:10000});
+  };
+  await next(14,true);
+  await page.mouse.move(.32*w,.69*h);await page.mouse.down();
+  for(let i=0;i<13;i++){
+    await page.mouse.move((.32+.028*i)*w,(.69+.04*Math.sin(.53*i))*h);
+    await next(.05);
+  }
+  await page.mouse.up();
+  const trace=await next(.66,true);
+  check(tag+' 划水仍留笔，移动超过阈值后不俯身',trace.stroke>4&&!trace.seeing&&trace.spent===0,[trace.stroke,trace.spent]);
+  if(portrait)await touch('touchStart',.52,.72);
+  else {await page.mouse.move(w*.52,h*.72);await page.mouse.down();}
+  const tap=await next(.18);
+  check(tag+' 点下没有立即俯身',tap.drawing&&!tap.seeing&&!tap.spent);
+  const start=await next(1.65,true);
+  check(tag+' 按住后松开笔迹，水底可多看一会',start.seeing&&start.lean>.998&&start.glimpse>.998&&start.sound.lean===start.lean
+    &&!start.drawing&&start.stroke===trace.stroke,[start.lean,start.stroke,trace.stroke]);
+  await snap('俯身');
+  if(portrait)await touch('touchMove',.31,.69);else await page.mouse.move(w*.31,h*.69);
+  const left=await next(2.17,true);await snap('木塔');
+  if(portrait)await touch('touchMove',.76,.68);else await page.mouse.move(w*.76,h*.68);
+  const right=await next(3.71,true);await snap('星盘');
+  check(tag+' 向左右看不重画，水里的波仍在动',left.glance[0]<-.61&&right.glance[0]>.55&&
+    right.stroke===trace.stroke&&left.peak!==right.peak,[left.glance,right.glance,left.peak,right.peak]);
+  const deep=await next(16,true);
+  check(tag+' 长留超过水丘本来的时刻，回波等人，没增添网格',deep.spent>20&&deep.emergence===0&&deep.crestAt===null&&
+    deep.memory.geometries===right.memory.geometries,[deep.spent,deep.crestAt,deep.memory.geometries,right.memory.geometries]);
+  if(portrait)await touch('touchCancel');else await page.mouse.up();
+  let back=await next(.38,true);
+  check(tag+' 取消或松手后慢慢抬头',!back.seeing&&back.lean<.9&&back.lean>.61,back.lean);
+  back=await next(1.24,true);
+  check(tag+' 旧笔还在',back.lean===0&&back.stroke===trace.stroke,[back.stroke,trace.stroke]);
+  if(!portrait){
+    await page.keyboard.down('e');await next(1.26);
+    await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');
+    const east=await next(.81,true);
+    await page.keyboard.up('e');
+    check(tag+' 键盘能看、移动和松开',east.seeing&&east.glance[0]>.25&&!(await next(.12)).seeing,east.glance);
+    await page.keyboard.down('e');await next(.96);
+    await page.keyboard.press('Tab');
+    check(tag+' 切到音量键时不再等待按键抬起',!(await next(.06)).seeing);
+    await page.keyboard.up('e');
+    await page.locator('#stage').focus();
+    await page.keyboard.down('e');await next(.96);
+    await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+    check(tag+' 失焦后退出',!(await next(.1)).seeing);
+    await page.keyboard.up('e');
+  }
+  let rise=await next(.3);
+  while(!rise.crestAt&&rise.set==='a1-flower'&&rise.t<70)rise=await next(.21);
+  check(tag+' 余下的浪可以继续汇合',Number.isFinite(rise.crestAt)&&rise.energy>5.65&&rise.crestAt>=rise.spent+rise.lake+5.4,
+    [rise.crestAt,rise.energy,rise.spent]);
+  const home=await next(4.1,true);await snap('屋檐');
+  check(tag+' 从俯身回来还能看见水退',home.castle&&home.glimpse===0&&home.strikes>0,[home.emergence,home.strikes]);
+  const flight=await next(2.12,true);
+  check(tag+' 可以接回领飞的种子',flight.set==='a6-flight'&&flight.stroke===trace.stroke,[flight.set,flight.stroke]);
+  await page.close();
+}
+
 (async()=>{
   fs.mkdirSync(out,{recursive:true});
   const server=await serve();
@@ -88,6 +182,7 @@ async function watch(browser,web,portrait,turn,embed=portrait) {
     browser=await chromium.launch({channel:'chromium',args:process.env.CHENG_GPU==='1'?
       ['--use-angle=d3d11','--enable-webgl','--ignore-gpu-blocklist']:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
     for(const portrait of [false,true]){
+      await linger(browser,web,portrait);
       const right=await watch(browser,web,portrait,1);
       const left=await watch(browser,web,portrait,-1);
       const auto=await watch(browser,web,portrait,0);

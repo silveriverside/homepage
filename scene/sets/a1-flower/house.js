@@ -168,6 +168,7 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
   const drain={value:0};
   const lips = [],crown=[];
   const stone=surface(drain),tile=surface(drain,true);
+  tile.name='琉璃瓦';
   const glass = new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
   glass.onBeforeCompile=shader=>{
     shader.vertexShader='varying vec3 pane;\n'+shader.vertexShader.replace('#include <begin_vertex>',
@@ -338,6 +339,7 @@ export function buildHouse(scene, halo, lite, { gate: withGate = true } = {}) {
       for (const s of [-1, 1]) {
         // 两片窗扇往屋里开。窗格、玻璃和插销共用铰链，种子经过中间的开口。
         const leaf = new T.Group(), sash = new Batch(), glazing = new Batch();
+        leaf.name='旧窗扇';
         leaf.position.set(x + s * w * .5, y, z + .059);
         hinges.push({ leaf, s });
         const mid = -s * w * .25;

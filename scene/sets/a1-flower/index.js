@@ -116,7 +116,7 @@ export function create(ctx) {
       untilNext -= length;
     }
     lastPoint = tip;
-    if (emergence <= 0 && lakeAt !== null && t-lakeAt < 4.9) {
+    if (emergence <= 0 && lakeAt !== null && lakeAge() < 4.9) {
       lastTouch = t;
       destination.set(T.MathUtils.clamp(p.x, -4.4, 7.7), T.MathUtils.clamp(p.z, 13.1, 23.6));
       if (openedAt === null) {
@@ -229,9 +229,80 @@ export function create(ctx) {
     press.y = info.y;
   }
 
+  // 在波面停住手，才敢把脸凑近去看。沿水走的一笔仍交给波纹模拟。
+  // 区分正在落笔、低头细看和抬头。松开之后才让画外的下一道浪接着赶来。
+  let waiting=null,seeing=false,lean=0,spent=0,dipAt=0,settled=0;
+  const direction=new T.Vector2(),glance=new T.Vector2();
+  const lakeAge=()=>lakeAt===null?0:t-lakeAt-spent;
+  const canStay=()=>lakeAt!==null&&lakeAge()<4.61&&emergence===0;
+  function look(down){
+    if(seeing===down)return;
+    seeing=down;
+    if(down){
+      drawing=false;lastPoint=null;
+      ctx.audio?.action('water');
+      ctx.canvas.setAttribute('aria-label','湖底。拖动或用方向键看一看，松手后回到水面。');
+    }else{
+      direction.set(0,0);
+      ctx.canvas.setAttribute('aria-label',lakeLabel);
+    }
+  }
+  const lakeLabel='在水面拂出一笔。手指停住不动，或按住 E 看水底。';
+  function letGo(){waiting=null;look(false);}
+  // 按住 E 切到声场开关时，松键不会落在画布上。
+  const leaveCanvas=()=>{if(waiting?.key)letGo();};
+  ctx.canvas.addEventListener('blur',leaveCanvas);
+  function key(e){
+    if(seeing&&e.type==='keydown'&&e.code==='Escape'){letGo();return true;}
+    if(e.code==='KeyE'){
+      if(e.type==='keyup'){
+        if(!waiting?.key)return false;
+        letGo();return true;
+      }
+      if(!canStay()||(waiting&&!waiting.key)||drawing)return false;
+      if(!e.repeat){
+        waiting={key:true};
+        if(openedAt===null)openedAt=t;
+        look(true);
+      }
+      return true;
+    }
+    if(!seeing||e.type!=='keydown')return false;
+    const delta={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowDown:[0,-1],ArrowUp:[0,1]}[e.code];
+    if(!delta)return false;
+    direction.x=T.MathUtils.clamp(direction.x+.16*delta[0],-1,1);
+    direction.y=T.MathUtils.clamp(direction.y+.21*delta[1],-1,1);
+    return true;
+  }
+  function dwell(dt){
+    if(waiting&&!seeing){
+      if(!canStay())waiting=null;
+      else if(t-waiting.since>.39){
+        direction.set(waiting.nx,waiting.ny);
+        look(true);
+      }
+    }
+    if(seeing||dipAt>.02){
+      spent+=dt;
+      water.ripple(dt);
+    }
+    dipAt=T.MathUtils.clamp(dipAt+(seeing ? .87 : -.84)*dt,0,1);
+    lean=smooth(0,1,dipAt);
+    glance.lerp(direction,1-Math.exp(-dt*3.4));
+  }
+
   function pointerEvent(type, info) {
     pointer.nx = info.nx;
     pointer.ny = info.ny;
+    if(waiting&&!waiting.key){
+      if(type==='move'&&seeing){
+        direction.x=T.MathUtils.clamp(info.nx+1.11*(info.nx-waiting.nx),-1,1);
+        direction.y=T.MathUtils.clamp(info.ny+1.41*(info.ny-waiting.ny),-1,1);
+      }else if(type==='move'&&Math.hypot(info.x-waiting.x,info.y-waiting.y)>9)waiting=null;
+      else if(type==='move')return;
+      else if(type==='cancel'||type==='up'||type==='leave')letGo();
+    }
+    if(seeing)return;
     const p = type === 'leave' || type === 'cancel' || pan >= 1 ? null : hit(info);
     if (p) contactTarget.copy(p).sub(CENTER).normalize();
     hoverTarget = p ? 1 : 0;
@@ -254,6 +325,7 @@ export function create(ctx) {
         // 摇定之后，按在水面上就是画一笔
         const at = lakePoint(info);
         if (at) {
+          if(canStay())waiting={...info,since:t};
           drawing = true;
           lastPoint = null;
           stroke.draft(info.now);
@@ -313,13 +385,17 @@ export function create(ctx) {
     }
 
     // 湖面：摇定之后波纹模拟开始走；叠到阈值，水面隆起成水丘，裹住城堡再退去
-    if (lakeAt === null && pan >= 1) lakeAt = t;
+    if (lakeAt === null && pan >= 1) {
+      lakeAt=t;
+      ctx.canvas.setAttribute('aria-label',lakeLabel);
+    }
+    dwell(dt);
     if (lakeAt !== null) {
-      const sim = water.advance(SIM_LEAD + (t - lakeAt));
-      emergence = sim.crest === Infinity ? 0 : Math.max(0, SIM_LEAD + (t - lakeAt) - sim.crest);
+      const sim = water.advance(SIM_LEAD + lakeAge());
+      emergence = sim.crest === Infinity ? 0 : Math.max(0, SIM_LEAD + lakeAge() - sim.crest);
       energy = sim.energy;
       if (sim.crest !== Infinity) {
-        crestAt = lakeAt + sim.crest - SIM_LEAD;
+        crestAt = lakeAt + spent + sim.crest - SIM_LEAD;
         crestSide = sim.bias;
         roll = sim.turn;
         arrival = sim.fall;
@@ -333,20 +409,20 @@ export function create(ctx) {
 
     if (drawing && emergence >= DRAW_UNTIL) drawing = false;
     // 拂水从落笔处透开，没落笔时风也会带来一次短暂的透视。
-    if (lakeAt !== null && openedAt === null && t - lakeAt > 1.15) openedAt = t;
+    if (lakeAt !== null && openedAt === null && lakeAge() > 1.15) openedAt = t;
     const age = openedAt === null ? 0 : t - openedAt;
     // 模拟在湖面时钟到 5.4 秒后才可能触发合浪，提前收拢透视，避免晚落笔时突然抬头。
-    const returnToLake = lakeAt === null ? 0 : smooth(4.12, 5.34, t - lakeAt);
+    const returnToLake = lakeAt === null ? 0 : smooth(4.12, 5.34, lakeAge());
     // 划得很远时也先在指下透开，收笔后再让视线沿着回流落到暖窗上。
     const after = t-lastTouch;
     openingAt.copy(destination).lerp(resting, .92 * smooth(.05,.81,after));
     breach.lerp(openingAt, 1-Math.exp(-dt*2.33));
-    const windGap = smooth(0, 1.41, age) * (1 - smooth(2.15, 3.51, age));
+    const windGap = smooth(0, 1.41, age) * (1 - smooth(2.43, 3.59, age));
     // 风开的第一道缝合上后，迟来的手也能拨开一小片。合浪前把视线交回水面。
     response += (.78 * (1-smooth(.36,1.43,after)) - response) * (1-Math.exp(-dt*4.28));
     // 划动时的视角仍跟着指尖。收笔后让亮浪过去，再给水下的楼群留一瞬。
     const clearing = smooth(.12,.61,t-wetAt) * (1 - smooth(1.24,2.4,t-wetAt));
-    glimpse = Math.max(windGap, response, clearing) * (1 - returnToLake);
+    glimpse = Math.max(lean,Math.max(windGap, response, clearing) * (1 - returnToLake));
     floatSeeds();
 
     // 镜头：第一批种子离开、访客停手后，原地转头看向湖面；水丘起来时贴近看，水退后拉开。
@@ -357,7 +433,7 @@ export function create(ctx) {
     eyes.update(t, dt, pointer, camera);
     backdrop.update(t, 1, 0);
     castle.update(emergence, 0, t, Infinity, 0, false, ctx.motion,roll);
-    if (env.draw) water.render(t, emergence, glimpse, breach, t - wetAt);
+    if (env.draw) water.render(t, emergence, glimpse, breach, t - wetAt, lean);
     handover();
   }
 
@@ -421,10 +497,20 @@ export function create(ctx) {
     focus.x -= .45 * crest;
     const dip = glimpse * (.45+.55*ctx.motion);
     eye.y += .39 * dip;
-    focus.y -= 1.04 * dip;
+    // 落笔时保留原有的取景和投影距离，手指离开后再多看半分水下。
+    const target=glimpse>.003&&!drawing?smooth(.08,.82,t-lastTouch):0;
+    settled=T.MathUtils.damp(settled,target,5.19,dt);
+    focus.y -= (1.04+.6*settled) * dip;
     focus.x += .57 * dip;
+    const peer=lean*ctx.motion;
+    // 后面的人家看得更远。看向两边时，把镜头也往前送一点，前后的屋檐依次错开。
+    eye.x+=peer*(.58*glance.x+1.64);
+    eye.z-=peer*2.18;
+    eye.y+=peer*.48;
+    focus.x+=peer*(5.15*glance.x+.94);
+    focus.y+=peer*(2.23*glance.y-2.83);
     camera.position.copy(eye);
-    camera.fov = T.MathUtils.lerp(fovFor(camera.aspect), 48.4, opening) + 10.38 * crest * wide;
+    camera.fov = T.MathUtils.lerp(fovFor(camera.aspect), 48.4, opening) + 10.38 * crest * wide - peer*(31.46-25.33*wide);
     camera.updateProjectionMatrix();
     camera.lookAt(focus);
 
@@ -443,6 +529,7 @@ export function create(ctx) {
     exit.stroke = stroke.count();
     done = emergence > 5.8;
     if (done) {
+      ctx.canvas.removeEventListener('blur',leaveCanvas);
       exit.time = t;
       exit.eye = eye.clone();
       exit.focus = focus.clone();
@@ -543,7 +630,7 @@ export function create(ctx) {
     emergence += dt;
     // 握住种子之后，身后的浅水波仍要走完，不能把最后一帧的波纹冻在湖上。
     if (pose.water) {
-      const sim = water.advance(SIM_LEAD + (t - lakeAt));
+      const sim = water.advance(SIM_LEAD + lakeAge());
       exit.peak = sim.peak;
       if (pose.others > 0) floatSeeds();
     }
@@ -561,21 +648,22 @@ export function create(ctx) {
 
   return {
     update,
-    pointer: pointerEvent,
+    pointer: pointerEvent, key, pause:letGo,
     exit,
     ready: backdrop.ready,
     prepare: () => water.prepare(),
     get done() { return done; },
-    sound: () => ({place:'lake',progress:t,emergence,roll,strikes,knock,strokes:stroke.count()}),
+    sound: () => ({place:'lake',progress:t,emergence,roll,strikes,knock,strokes:stroke.count(),lean}),
     debug: () => ({
       t, hover, flower: CENTER.clone().project(camera).toArray(), deflection: flower.deflection, gusts, pressing: !!press, blowing: !!press?.blowing, pan,
       released: exit.released, total: SEEDS, lead: leadAt, leadAge: leadAt === null ? null : t - leadAt, done,
       modes: Array.from(flower.modes).reduce((count, mode, i) => { if (flower.isReleased(i)) count[mode]++; return count; }, [0, 0, 0, 0]),
       landed: landings.filter((l) => l.done).length, lifted, eyes: eyes.state,
-      lake: lakeAt, glimpse, breach: breach.toArray(), emergence, energy, crestSide, roll, arrival, strikes, crestAt, peak, drawing, stroke: stroke.count(), castle: emergence >= 2.46,
+      lake: lakeAt, glimpse, seeing,lean,spent, glance:glance.toArray(), breach: breach.toArray(), emergence, energy, crestSide, roll, arrival, strikes, crestAt, peak, drawing, stroke: stroke.count(), castle: emergence >= 2.46,
       exit: exit.lead && { p: exit.lead.position.toArray(), v: exit.lead.velocity.toArray() },
     }),
     dispose() {
+      ctx.canvas.removeEventListener('blur',leaveCanvas);
       flower.dispose();
       backdrop.dispose();
       water.dispose();

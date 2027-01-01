@@ -1,7 +1,8 @@
 import * as T from 'three';
+import { archipelago } from './archipelago.js';
 import { V, Batch, TAU, random, lamp } from '../../lib/geometry.js';
 
-// 复用澄 codex/cheng-tide @ c6e2a25 的六类房屋。保留进深，改为从近岸平视，
+// 远处复用澄 codex/cheng-tide @ c6e2a25 的六类房屋。保留进深，改为从近岸平视，
 // 减少远处椽条，并让最早那扇窗成为唯一一处暖光。
 
 // 湖底和湖面共用一台相机。没有沿岸天际线，每户都悬在不同深度。
@@ -127,34 +128,39 @@ export function depths(house, map, lite) {
       shell.rock(slate,x+(rng()-.5)*size,y-size*(.45+rng()*.36),z,(.66+rng()*.6)*size,size*rng()*1.45,.81*size,i);
     }
   }
-  ruin(-2.74,-5.12,7.72,.83,0);
-  ruin(9.25,-4.59,5.06,1.01,1);
+
   ruin(-9.35,-4.52,4.8,1.18,5);
   ruin(13.34,-5.53,2.88,1.05,2);
-  ruin(.12,-5.14,9.85,.53,4);
-  ruin(6.22,-4.93,11.57,.51,3);
 
-  // 与湖上建筑共用几何。只复制第一层的静态网格，避免复制材质、灯、精灵和动态水滴。
+  // 与湖上建筑共用几何。窗扇停留在合拢的位置。只借几何，不从岸上带来光源和落水。
   const memory=new T.Group();
   memory.position.set(3.08,-5.37,4.2);
   memory.rotation.set(-.13,.08,0);
   memory.scale.setScalar(.31);
-  const patina=new T.MeshLambertMaterial({vertexColors:true,color:0x92cede,emissive:0x0f3137,side:T.DoubleSide});
+  const patina=new T.MeshLambertMaterial({vertexColors:true,color:0xa2d5dd,emissive:0x12272d,side:T.DoubleSide});
+  const tile=new T.MeshLambertMaterial({color:0x448881,emissive:0x112d38,side:T.DoubleSide});
+  const ember=new T.MeshBasicMaterial({color:0xffc05d,vertexColors:true,fog:false});
   const unlit=new T.MeshBasicMaterial({color:0x173e47,side:T.DoubleSide});
   for(const group of house.children) {
     for(const mesh of group.children) {
+      if(mesh.name==='旧窗扇') {
+        const leaf=new T.Group();
+        leaf.position.copy(mesh.position);
+        for(const part of mesh.children){
+          if(part.isMesh)leaf.add(new T.Mesh(part.geometry,part.material.isMeshBasicMaterial?ember:patina));
+        }
+        memory.add(leaf);
+        continue;
+      }
       if(!mesh.isMesh || mesh.isInstancedMesh || mesh.position.lengthSq()>0) continue;
-      const model=new T.Mesh(mesh.geometry,mesh.material.isMeshBasicMaterial ? unlit : patina);
+      const model=new T.Mesh(mesh.geometry,mesh.material.isMeshBasicMaterial ? unlit : mesh.material.name==='琉璃瓦' ? tile : patina);
       model.position.copy(mesh.position);
       model.rotation.copy(mesh.rotation);
       model.scale.copy(mesh.scale);
       memory.add(model);
     }
   }
-  const window=new T.Mesh(new T.PlaneGeometry(.99,.85),new T.MeshBasicMaterial({color:0xffba58,fog:false}));
-  window.position.set(-2.85,1.51,3.981);
-  memory.add(window);
-  const glow=lamp(memory,map,V(-2.85,1.66,4.58),6.6,.93,0xffb96e);
+  const glow=lamp(memory,map,V(-2.85,1.66,4.58),7.42,.73,0xffb96e);
   glow.material.depthTest=false;
   s.add(memory);
   shell.rock(slate,3.08,-5.7,4.2,2.66,.61,1.56);
@@ -166,32 +172,51 @@ export function depths(house, map, lite) {
   ruin(15.2,-3.4,-5.42,1.31,3);
   ruin(-1.77,-2.67,1.52,.58,5);
   ruin(-12.62,-3.62,.04,1.06,4);
-  ruin(9.7,-7.,12.1,.86,0);
-  ruin(3.35,-7.5,13.4,.82,1);
-  ruin(-4.61,-6.68,11.42,.9,3);
+  ruin(-6.36,-7.57,10.2,.63,4);
   for(let i=0;i<116;i++){
     const x=(rng()-.5)*64+3, y=-5.24-rng()*15, z=8-rng()*49;
     if (Math.abs(x-2)<15 && y>-8.5 && z>-9) continue;
     if (Math.abs(x-3)<4.5 && z>2) continue;
     ruin(x,y,z,.41+rng()*.61,i%6);
   }
+  // 俯身时向下多看到几户。更深处只剩错开的屋檐。
+  for (const [x,y,z,k,t] of [[-.39,-10.16,10.63,.62,5],[2.47,-12.25,9.28,.83,2],[5.11,-14.82,8.52,.81,4],[3.94,-11.76,5.2,.72,0],[-1.21,-13.26,6.95,.73,1],[.42,-11.58,6.24,.62,4],[6.22,-12.77,6.29,.8,5]])ruin(x,y,z,k,t);
   dome.dispose();
   const current = { value: 0 };
   const stonework = new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
   stonework.onBeforeCompile = shader => {
     shader.uniforms.current = current;
-    shader.vertexShader = 'varying vec3 deep;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n deep=position;');
+    shader.vertexShader = 'varying vec3 deep;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n deep=(modelMatrix*vec4(position,1.)).xyz;');
     shader.fragmentShader = 'varying vec3 deep; uniform float current;\n' + shader.fragmentShader.replace('#include <color_fragment>', `
       #include <color_fragment>
       vec2 plane = deep.xz + deep.y * vec2(.62, .19);
       float light = sin(plane.x * 1.27 + plane.y * .73 + current * .64 + .51 * sin(plane.y * 3. + current));
       float height = smoothstep(-13.,-1., deep.y);
       float shard = sin(plane.x * 8.37 - plane.y * 3.7 + light);
-      diffuseColor.rgb *= (.34 + .45 * height + .19 * light + .032 * shard) * vec3(.88,.96,1.);
-      totalEmissiveRadiance += vec3(.018,.046,.063) * pow(max(0., light), 8.) * height;
+      // 沿墙和瓦上色。光斑随时间掠过，底下的釉裂、层岩与刷痕留在原处。
+      vec2 bank=vec2(deep.x+.51*deep.z,deep.y-.14*deep.x+.116*deep.z);
+      vec2 grain=floor(bank*vec2(15.,48.)+2.6*vec2(sin(bank.y*48.),cos(bank.x*12.)));
+      float scratch=fract(52.982*fract(dot(grain,vec2(.06711,.00583))))-.5;
+      float fade=1.-smoothstep(.024,.128,length(fwidth(deep)));
+      float drag=sin(bank.y*47.+.82*sin(bank.x*8.)+.24*sin(bank.y*5.));
+      float pigment=fade*(.29*scratch+.086*drag);
+      float net=sin(plane.x*2.73+2.*sin(plane.y*1.6-current*.3)+current*.69)
+        +sin(plane.y*5.3+sin(plane.x*4.5+.2*current)-current*.62);
+      float fold=1.-smoothstep(.04,.28,abs(.21*light+net));
+      float lit=height*clamp(.6+.39*light,0.,1.);
+      diffuseColor.rgb *= (.31 + .48 * height + .18 * light + .062 * shard + pigment) * vec3(.89,.95,1.);
+      diffuseColor.rgb*=1.+.69*fold*lit;
+      totalEmissiveRadiance += vec3(.014,.049,.074) * (pow(max(0., light), 8.) * height+.84*fold*lit);
+      // 只有水擦到的轮廓带一线银边。
+      float rim=pow(1.-min(1.,abs(dot(normalize(vNormal),normalize(vViewPosition)))),4.);
+      totalEmissiveRadiance+=vec3(.048,.13,.156)*rim*lit;
     `);
   };
+  patina.onBeforeCompile=tile.onBeforeCompile=stonework.onBeforeCompile;
+  const near=archipelago();
   const city=shell.mesh(s,stonework,false);
+  const high=near.b.mesh(s,stonework,false);
+  const glass=near.w.mesh(s,new T.MeshBasicMaterial({vertexColors:true}),false);
   const glints=lights.mesh(s,new T.MeshBasicMaterial({vertexColors:true}),false);
   const particles=[];
   for(let i=0;i<4100;i++) particles.push((rng()-.5)*44,-rng()*11,23-rng()*37);
@@ -204,15 +229,15 @@ export function depths(house, map, lite) {
     update(t) {
       current.value = t;
       motes.position.set(.16*Math.sin(.84*t),.17*Math.cos(.42*t),0);
-      glow.material.opacity=.7+.17*Math.sin(t*2.7);
+      glow.material.opacity=.55+.15*Math.sin(t*2.7);
     },
     dispose(){
-      for (const mesh of [city,glints,window,motes]) {
+      for (const mesh of [city,glints,high,glass,motes]) {
         mesh.geometry.dispose();
-        mesh.material.dispose();
+        if(mesh!==high)mesh.material.dispose();
       }
       glow.material.dispose();
-      patina.dispose();
+      patina.dispose();tile.dispose();ember.dispose();
       unlit.dispose();
       s.clear();
     },

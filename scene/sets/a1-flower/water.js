@@ -135,7 +135,7 @@ varying vec2 foamFront;
 uniform sampler2D reflection, through, field, paint, trail;
 uniform float penned;
 uniform vec2 resolution, home, frameOrigin;
-uniform float time, horizon, sunX, sunGlow, emergence, raw, glimpse,turn;
+uniform float time, horizon, sunX, sunGlow, emergence, raw, glimpse,turn,lean;
 uniform vec2 breach;
 void main() {
   vec2 uv = (gl_FragCoord.xy-frameOrigin) / resolution;
@@ -206,15 +206,24 @@ void main() {
     float caustic = (ray - .5) * .29 + .13 * (curtain - .5) + .089 * b;
     vec2 spread = (p - breach) / vec2(7.9, 6.2);
     float hole = 1. - smoothstep(.13, .95, length(spread) + caustic + .4 - glimpse * .97 - .5 * length(h.yz));
-    float reveal = hole * glimpse * smoothstep(.035, .113, below);
-    vec2 refractAt = uv + vec2(.18 * offset.x, -.19 * offset.y) + vec2(.005 * b,.006 * a);
+    float reveal = mix(hole, 1.,lean) * glimpse * smoothstep(.035, .113, below+lean*.052);
+    // 波列走过时屋子才弯。风停的间隙让房梁、梯子在水底重新连成一根线。
+    float stillness = smoothstep(.41,.945,glimpse) * (1. - smoothstep(.01,.24,length(h.yz)));
+    vec2 bend = offset * vec2(.37,-.31) + vec2(.003 * b,.0038 * a);
+    vec2 refractAt = uv + bend * (1. - .84 * stillness)
+      + vec2(.0018 * (curtain-.5),.002 * (ray-.5));
     vec3 still = texture2D(through, clamp(refractAt,.001,.999)).rgb;
-    float shaft = smoothstep(.47,.91, ray + .12 * b);
-    still *= vec3(.67,.81,1.) * (.82 + .48 * shaft);
+    // 斜光从同一片水面落下。明处抬起矿物蓝，暗处保留湿青铜与木头的深褐。
+    vec2 prism = vec2(uv.x * resolution.x / resolution.y + .37 * uv.y, uv.y);
+    float drift = .031*sin(time*.75+uv.y*6.)+.021*sin(prism.x*15.-time*.35);
+    float beam = n(vec2(prism.x*18.2+drift-time*.124, prism.y*1.7+time*.12));
+    float silk = n(vec2(prism.x*71.+drift*4.+time*.19,prism.y*3.));
+    float shaft = smoothstep(.32,.97, beam + .35 * (silk-.5) + .08*b);
+    still *= vec3(.82,.97,1.) * (1.02 + .35 * shaft);
     float sunbeam = n(vec2(7.2 * p.x + 2.9 * p.y - time * .17, p.y * .13));
-    still += vec3(.016,.067,.105) * shaft * (.42 + .51 * curtain + .43 * sunbeam);
-    still += vec3(.009,.024,.033) * (1. - smoothstep(.14,.55,below));
-    col = mix(col, still, (.9 + .079 * shaft) * reveal);
+    still += vec3(.027,.092,.139) * shaft * (.24 + .33 * curtain + .16 * sunbeam + .47 * silk) * (1.-smoothstep(.12,.87,below));
+    still += vec3(.003,.013,.019) * (1. - smoothstep(.12,.47,below));
+    col = mix(col, still, mix(.958 + .038 * shaft,.996,lean) * reveal);
   }
   // 厚水吃掉暖色，薄处留下背光。笔触随表面倾角从横向反光转成下淌的水丝。
   if (world.y > .012 && emergence > .001 && emergence < 4.74) {
@@ -443,7 +452,7 @@ export function createWater(ctx, { backdrop, castle, trace }) {
     sunX: { value: 0.7 },
     sunGlow: { value: 1 },
     emergence: { value: 0 },
-    glimpse: { value: 0 },
+    glimpse: { value: 0 }, lean: {value:0},
     breach: { value: new T.Vector2() },
     bias: { value: 0 },
     turn:{value:0},arrival:{value:0},
@@ -558,12 +567,13 @@ export function createWater(ctx, { backdrop, castle, trace }) {
         renderer.setRenderTarget(previous);
       }
     },
-    render(time, emergence, glimpse, breach, penAge = Infinity) {
+    render(time, emergence, glimpse, breach, penAge = Infinity, lean = 0) {
       // 到书上再见到它。轻点不让已消失的旧笔迹重新发亮。
       uniforms.penned.value = (1 - T.MathUtils.smoothstep(penAge, .52, 3.2))
         * (1 - T.MathUtils.smoothstep(emergence, .18, 1.63));
       if (uniforms.penned.value > .001) trace.paint();
       uniforms.glimpse.value = glimpse;
+      uniforms.lean.value = lean;
       uniforms.breach.value.copy(breach);
       uniforms.time.value = time;
       uniforms.emergence.value = emergence;
@@ -571,8 +581,10 @@ export function createWater(ctx, { backdrop, castle, trace }) {
       const w = Math.max(2, Math.ceil(size.x * 0.6)), h = Math.max(2, Math.ceil(size.y * 0.6));
       if (target.width !== w || target.height !== h) {
         target.setSize(w, h);
-        through.setSize(w, h);
       }
+      // 水底近处的飞檐和吊桥只有一两像素宽，反射可以模糊，透射单独留足精度。
+      const ratio=quality.detail ? .84 : 1;
+      through.setSize(Math.max(2,Math.ceil(size.x*ratio)),Math.max(2,Math.ceil(size.y*ratio)));
 
       // 地平线和落日在画面上的位置
       camera.getWorldDirection(forward);

@@ -85,10 +85,10 @@ export function soundscape(context) {
     const dream=place==='dream'&&!s.leaving;
     const deep=dream&&((progress>5.44&&progress<11.96)||(progress>17.52&&progress<20.59));
     const hush=dream&&progress>20.32&&progress<27.58;
-    const mood=deep?'water':hush?'study':silence?'quiet':hall&&progress>11.32?'sun':late?'door':inside?'study':hall?'stone':'wind';
+    const mood=place==='lake'&&s.lean>.28?'below':deep?'water':hush?'study':silence?'quiet':hall&&progress>11.32?'sun':late?'door':inside?'study':hall?'stone':'wind';
     if(mood!==zone) {
       zone=mood;
-      const [gain,hz]=({water:[.164,149],quiet:[0,47],sun:[.116,970],door:[.13,173],stone:[.07,247],study:[.037,361],wind:[.1,633]})[mood];
+      const [gain,hz]=({below:[.141,218],water:[.164,149],quiet:[0,47],sun:[.116,970],door:[.13,173],stone:[.07,247],study:[.037,361],wind:[.1,633]})[mood];
       air.gain.setTargetAtTime(gain,t,silence?.063:.38);
       wind.frequency.setTargetAtTime(hz,t,.31);
     }
