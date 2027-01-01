@@ -55,6 +55,8 @@ async function verifyAll(p,embed){
       if(!embed){
         document.querySelector('#sources').click()
         const link=document.querySelector('#tieLink'),id=run.id,n=FiberBook.find(id).n
+        const loom=document.querySelector('#loomLink'),q=FiberBook.find(id)
+        if(loom.hidden!==(n<51)||n>=51&&(!q.motion||loom.hash!=='#'+q.motion))throw Error('动作分解入口 '+id)
         if(link.hidden!==(n>20)||n<=20&&link.hash!=='#'+id)throw Error('打结入口 '+id)
         if(n<=20&&!document.querySelector('#refBody a[href="tie.html#'+id+'"]'))throw Error('图解入口 '+id)
         const imgs=Array.from(document.querySelectorAll('#refBody img'))

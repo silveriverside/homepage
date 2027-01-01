@@ -319,6 +319,15 @@ function matches(it,q){
   return [it.num,it.id,it.name,it.en,it.type,groups[it.group],family,method,terms[it.id]||'']
     .join(' ').toLowerCase().includes(q.trim().toLowerCase())
 }
+// 取与该件有关的局部手法。经编、浮线、集圈等可先看一枚舌针如何成圈。
+// 复捻与包缠只关联基本捻回，不能当成整项工序的动画。
+const motions=[
+  ['knit','下针'],['purl','翻面看上针'],['knit','下针与上针'],['purl','上针'],['knit','下针'],['knit','交叉前的下针'],
+  ['needle','对照普通舌针成圈'],['needle','对照普通舌针成圈'],['needle','对照舌针原理'],['needle','对照舌针原理'],
+  ['hook1','引线过一圈'],['hook1','对照锁针引线'],['hook2','短针最后的引线'],['hook3','中长针最后的引线'],['hook2','对照一次过两圈'],
+  ['draft','牵伸加捻'],['ply-two','双股合捻'],['ply-three','三股合捻'],['ply-two','对照一轮合捻'],['ply-two','对照合捻与包缠']
+]
+for(const [j,[motion,focus]] of motions.entries())Object.assign(items[j+50],{motion,focus})
 const catalog = {items, groups, matches, find: key => items.find(r => r.id === key || r.n === Number(key))}
 if (typeof module !== 'undefined' && module.exports) module.exports = catalog
 else root.FiberBook = catalog

@@ -32,6 +32,8 @@ async function check(){
     assert.deepEqual(v,[2+references[it.n-1].photos.length,0,'index.html#'+it.id])
     const links=await p.locator('.related .tying').evaluateAll(a=>a.map(el=>el.getAttribute('href')))
     assert.deepEqual(links,it.n<=20?['tie.html#'+it.id]:[])
+    const local=await p.locator('.related .action').evaluateAll(a=>a.map(el=>el.getAttribute('href')))
+    assert.deepEqual(local,it.motion?['loom.html#'+it.motion]:[])
   }
   try{
     assert.equal(comparison.length,items.length)
@@ -88,6 +90,8 @@ async function check(){
     const targets=await p.locator('.phead .tying').evaluateAll(a=>a.map(el=>el.href))
     const host='https://silveriverside.github.io/homepage/assets/06-fibers/'
     assert.deepEqual(targets,items.slice(0,20).map(it=>host+'tie.html#'+it.id))
+    const actions=await p.locator('.phead .action').evaluateAll(a=>a.map(el=>el.href))
+    assert.deepEqual(actions,items.slice(50).map(it=>host+'loom.html#'+it.motion))
     const a=await p.evaluate(async()=>{
       await document.fonts.ready
       await Promise.all(Array.from(document.querySelectorAll('main img')).map(im=>im.decode()))
