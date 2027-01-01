@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f6f3ec">
+  <title>线的走法 · 小样织图</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="swatch.css">
+  <script>if(new URLSearchParams(location.search).get('embed')==='1')document.documentElement.className='embed'</script>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true"><defs>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2c.5-3.5 5.6-3.3 5.6 0 0 2.6-3.1 2.1-3.1 4.5M12 17h.01" /></symbol>
+  <symbol id="chevPrev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="chevNext" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="ic-reset" viewBox="0 0 24 24"><path d="M4.6 10a7.7 7.7 0 1 1 1.25 6.5M4 5v5.5h5.5"/></symbol>
+  <symbol id="flip" viewBox="0 0 24 24"><path d="M12 3v3m0 5v2m0 5v3M9 5 3 8v9l6 2zm6 0 6 3v9l-6 2z"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M3 5q4-2 9 1 5-3 9-1v14q-4-2-9 1-5-3-9-1zM12 6v14"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M7 4.9Q7 3 8.7 4L20 11.1q1.5.9 0 1.8L8.7 20Q7 21 7 19z"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="3.5" d="M8 5.5v13m8-13v13"/></symbol>
+  <symbol id="route" viewBox="0 0 24 24"><circle cx="4" cy="17" r="2"/><circle cx="20" cy="7" r="2"/><path d="M6 17c3.5 0 5.6-1.9 6.4-5.5C14 3.7 6 5.2 8.2 10.1 10.7 15.4 15.5 7 18 7"/></symbol>
+  <symbol id="rotate" viewBox="0 0 24 24"><path d="M8 8c-4 .7-6 2-6 4 0 2.6 4.4 4.6 10 4.6s10-2 10-4.6c0-2-2-3.3-6-4M9 14l3 2.6-3 3.2"/><path d="M12 3v8"/></symbol>
+  <symbol id="cube" viewBox="0 0 24 24"><path d="M3 7l9-5 9 5v10l-9 5-9-5Zm0 0 9 5 9-5m-9 5v10"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 17v4h16v-4"/></symbol>
+  <symbol id="undo" viewBox="0 0 24 24"><path d="M4 10h11a5 5 0 0 1 0 10h-4m-2-15-5 5 5 5"/></symbol>
+  <symbol id="ic-mirror" viewBox="0 0 24 24"><path d="M12 3v18M2 6h7v12H2zm13 0h7v12h-7zM5 10v4m14-4v4"/></symbol>
+  <symbol id="swap" viewBox="0 0 24 24"><path d="M3 8h17l-4-4m5 12H4l4 4"/></symbol>
+</defs></svg>
+<header class="hud">
+  <a class="brand" href="index.html#stockinette" title="回到三维操作台">
+    <svg viewBox="0 0 54 50" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+      <g id="emblem"><path d="M7 34C-8 18 15 5 27 18L39 30C50 41 35 54 24 43L10 29"/>
+      <path d="M47 16C62 32 39 45 27 32L15 20C4 9 19-4 30 7L44 21"/>
+      <path d="M17 13l-6 6c-6 6 1 14 7 8l15-15c9-9 19 2 9 12L26 40" stroke="var(--paper)" stroke-width="7.5"/>
+      <path d="M17 13l-6 6c-6 6 1 14 7 8l15-15c9-9 19 2 9 12L26 40" stroke="var(--accent)"/></g>
+    </svg>
+    <strong>线的走法</strong>
+  </a>
+  <span class="crumb">小样织图</span>
+  <nav>
+    <a href="loom.html#knit" id="action" title="看上下针动作" aria-label="看上下针动作"><svg><use href="#play"/></svg><span>动作分解</span></a>
+    <a href="index.html#stockinette" title="操作台" aria-label="操作台"><svg><use href="#cube"/></svg><span>操作台</span></a>
+    <button id="help" title="读图与说明" aria-label="读图与说明"><svg><use href="#info"/></svg></button>
+    <button class="primary" id="save" title="保存织图和逐行针法"><svg><use href="#download"/></svg>存织图</button>
+  </nav>
+</header>
+<main>
+  <section class="editor hud">
+    <div class="headRow">
+      <div><h1>正面织图</h1><p>点一格换针，也可以拖着画。</p></div>
+      <select id="preset" aria-label="从花样开始"></select>
+    </div>
+    <div class="commands">
+      <div class="size"><select id="cols" aria-label="横向针数"></select><span>×</span><select id="rows" aria-label="竖向行数"></select></div>
+      <div class="tools"><button id="expand" title="放大织图" aria-label="放大织图"><svg><use href="#plus"/></svg></button>
+        <button id="invert" title="全图交换上下针" aria-label="全图交换上下针"><svg><use href="#swap"/></svg></button>
+        <button id="mirror" title="水平镜像" aria-label="水平镜像"><svg><use href="#ic-mirror"/></svg></button>
+        <button id="undoBtn" title="撤销" aria-label="撤销"><svg><use href="#undo"/></svg></button>
+        <button id="redoBtn" title="重做" aria-label="重做"><svg><use href="#undo"/></svg></button>
+      </div>
+    </div>
+    <div id="draftArea">
+      <div id="board">
+        <div id="grid" role="group" aria-label="正面织图，底行是第一行"></div>
+        <div id="left"></div><div id="right"></div>
+      </div>
+    </div>
+    <div class="key"><span><i></i>下针</span><span><i>−</i>上针</span><span>从右下角开始</span></div>
+    <div class="palette"><span>纱色</span><div id="dyes"></div></div>
+  </section>
+  <section id="shop">
+    <div class="top hud">
+      <div><b id="title">菱格</b><span id="dimensions"></span></div>
+      <div id="views"><button id="front">正面</button><button id="back">反面</button><button id="stress" aria-pressed="false">应变</button></div>
+    </div>
+    <div id="stage">
+      <canvas id="swatch" aria-label="织片，可拖拉纱线或在空白处旋转" tabindex="0"></canvas>
+      <div id="focus" class="hud" hidden></div>
+      <div id="axes" class="hud">
+        <button id="expandView" title="放大试片区域" aria-label="放大试片区域"><svg><use href="#cube"/></svg></button>
+        <button id="closer" title="放大" aria-label="放大"><svg><use href="#plus"/></svg></button>
+        <button id="farther" title="缩小" aria-label="缩小"><svg><use href="#minus"/></svg></button>
+        <button id="reset" title="复位视角和受力" aria-label="复位视角和受力"><svg><use href="#ic-reset"/></svg></button>
+      </div>
+      <div id="peak" class="hud" hidden></div>
+    </div>
+    <div class="tips hud">
+      <span id="tip">拖动纱线牵拉，拖空白处旋转</span>
+      <label>横拉<input id="pull" type="range" min="0" max="100" step="1" value="0"><output id="amount">0%</output></label>
+    </div>
+    <div class="reader hud">
+      <div class="lineNav">
+        <button id="earlier" title="上一行" aria-label="上一行"><svg><use href="#chevPrev"/></svg></button>
+        <div><b id="which"></b><span id="dir"></span></div>
+        <button id="later" title="下一行" aria-label="下一行"><svg><use href="#chevNext"/></svg></button>
+      </div>
+      <div class="lineText">
+        <p id="work"></p><div id="hands"></div>
+      </div>
+      <div id="follow">
+        <button id="walk" title="按本行的织线顺序追踪" aria-label="按行走线"><svg><use href="#play"/></svg><span>走这一行</span></button>
+      </div>
+    </div>
+  </section>
+</main>
+<dialog id="notes">
+  <div class="dialogHead"><h2>平片怎样读</h2><button id="closeNotes" title="关闭" aria-label="关闭"><svg><use href="#close"/></svg></button></div>
+  <p>织图固定从正面看。最下方是第 1 行，从右向左读。翻过织片织第 2 行时，在这张图上从左向右读，格子对应的上下针也要互换。以后的奇偶行依次类推。下方列出这一行手上实际要织的针法。</p>
+  <p>比如画一片全下针的正面，奇数行织下针，偶数行织上针。要做起伏针，可以每一行都织下针。点行号切换，点一枚实体线圈找到它的格子。格子支持方向键和空格键。</p>
+  <p>改针会用一根连续的线重建织片，再解算各段的接触。拖动和横拉可以看弹性响应。应变模式里蓝色表示缩短，红色表示伸长。「走这一行」随材料路径高亮。逐步穿针动作见<a href="loom.html#knit">下针</a>和<a href="loom.html#purl">上针</a>。</p>
+  <p>这里只画等宽平片的上下针。上、下边缘按开放边界处理，未包含起收针。圈高、线径和隆起按展示比例选取，尚不能推算用纱量和实物尺寸。</p>
+  <p>增加针数或行数时，从右下角保留原图，空位先补正面下针。选花样会把当前范围铺满，可撤销。「存织图」把两面图、逐行织法和图样码保存为 PNG。页面地址的井号后也保留图样码。</p>
+  <div id="copyBlock">
+    <label for="recipe">图样码</label>
+    <div><input type="text" id="recipe" maxlength="52" autocomplete="off" spellcheck="false"><button id="applyCode">读入</button></div>
+    <div id="status" role="status"></div>
+  </div>
+  <p>可对照 <a href="https://brooklyntweed.com/pages/reading-charts" target="_blank" rel="noopener noreferrer">Brooklyn Tweed 读图说明</a>与 <a href="https://www.purlsoho.com/create/reading-a-chart/" target="_blank" rel="noopener noreferrer">Purl Soho 读图示例</a>。不同图样的图例可能有差异。</p>
+</dialog>
+<div id="error" role="alert" hidden></div>
+<script src="three.min.js"></script>
+<script src="knitting.js"></script>
+<script src="patterns.js"></script>
+<script src="mechanics.js"></script>
+<script src="materials.js"></script>
+<script src="studio.js"></script>
+<script src="swatch-core.js"></script>
+<script src="swatch-export.js"></script>
+<script src="swatch.js"></script>
+</body>
+</html>

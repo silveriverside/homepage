@@ -75,18 +75,25 @@ function marks(st,l,left,right){
   st.legs=[closest(l.points,aq),closest(l.points,bq,i)]
   st.i=i
 }
-function knit(model,line){
+function knit(model,line,swatch=null){
   const {id}=model,warp=id==='pillar'||id==='tricot'
   if(warp)return warpKnit(model,line)
   const cable=id==='cable',special=id==='tuck'||id==='slip-knit'
-  const W=1.085,cols=8,rows=id==='tiles-knit'?9:7
+  const W=1.085,cols=swatch?.cols||8,rows=swatch?.rows||(id==='tiles-knit'?9:7)
   const H=W*(cable?.841:special?.883:id==='garter'?.788:.832)
   const r=W*(id==='tuck'?.115:cable?.117:.133)
   const y0=(rows*H+(cable?.63:0))/2
   const x=c=>(c-(cols-1)/2)*W,y=j=>j*H+(cable&&j>=4?.63:0)-y0
-  const tag=(c,j)=>instruction(id,c,j)
+  // 花样表按正面画。奇数行从右端起，偶数行反向。顶边未形成下一行，沿用最后一行的圈向。
+  const tag=(c,j)=>swatch?swatch.cells[max(0,min(rows-1,j))*cols+max(0,min(cols-1,c))]:instruction(id,c,j)
   const sign=(c,j)=>tag(c,j)==='P'?-1:1
   const z=(c,j)=>{
+    if(swatch){
+      const s=sign(c,j)
+      const side=(2-s*(sign(c-1,j)+sign(c+1,j)))/4
+      const across=(2-s*(sign(c,j-1)+sign(c,j+1)))/4
+      return s*(.205*side*(1-across)-.143*across*(1-side)+.028-.066*side*across)
+    }
     if(id==='rib')return sign(c,j)*.32
     if(id==='garter')return sign(c,j)*-.165
     if(id==='tiles-knit')return sign(c,j)*.078
@@ -99,7 +106,7 @@ function knit(model,line){
   model.knit={cols,rows,W,H,chart,stitches,warp:false}
   function point(c,j,dz=0){return {x:x(c),y:y(j),z:z(c,j)+dz,s:sign(c,j)}}
   for(let j=0;j<rows;j++){
-    const dir=j%2?-1:1
+    const dir=(j%2?-1:1)*(swatch?-1:1)
     chart.push([])
     for(let i=0;i<cols;i++){
       const c=dir>0?i:cols-1-i
@@ -119,7 +126,7 @@ function knit(model,line){
       const left=parts(1,-dir),right=parts(-1,dir)
       const entry=left[0],exit=right.at(-1)
       if(i===0){
-        if(!j)yarn.push([entry[0]-.72,entry[1]-.14,entry[2]-.09])
+        if(!j)yarn.push([entry[0]-dir*.72,entry[1]-.14,entry[2]-.09])
         else{
           const prev=yarn.at(-1),middle=blend(prev,entry,.5)
           yarn.push([prev[0]-dir*.226,prev[1]+.14,prev[2]], [middle[0]-dir*.288,middle[1],middle[2]],[entry[0]-dir*.196,entry[1]-.112,entry[2]])
@@ -146,9 +153,9 @@ function knit(model,line){
       events.push({point:crown,c,j,type,label:'第 '+(j+1)+' 行 · 第 '+(i+1)+' 针 · '+symbols[type]})
     }
   }
-  const end=yarn.at(-1),side=rows%2?1:-1
+  const end=yarn.at(-1),side=(rows%2?1:-1)*(swatch?-1:1)
   yarn.push([end[0]+side*.78,end[1]+.19,end[2]+.05])
-  const l=storeLine(model,line,yarn,r,colors[ids.indexOf(id)],events)
+  const l=storeLine(model,line,yarn,r,swatch?.color||colors[ids.indexOf(id)],events)
   l.pins.push(...anchors.map(p=>closest(l.points,p)))
   for(const u of stitches){marks(u,l,u.left,u.right);delete u.left;delete u.right}
 }

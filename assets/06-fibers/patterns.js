@@ -58,7 +58,7 @@ function sample(P, spacing, polyline=false) {
   return arc
 }
 
-function create(id) {
+function create(id,options=null) {
   const model = {id,lines:[],poles:[],ties:[],joins:[],yaw:0,pitch:0,kind:'knot',stretch:'x'}
   const L=model.lines
   const hairColors=hairPalettes[({french:'honey',dutch:'espresso',lace:'copper',twist:'espresso',waterfall:'honey',fishtail:'ash','four-hair':'ash','five-hair':'copper',bubble:'espresso'})[id]||'chestnut']
@@ -779,6 +779,10 @@ function create(id) {
   }
   if(spindle?.ids.includes(id)){
     spindle.spin(model,line)
+    return model
+  }
+  if(id==='swatch'){
+    needles.knit(model,line,options)
     return model
   }
   if(needles?.ids.includes(id)){
