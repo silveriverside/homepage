@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>绾 · 编发小室</title>
+<link rel="stylesheet" href="room.css">
+<script>if(new URLSearchParams(location.search).get('embed')==='1')document.documentElement.className='embed'</script>
+</head>
+<body>
+<div id="room">
+  <div class="daylight" aria-hidden="true"></div>
+  <canvas id="mirror" aria-label="三维编发。点束换手，拖动空白处转头，双指缩放。"></canvas>
+  <svg id="guide" aria-hidden="true">
+    <g id="marker"><circle r="14" class="halo"/><circle r="4" class="dot"/><path id="hintPath"/><path id="hintArrow"/></g>
+  </svg>
+</div>
+<header>
+  <div class="logo"><svg viewBox="0 0 46 56"><path d="M7 4C7 21 38 20 38 35S24 46 23 54M39 4C39 21 8 20 8 35S22 46 23 54M23 2C23 11 7 13 7 21C7 31 32 33 32 42Q32 48 23 54M23 2C23 11 39 13 39 21C39 31 14 33 14 42Q14 48 23 54"/></svg>绾<span>编发小室</span></div>
+  <nav aria-label="编法">
+    <button data-mode="classic" aria-pressed="true">三股辫</button><button data-mode="french">法式辫</button><button data-mode="dutch">荷兰辫</button>
+  </nav>
+  <button class="bubble" id="help" aria-label="操作说明" title="操作说明" data-icon="help"></button>
+</header>
+<main>
+  <div class="notes" aria-live="polite">
+    <div class="eyebrow"><span id="phase"></span><i></i><span id="count"></span></div>
+    <h1 id="name">分成三束</h1>
+    <p id="tip"></p>
+  </div>
+  <div class="actions">
+    <button class="cta" id="next"><span id="verb">开始分发</span><span data-icon="arrow"></span></button>
+    <button id="undo" class="bubble" data-icon="undo" aria-label="退一手" title="退一手"></button>
+    <button id="reset" class="bubble" data-icon="reset" aria-label="重新开始" title="重新开始"></button>
+  </div>
+  <div class="player">
+    <div class="playbar">
+      <button id="play"><span id="playIcon" data-icon="play"></span><span id="playText">看示范</span></button>
+      <button id="speed" title="切换示范速度" aria-label="切换示范速度">1×</button>
+      <span id="time"></span>
+    </div>
+    <input type="range" min="0" max="19" value="0" id="seek" aria-label="移到任意一步">
+    <div id="marks"></div>
+  </div>
+</main>
+<aside aria-label="编发工具">
+  <button id="hold"><span data-icon="hand"></span><span>松手</span></button>
+  <button id="color" aria-pressed="false"><span class="swatch"><i></i><i></i><i></i></span><span>分色</span></button>
+  <button id="side"><span data-icon="orbit"></span><span>侧看</span></button>
+  <button id="zoom"><span data-icon="zoom"></span><span>近看</span></button>
+  <button id="clean" title="隐藏界面，轻点空白处恢复"><span data-icon="eye"></span><span>净景</span></button>
+</aside>
+<div id="status" role="status" hidden></div>
+<button id="restore" class="bubble" aria-label="恢复工具" data-icon="back" hidden></button>
+<dialog id="about">
+  <button class="bubble" data-icon="close" id="close" aria-label="关闭"></button>
+  <div class="eyebrow">绾 <i></i> 操作说明</div>
+  <h2>慢慢来，随时可以停</h2>
+  <dl>
+    <dt>用手编</dt><dd>轻点马尾分束，按白点的提示，把外束拖到中间。也可以直接点那一束，或按下方的动作键。另一只手会替你握住。</dd>
+    <dt>取侧发</dt><dd>法式和荷兰式先编两手。看到提示时先取同侧的一绺，再把合好的外束压过或穿到中间。两个页签可以在同一步对照。</dd>
+    <dt>拉和放</dt><dd>往外轻拖发梢，松开看它垂落。「松手」会撤掉握持。普通三股辫扎好后可以继续绕髻，再取下发夹看它落下。</dd>
+    <dt>换角度</dt><dd>横拖空白处看侧后方，上下拖动看高低。滚轮和双指都能缩放。点进度条回到指定动作，点速度切换慢放。</dd>
+    <dt>用键盘</dt><dd>左右键退一步、进一步，空格播放或暂停。按 Esc 退出净景。</dd>
+  </dl>
+  <p>这是一台带引导的编发练习。握持和绕髻按预设手势运动，松开后用发束约束和重力近似。细发丝跟随发束，未模拟真实手指或逐丝摩擦。</p>
+</dialog>
+<div id="error" hidden>这个浏览器没能启动 WebGL 2。请检查硬件加速，或用新版桌面浏览器重新打开。</div>
+<script src="three.min.js"></script>
+<script src="locks.js"></script>
+<script src="light.js"></script>
+<script src="form.js"></script>
+<script src="room.js"></script>
+</body>
+</html>

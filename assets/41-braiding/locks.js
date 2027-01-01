@@ -82,7 +82,7 @@ class Hair {
       const before=i+2, side=i%2?-1:1, slot=side+1, key=order(before)[slot],M=this.main[key]
       const target=thread(this.pattern(key,before-.22,null)).length-1
       const P=thread(this.pattern(key,before,null))[target]
-      const root=[side*(6.15+.27*sin(i)),13.1-3.08*floor(i/2)-.8*(i%2),6.55+.28*i]
+      const root=[side*(6.15+.27*sin(i)),13.1-3.08*floor(i/2)-.8*(i%2),5.14+.36*i]
       const route=this.sweep(root,P),d=route.slice(1).reduce((s,v,k)=>s+dist(v,route[k]),0)
       const j=round(d/span),L=line(3+i,root,j+M.n-target)
       Object.assign(L,{before,side,key,target,j,gather:0,route})
@@ -125,7 +125,9 @@ class Hair {
   // guide 只在持发、拢发和绕髻时运行。沿新路线按原静长取样，超出手指的部分留给求解器。
   guide(stage,init=false){
     this.stage=stage
-    const split=ease(stage),k=clamp(stage-1,0,this.count),tie=ease(stage-this.count-1)
+    const split=ease(stage),raw=clamp(stage-1,0,this.count),tie=ease(stage-this.count-1)
+    const n=floor(raw)
+    const k=this.add&&n>=2&&n<8?n+clamp((raw-n-.31)/.69):raw
     const w=ease(stage-this.full),tuck=ease(stage-this.full-1)
     this.k=k;this.tie=tie;this.wrap=w;this.tuck=tuck
     const turn=w?coil(w,tuck,10.95):null
@@ -149,7 +151,7 @@ class Hair {
       }
       for(let h=1;h<=20;h++){
         const t=h/20,open=blend(path[1+Math.ceil(k*12)],g,t)
-        open[0]+=.38*x*sin(t*PI);open[2]+=.14*sin(t*PI)
+        open[0]+=.92*x*sin(t*PI);open[2]+=.14*sin(t*PI)
         if(split<1){
           open[0]=mix((i-1)*(1.24+.56*t),open[0],split)
           open[2]=mix(10.6+.39*t,open[2],split)
@@ -171,7 +173,7 @@ class Hair {
     }
     for(const L of this.feeds){
       const {before,side,root,j,key,target}=L,M=this.main[key]
-      const a=L.gather=ease((k-before)*3.5)
+      const a=L.gather=ease((raw-before)/.309)
       const loose=[side*(7.08-.51*floor(L.id/2)),root[1]-8,9.02+.11*L.id]
       const path=this.sweep(root,blend(loose,L.route.at(-1),a))
       const q=thread(path,L.r)
@@ -182,6 +184,12 @@ class Hair {
       }
       this.hold(L,q,L.grip,init)
       if(a===1)this.merge(L)
+      else if(a>0){
+        for(let h=L.j+1;h<L.n;h++){
+          const dest=M.p[h-L.j+target],p=L.p[h]
+          pull(p,dest,ease(a)*.39);set(L.old[h],p)
+        }
+      }
     }
   }
   hold(l,q,end,init){
@@ -307,10 +315,14 @@ class Hair {
       this.merge(l)
       if(awake){
         // 两端分别固定于头面和主束，交替自根、向根求解发片。
-        for(let n=0;n<18;n++){
+        for(let n=0;n<26;n++){
           for(let j=l.j;j>1;j--)project(l.p[j-1],l.p[j],l.r,1,1)
           for(let j=1;j<l.j;j++)project(l.p[j-1],l.p[j],l.r,1,0)
+          if(abs(dist(l.p[l.j-1],l.p[l.j])-l.r)<.0001)break
         }
+        // 两端间距一时过大时，让整绺均摊剩余伸长，避免在汇入点形成断层。
+        const q=along(l.p[l.j-1],l.p[l.j],l.r),end=l.p[l.j]
+        for(let j=1;j<l.j;j++)for(let k=0;k<3;k++)l.p[j][k]+=(end[k]-q[k])*j/l.j
       }
     }
   }

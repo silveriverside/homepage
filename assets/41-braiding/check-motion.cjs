@@ -28,13 +28,13 @@ for(const mode of ['classic','french','dutch']){
   // 在外束刚好与中束相交时读它们的前后；每次换手后按横坐标重新排序。
   for(let j=0;j<=m.full*54;j++){
     m.advance(j/54)
-    const k=j/54-1,n=Math.floor(k)
+    const k=m.k,n=Math.floor(k)
     if(k>=0&&k<=m.count&&Number.isInteger(k)){
       const xs=m.main.map(l=>l.p[l.grip][0])
       assert.deepEqual([0,1,2].sort((a,b)=>xs[a]-xs[b]),order(k))
       check()
     }
-    if(k>0&&k<m.count&&k-n===.5){
+    if(k>0&&k<m.count&&Math.abs(k-n-.5)<.014){
       const ids=order(n),at=i=>{const L=m.main[ids[i]];return L.p[L.edge]}
       const a=at(n%2?0:2),b=at(1)
       assert(Math.abs(a[0]-b[0])<.48)
