@@ -54,5 +54,10 @@ if __name__=='__main__':
         SPINS.clear()
         SPINS.update(PATHS)
         table='两侧复读'
+    if 'made' in sys.argv[1:]:
+        from made import AFTER
+        SPINS.clear()
+        SPINS.update(AFTER)
+        table='再推复读'
     rows=[read(k) for k in SPINS]
     write(table,'路径 求解时刻数 含帧间读数 节点最大角差 包含四分点的最大角差 波幅最大差 与端点角插值差 记忆变化读数差 偏离角读数差 最小转角 末转角 最大转角',rows)

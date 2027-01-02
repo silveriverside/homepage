@@ -4,7 +4,8 @@ from transplant import TESTS
 from fieldview import DSET
 from spinoff import SPINS
 from divide import PATHS
-maps={**ORIGINAL,**TESTS,**DSET,**SPINS,**PATHS}
+from made import KEYS
+maps={**ORIGINAL,**TESTS,**DSET,**SPINS,**PATHS,**KEYS}
 
 for key in sys.argv[1:] or ORIGINAL:
     d=load(maps[key])
