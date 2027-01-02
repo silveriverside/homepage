@@ -4,7 +4,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const shots=process.env.FOLD_SHOTS||join(__dirname,'../../shots/folding');fs.mkdirSync(shots,{recursive:true});
 const online=process.argv.includes('--live'),full=process.argv.includes('--all');
 const url=online?'https://silveriverside.github.io/homepage/docs/折叠研究/index.html':pathToFileURL(join(__dirname,'index.html')).href;
-const agents=['__foldMotion','__paperLayers','__foldLandscape','__paperCrane','__sheetRelax','__chainClocks','__metalMemory','__paperSlip','__hiddenTurn','__releasing','__vortexShell','__snapback','__chainMemory','__freePages','__pleatedLeaf','__slowRelease','__clnTrajectory','__sampledTime','__leafDepth','__doubleReading','__curvedPleats','__returnYield','__longVisit','__fourCreases','__ridgeShift','__panelClearance','__sixPlates','__phaseOverlap','__copperCollar','__openingThreshold','__oneCrease','__returningEdges','__between','__nextFrame','__ruffledRim','__turningLip'];
+const agents=['__foldMotion','__paperLayers','__foldLandscape','__paperCrane','__sheetRelax','__chainClocks','__metalMemory','__paperSlip','__hiddenTurn','__releasing','__vortexShell','__snapback','__chainMemory','__freePages','__pleatedLeaf','__slowRelease','__clnTrajectory','__sampledTime','__leafDepth','__doubleReading','__curvedPleats','__returnYield','__longVisit','__fourCreases','__ridgeShift','__panelClearance','__sixPlates','__phaseOverlap','__copperCollar','__openingThreshold','__oneCrease','__returningEdges','__between','__nextFrame','__ruffledRim','__turningLip','__foldedAnnulus'];
 const errors=[];
 async function page(browser,width,height,q){
  const p=await browser.newPage({viewport:{width,height},hasTouch:width<500,isMobile:width<500,deviceScaleFactor:1});
@@ -33,7 +33,7 @@ async function check(p,id,mode){
    const a=window.__foldResearch;
    return a?.ready&&a.state().current===i&&a.state().view===m;
  },[id,mode]);
- assert.equal(await p.locator('#supplement').isVisible(),(id===5||id===14||id===18||id===19||id===20||id===23||id===24||id===28||id===30||id===31||id===32||id===33||id===34||id===35)&&!(await p.locator('body').evaluate(b=>b.classList.contains('embed'))));
+ assert.equal(await p.locator('#supplement').isVisible(),(id===5||id===14||id===18||id===19||id===20||id===23||id===24||id===28||id===30||id===31||id===32||id===33||id===34||id===35||id===36)&&!(await p.locator('body').evaluate(b=>b.classList.contains('embed'))));
  assert.ok(await p.evaluate(([i,m])=>{
     const a=studies[i],b=a.modes[m][2]||{};
     return document.querySelector('#question').textContent===(b.title??a.title)&&['lead','cue','fact','caption'].every(k=>document.getElementById(k).textContent===(b[k]??a[k]));
@@ -42,7 +42,7 @@ async function check(p,id,mode){
     const a=g.querySelector('b').getBoundingClientRect(),b=g.querySelector('button').getBoundingClientRect();
     return !a.width||b.left>a.right+3||b.top>=a.bottom;
  })),'栏目名和实验名重叠');
- if(id===34||id===35)assert.equal(await p.locator('#stage footer').isVisible(),false,'器皿覆字与测量重叠');
+ if(id===34||id===35||id===36)assert.equal(await p.locator('#stage footer').isVisible(),false,'器皿覆字与测量重叠');
  const loc=p.locator('#scene'),frame=await (await loc.elementHandle()).contentFrame();
  assert.deepEqual(errors,[]);
  await frame.waitForFunction(api=>window[api]?.ready,agents[id]);
@@ -154,6 +154,7 @@ function snap(p,name,fullPage=false){
    await chooseMobile(m,'[data-study="33"]');await check(m,33,0);await snap(m,'phone-next-frame');
    await chooseMobile(m,'[data-study="34"]');await check(m,34,0);await snap(m,'phone-rim');
    await chooseMobile(m,'[data-study="35"]');await check(m,35,0);await snap(m,'phone-lip');
+   await chooseMobile(m,'[data-study="36"]');await check(m,36,0);await snap(m,'phone-annulus');
    await m.tap('#recent');await check(m,ids.at(-1)[0],ids.at(-1)[1]);
    await m.close();
    const e=await page(b,768,512,'embed=1&study=04&view=1');await check(e,4,1);

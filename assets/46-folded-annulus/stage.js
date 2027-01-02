@@ -12,7 +12,7 @@ let room,error='',tracks=[],table=[],m=0,k=0,s=.65,live=false,seq=0,loaded=false
 let raf=0,old=0,lastMove=0,delay=0,spent=0,views=[],observations=[],readyAt=0;
 let hidden=embed||film,coat=0,grid=false,trim=0,stress=false,profile=false;
 let speed=1,zoom=1,sun=0,turn=0,tilt=0,pan=[0,0],pose=0;
-let filmOpts=null,usable=null,dpi=1,W=0,H=0;
+let filmOpts=embed&&val('marks',0)?{marks:true,mask:true}:null,usable=null,dpi=1,W=0,H=0;
 const playing='M8 6H12V22H8Z M16 6H20V22H16Z',still='M9 5L23 14 9 23Z';
 const pad=t=>t.toFixed(3).replace(/0+$/,'').replace(/\.$/,'');
 const elapsed=()=>convert(table,s);
