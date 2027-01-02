@@ -57,7 +57,17 @@ const Travelling=(()=>{
        point(...p,7*u,null,cool,2.15*u);
     }
  }
- function narrow(l,b,v,s){
+ function ghost(ctx,alt,x,y,unit,c){
+   if(!alt)return;
+   const {path,sample}=alt;
+   const z=path.spin.series[0];
+   ctx.save();ctx.beginPath();ctx.moveTo(x(0),y(z[0]));
+   for(let i=1;i<=sample.lo;i++)ctx.lineTo(x(path.t[i]),y(z[i]));
+   ctx.lineTo(x(sample.t),y(ease(z,sample)));
+   ctx.setLineDash([3.6*unit,3.4*unit]);
+   ctx.lineWidth=1.32*unit;ctx.strokeStyle=c;ctx.globalAlpha=.84;ctx.stroke();ctx.restore();
+ }
+ function narrow(l,b,v,s,alt){
    const {area,block,dl}=b,c=v.colors;
    const {ctx,point,text,line,stroke}=l,[warm,cool,border]=color(c);
    const {x,y,w,h}=block;
@@ -71,7 +81,8 @@ const Travelling=(()=>{
    }
    line(...Q(amount,.94),...Q(amount+180,.94),cool,1.65*u);
    for(const j of [0,180])point(...Q(amount+j),3*u,cool,border,1.03*u);
-   const lo=s.k===1?-96:-6,hi=s.k===3?186:96;
+   const low=s.m===10&&s.k<2;
+   const lo=low?-52:s.m>=10?-6:s.k===1?-96:-6,hi=low?51:s.m>=10?96:s.k===3?186:96;
    const top=y+h*.57,g=.37*h,lft=x+17*u,W=w-22*u;
    const A=t=>lft+W*t/v.path.duration,B=a=>top+(hi-a)/(hi-lo)*g;
    for(const a of [0,hi-6]){
@@ -80,14 +91,15 @@ const Travelling=(()=>{
    }
    const {t,spin}=v.path;
    if(spin.at)line(A(spin.at),top,A(spin.at),top+g,c.axis,u);
+   ghost(ctx,alt,A,B,u,warm);
    ctx.beginPath();ctx.moveTo(A(0),B(0));
    for(let j=1;j<=v.sample.lo;j++)ctx.lineTo(A(t[j]),B(spin.series[0][j]));
    ctx.lineTo(A(s.t),B(amount));stroke(cool,1.62*u);
    point(A(s.t),B(amount),3.12*u,cool,border,1.25*u);
    v.scan={lo:lft,w:W,from:top-7*u,to:top+g+7*u};
  }
- function graph(l,b,v,s){
-   if(b.block)return narrow(l,b,v,s);
+ function graph(l,b,v,s,alt){
+   if(b.block)return narrow(l,b,v,s,alt);
    const {area,graph,dl,fw,end,d}=b,c=v.colors;
    if(!graph)return;
    const {ctx,text,point,line,stroke}=l;
@@ -120,17 +132,20 @@ const Travelling=(()=>{
    }
    line(...ring(amount,.88),...ring(amount+180,.88),cool,1.32*u);
    const x=t=>x0+width*t/v.path.duration;
-   const lo=s.k===1?-97:-8,hi=s.k===3?188:s.k===4?110:98;
+   const low=s.m===10&&s.k<2;
+   const lo=low?-54:s.m>=10?-8:s.k===1?-97:-8,hi=low?54:s.m>=10?98:s.k===3?188:s.k===4?110:98;
    const Y=a=>top+h*(hi-a)/(hi-lo);
    const jump=v.path.spin.at;
    if(jump){
      ctx.setLineDash([3*u,3*u]);line(x(jump),top,x(jump),top+h,c.dim,.87*u);ctx.setLineDash([]);
    }
-   for(let i=Math.ceil(lo/90)*90;i<hi;i+=90){
+   const step=low?45:90;
+   for(let i=Math.ceil(lo/step)*step;i<hi;i+=step){
      const py=Y(i);
      line(x0,py,x0+width,py,c.axis,.96*u);
      if(!compact||h>39*u)text(i+'°',x0-4*u,py,c.dim,.82*size,'right');
    }
+   ghost(ctx,alt,x,Y,u,warm);
    const {t,spin}=v.path,z=spin.series[0];
    ctx.beginPath();ctx.moveTo(x0,Y(z[0]));
    for(let i=1;i<=v.sample.lo;i++)ctx.lineTo(x(t[i]),Y(z[i]));
