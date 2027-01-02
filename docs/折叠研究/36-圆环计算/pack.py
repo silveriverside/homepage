@@ -81,6 +81,8 @@ def build(key,directory):
     with np.load(name+'.npz') as d:
         p=rebuild(d['meta'])
         cfg=json.loads(str(d['meta']))
+        # 工具角按小数书写，确保命令行的整数与浮点输入导出同一文件。
+        cfg['peak']=float(cfg['peak'])
         X,M,C,P,F,A,I=(d[k] for k in ('X','M','C','P','F','A','I'))
         Z=d['Z'] if 'Z' in d else np.zeros((len(X),6))
     rate=round(1./cfg['dt'])
