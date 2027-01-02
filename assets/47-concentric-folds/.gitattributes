@@ -1,0 +1,15 @@
+*.pdf binary
+# 轨迹为单行编码，保留原始长度，避免跨平台行尾变化。
+petal.js -text -diff
+inner.js -text -diff
+outer.js -text -diff
+sync.js -text -diff
+later.js -text -diff
+freein.js -text -diff
+freeout.js -text -diff
+held.js -text -diff
+returning.js -text -diff
+matched.js -text -diff
+before.js -text -diff
+narrow.js -text -diff
+across.js -text -diff

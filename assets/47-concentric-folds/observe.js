@@ -1,0 +1,255 @@
+'use strict';
+const Observe=(()=>{
+const {clamp}=FoldRoom;
+function split(w,h,F,d,labeled,m,k){
+ const multi=(Study.catalog[m].pairs[k].length>1);
+ const vertical=multi&&(w<735*d&&F.h>w*.58||F.h>w*.92);
+ const n=multi?2:1,mid=Math.round(w*.5),cross=Math.round(F.y+F.h*.5);
+ return Array.from({length:n},(_,i)=>{
+    const rect=n===1?[0,0,w,h]:vertical?(i?[0,cross,w,h-cross]:[0,0,w,cross]):(i?[mid,0,w-mid,h]:[0,0,mid,h]);
+    const [x,y,width,height]=rect;
+    const top=Math.max(F.y,y),end=Math.min(F.y+F.h,y+height);
+    const fh=Math.max(1,end-top),fw=Math.min(width,F.w/n*(vertical?2:1));
+    const dl=Math.min(d,Math.max(.65*d,fh/178));
+    const head=!labeled?0:multi?Math.min(fh*.27,Math.min(58*d,fh*.115+7*d)):0;
+    const plot=labeled&&m===2&&k<2;
+    const side=labeled&&m===0&&(k===2||k===0&&fh>1.03*fw);
+    const detail=labeled&&m===5&&fh>1.03*fw;
+    const plotWork=labeled&&m===4&&fh>184*d;
+    const graph=plotWork?Math.min(129*d,fh*.28):side?Math.min((k===2?.39:.46)*fh,fw*.63,264*d):detail?Math.min(fh*.51,fw*.66,276*d):plot?Math.min((k===1?.46:.30)*fh,(k===1?282:152)*d):0;
+    const edge=Math.max(2,Math.min(fh*.028,11*d));
+    const x0=x+.5*width,y0=top+head+edge;
+    const ah=Math.max(1,fh-head-graph-edge*2);
+    const W=vertical?F.w:Math.min(width,fw+(multi?.005:.045)*w);
+    const area={x:x0-W/2,y:y0,w:W,h:ah,cx:x0,cy:y0+ah*.5};
+    return {rect,area,d,dl,multi,vertical,top,end,fh,fw,head,graph,edge};
+ });
+}
+function colors(c){
+ const dark=c.dark;
+ return dark?{ink:'#fbefe1',dim:'#e1d8c9',axis:'#ebddc454',mark:'#ffca85',light:'#191b20',extra:'#91e2db'}:
+ {ink:'#152934',dim:'#3f545e',axis:'#203d4e44',mark:c.mat===0?'#953c52':'#086666',light:'#f8f4e9',extra:'#bc572d'};
+}
+function ink(ctx){
+ const stroke=(color,size)=>{ctx.lineWidth=size;ctx.strokeStyle=color;ctx.stroke()};
+ function line(x,y,a,b,color,size){
+   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(a,b);stroke(color,size);
+ }
+ function point(x,y,r,fill,line,size){
+   ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);
+   if(fill){ctx.fillStyle=fill;ctx.fill()}
+   if(line)stroke(line,size);
+ }
+ function text(s,x,y,color,size,align='center',bold=false){
+   ctx.textAlign=align;ctx.fillStyle=color;ctx.textBaseline='middle';
+   ctx.font=(bold?'600 ':'')+Math.round(size*10)/10+'px "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif';
+   ctx.fillText(s,x,y);
+ }
+ return {stroke,line,point,text,ctx};
+}
+function label(l,screen,v,index,settings){
+ const {rect,head,vertical,top,area,dl:d}=screen;
+ if(!head)return;
+ const {m,k,t}=settings,a=v.sample,r=a.r,meta=a.meta,c=v.colors;
+ let label=Study.names[v.key],val=Study.number(r[6]),role='第六道';
+ if(m===2){
+   label='周向 '+meta.n+' 段';val=v.ridge.count+' 峰';role='';
+ }else if(m===3){
+   if(k===4)label=index?'从外向内':'从内向外';
+   else if(index===0)label=k===2?'其余圈自由':k===3?'逐圈松开':'折后扶住';
+   else if(k===2)label='其余圈扶平';
+ }else if(m===6){
+   label=k>=2?(index?'外圈先折':'内圈先折'):'每带 '+meta.h+' 格';
+ }else if(m===4){
+   label=meta.seq==='outer'?'外先':'内先';
+   role='净功';val=Study.net(r).toFixed(2)+'   ·   '+Study.number(r[6]);
+ }
+ const {text,ctx}=l;
+ const margin=Math.min(13.5*d,head*.42,rect[2]/22);
+ const y=top+head*.62;
+ const name=label+'     '+(role?role+'  ':'')+val;
+ text(name,area.cx,y,c.ink,margin);
+ const sz=ctx.measureText(name).width*.5;
+ const wing=Math.min(30*d,(area.w*.5-sz-16*d)*.76);
+ if(wing>5*d)for(let k of [-1,1]){
+    const a=area.cx+k*(sz+12*d);
+    l.line(a,y,a+k*wing,y,c.axis,d);
+ }
+}
+function dots(l,b,view){
+ const {area,d,graph,dl}=b;
+ const {colors:c,ridge:r}=view;
+ const g=Math.min(d,area.w/420,area.h/134);
+ const dot=(x,y,hit,s)=>{
+    l.point(x,y,s*5.2,c.light,c.mark,.85*s);
+    l.point(x,y,s*(hit?3.3:2.25),hit?c.extra:c.light,hit?null:c.extra,1.3*s);
+ };
+ for(const p of r.peaks)dot(p.pos[0],p.pos[1],p.hit,g);
+ if(!graph)return;
+ const {ctx,line,stroke,text}=l;
+ const w=Math.min(b.fw*.905,805*d),left=area.cx-w/2,yTop=b.end-graph;
+ const size=Math.min(12.4*d,w/27,graph*.155);
+ const y=yTop+graph*.51,range=Math.max(.28,Math.abs(r.low),Math.abs(r.high))/.36;
+ const gain=graph/range;
+ const at=i=>[left+w*i/r.h.length,y-r.h[i%r.h.length]*gain];
+ const txtWidth=Math.min(12*d,w/28);
+ if(graph>63*d){
+   const u=view.sample.r;
+   text('二波  '+u[19].toFixed(3)+' R',left,yTop+size*.9,c.mark,size,'left');
+   text('三波  '+u[20].toFixed(3)+' R',left+w,yTop+size*.9,c.dim,size,'right');
+ }
+ line(left,y,left+w,y,c.axis,d*.82);
+ for(let k=0;k<=4;k++){
+   const x=left+w*.25*k;
+   line(x,y-3.5*d,x,y+3.5*d,c.axis,d);
+   if(graph>53*d)text((k*90)+'°',x,b.end-1.25*size,c.dim,size,'center');
+ }
+ ctx.beginPath();ctx.moveTo(...at(0));
+ for(let k=1;k<=r.h.length;k++)ctx.lineTo(...at(k));
+ stroke(c.mark,1.65*d);
+ for(const p of r.peaks)dot(...at(p.index),p.hit,Math.min(dl,graph/107,w/375));
+}
+
+function register(view){
+ const {mapper:X}=view.cam;
+ const folds=view.sample.meta.folds;
+ const xy=view.xy=view.s.a.map(view.view);
+ const cuts=folds.map(k=>Array.from({length:view.m.n},(_,j)=>xy[j*view.m.m+k]));
+ const series=[[],[],[]],stats=[];
+ const g=view.cam.density;
+ Portrait.samples.forEach(([x,...data],i)=>{
+    const a=X(x,0)[0];
+    const p=OuterEdge.column(view,a,.5*g);
+    const take=(index,k,y)=>{
+       if(!data[k]||y==null||!isFinite(y))return;
+       const b=X(x,data[k])[1];
+       series[index].push([a,b,y,(y-b)/g]);
+    };
+    if(i%2){take(0,0,p[0]);take(0,1,p[1])}
+    take(1,2,p[2]);take(1,3,p[3]);
+    if(!Portrait.mark.includes(x))cuts.forEach((poly,k)=>take(2,4+k,OuterEdge.ridge(a,poly)));
+ });
+ for(let samples of series){
+    const n=samples.length;
+    stats.push({n,mean:samples.reduce((a,s)=>a+Math.abs(s[3]),0)/Math.max(1,n)});
+ }
+ return {series,stats};
+}
+function markers(l,b,v,bands){
+ const read=v.register;
+ const {ctx,line,point}=l;
+ const d=Math.min(b.d,Math.max(b.d*.55,v.cam.density*.76));
+ for(const [j,samples] of read.series.entries()){
+    if(bands!==(j===2))continue;
+    const col=j===1?'#173448':'#111e2a',ref='#fff8e4';
+    for(const [x,y,z]of samples){
+      line(x,y,x,z,col,.8*d);
+      line(x-4.4*d,z,x+4.4*d,z,ref,3.4*d);
+      line(x-4.4*d,z,x+4.4*d,z,col,1.6*d);
+      point(x,y,3.25*d,null,col,3.8*d);
+      point(x,y,3.25*d,null,ref,1.85*d);
+    }
+ }
+}
+// 白线取固定材料点。视图转动时，侧面的横轴仍取纸条首尾的水平连线。
+function section(l,b,v){
+ const {ctx,line,text,point,stroke}=l;
+ const {ridge}=v,n=v.m.n,stride=v.m.m,d=b.d;
+ const id=Math.round(160/360*n);
+ const pts=v.s.a.slice(id*stride,id*stride+stride),u=pts[0],z=pts.at(-1);
+ const dx=z[0]-u[0],dy=z[1]-u[1],R=Math.max(1e-6,Math.hypot(dx,dy));
+ const xy=pts.map(p=>[((p[0]-u[0])*dx+(p[1]-u[1])*dy)/R,p[2]]);
+ const scale=Math.min(b.fw*.88/.67,b.graph*.65/.285);
+ const A=Math.max(...xy.map(v=>v[1])),B=Math.min(...xy.map(v=>v[1]));
+ const mul=Math.min(scale,b.graph*.54/Math.max(.006,A-B));
+ const project=([x,y])=>[b.area.cx+(x-R/2)*mul,b.end-.464*b.graph-(y-.5*(A+B))*mul];
+ const size=Math.min(d*12.5,b.graph*.098,b.fw/21);
+ const c=v.colors,wide=Math.min(.5*b.fw,.35*mul);
+ const cuts=xy.map(project);
+ const real=pts.map(v.view);
+ ctx.beginPath();ctx.moveTo(...real[0]);real.slice(1).forEach(p=>ctx.lineTo(p[0],p[1]));
+ stroke('#31101877',d*2.6);stroke('#fff7de',d*1.4);
+ for(let i of v.m.p.folds)point(real[i][0],real[i][1],Math.min(2.8*d,b.area.w/230),'#fff8eb','#37263b',.68*d);
+ const cap=b.end-b.graph+size*.84;
+ text('沿白线侧看',b.area.cx,cap,c.dim,size);
+ if(b.graph/d>85){
+   text('内',b.area.cx-wide,cap,c.dim,size*.9);
+   text('外',b.area.cx+wide,cap,c.dim,size*.9);
+   for(let sign of [-1,1]){
+       if(wide>size*6)line(b.area.cx+sign*size*3.6,cap,b.area.cx+sign*(wide-size*1.5),cap,c.axis,d*.85);
+   }
+ }
+ ctx.beginPath();ctx.moveTo(...cuts[0]);for(let p of cuts.slice(1))ctx.lineTo(...p);
+ stroke(c.ink,d*1.75);
+ const a=Math.min(d*4.5,size*.4);
+ v.m.p.folds.forEach((i,k)=>{
+   const [x,y]=cuts[i];
+   point(x,y,a,c.light,c.ink,d*.9);point(x,y,a*.6,k%2?c.mark:c.extra);
+   if(b.graph>70*d)text(String(k+1),x,y+(k%2?-1:1)*1.3*size,c.ink,size*.93);
+ });
+ v.meridian={index:id,world:pts,xy,cuts,real};
+}
+function detail(l,b,v,bands,source){
+ const crop=bands?[247,151,345,147]:[242,36,345,169];
+ const [ox,oy,ow,oh]=crop;
+ const [x,y]=v.cam.mapper(ox,oy);
+ const sw=ow*v.cam.density,sh=oh*v.cam.density;
+ const s=Math.min(b.fw*.95/ow,b.graph*.69/oh),a=s*ow,c=s*oh;
+ const tx=b.area.cx-.5*a,ty=b.end-b.graph*.805;
+ const {ctx,text}=l,size=Math.min(12*b.d,b.graph*.068);
+ const gain=s/v.cam.density;
+ ctx.save();ctx.beginPath();ctx.roundRect(tx,ty,a,c,Math.min(a,c)*.06);ctx.clip();
+ ctx.drawImage(source,x,y,sw,sh,tx,ty,a,c);
+ ctx.translate(tx-gain*x,ty-gain*y);ctx.scale(gain,gain);markers(l,b,v,bands);ctx.restore();
+ text((bands?'前沿':'孔边')+'局部  ·  '+gain.toFixed(1)+'×',b.area.cx,ty-size*1.65,v.colors.dim,size);
+}
+// 此三条路径的各圈累计净功在 0 到 14.02 之间，两张图共用 15 的上限。
+function bars(l,b,v){
+ const {graph,area,fw,d,end}=b;
+ const {ctx,line,text}=l,c=v.colors,q=v.sample.r.slice(13,19);
+ const dx=Math.min(fw*.142,d*65);
+ const size=Math.min(d*11.5,dx*.272,graph*.18);
+ const floor=end-1.96*size,scale=(graph-3.8*size)/15;
+ const left=area.cx-3*dx,wide=dx*.41;
+ line(left,floor,left+6*dx,floor,c.axis,.92*d);
+ for(let j=0;j<6;j++){
+    const x=left+(j+.5)*dx,top=floor-scale*q[j];
+    ctx.fillStyle=j===5?c.extra:c.mark;
+    ctx.globalAlpha=j===5?1:.72;
+    ctx.fillRect(x-.5*wide,top,wide,floor-top);ctx.globalAlpha=1;
+    text(q[j].toFixed(2),x,top-size*.85,j===5?c.extra:c.ink,size);
+    text((j+1)+'',x,floor+size*.84,c.dim,size*.9);
+ }
+}
+function draw(ctx,boxes,views,s,reg){
+ ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
+ ctx.save();
+ const l=ink(ctx);
+ const c=colors(Study.surfaces[s.coat]);
+ ctx.lineJoin='round';ctx.lineCap='round';
+ const {m,k}=s;
+ views.forEach((v,i)=>{
+   const b=boxes[i];
+   v.colors=c;
+   if(m===2)v.ridge=OuterEdge.read(v);
+   if(reg)v.register=register(v);
+   if(!s.show)return;
+   ctx.save();ctx.beginPath();
+   ctx.rect(b.rect[0],b.top,b.rect[2],Math.max(0,b.end-b.top));ctx.clip();
+   if(m===2)dots(l,b,v);
+   if(m===0&&b.graph)section(l,b,v);
+   if(m===4&&b.graph)bars(l,b,v);
+   if(reg)markers(l,b,v,k===2);
+   if(reg&&b.graph)detail(l,b,v,k===2,s.source);
+   label(l,b,v,i,s);
+   ctx.restore();
+ });
+ if(s.show&&views.length===2){
+    const b=boxes[0];
+    if(b.vertical)l.line(b.area.cx-b.fw*.4,b.end,b.area.cx+b.fw*.4,b.end,c.axis,b.d*.86);
+    else l.line(b.rect[2],b.top+18*b.d,b.rect[2],b.end-16*b.d,c.axis,b.d*.86);
+ }
+ ctx.restore();
+}
+return {split,colors,draw,register};
+})();

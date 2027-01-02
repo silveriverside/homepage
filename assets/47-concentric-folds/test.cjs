@@ -1,0 +1,159 @@
+'use strict';
+// node test.cjs [本地完整文件名或完整站点网址] [--soft] [--layout]
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path'),{pathToFileURL}=require('node:url');
+const input=process.argv.slice(2).find(x=>!x.startsWith('--'))||path.join(__dirname,'index.html');
+const base=/^(?:file|https?):/.test(input)?input:pathToFileURL(path.resolve(input)).href;
+const local=base.startsWith('file:');
+const software=process.argv.includes('--soft');
+const layout=process.argv.includes('--layout');
+const shots=process.argv.includes('--shots');
+const target=[[["petal"],["petal"],["petal"]],[["inner","outer"],["sync"],["inner"],["outer"]],[["inner"],["inner"],["inner","later"]],[["inner","freein"],["outer","freeout"],["inner","held"],["freein","returning"],["freein","freeout"]],[["inner","outer"],["inner","matched"]],[["petal"],["petal"],["petal"]],[["later","narrow"],["before","across"],["later","before"],["narrow","across"]]];
+const bounds=[[320,568],[360,640],[390,844],[414,896],[520,700],[568,320],[667,375],[844,390],[768,1024],[1024,768],[1280,720],[1920,1080]];
+(async()=>{
+const b=await chromium.launch({args:software?['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']:['--use-angle=d3d11','--ignore-gpu-blocklist','--enable-webgl','--enable-gpu']});
+let errors=[],frames=0;
+try{
+ const p=await b.newPage({viewport:{width:1120,height:745},hasTouch:true});
+ p.setDefaultTimeout(180000);
+ p.on('pageerror',e=>errors.push(e.message));
+ p.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text().slice(0,210))});
+ p.on('request',r=>{if(local&&/^https?:/.test(r.url()))errors.push('离线请求 '+r.url())});
+ p.on('response',r=>{if(r.status()>=400)errors.push(r.url()+' '+r.status())});
+ const go=async query=>{
+    await p.goto(base+'?paused=1&'+query);
+    await p.waitForFunction(()=>window.__concentric?.ready||window.__concentric?.state().error);
+    assert.equal(await p.evaluate(()=>__concentric.state().error),'');
+ };
+ const get=()=>p.evaluate(()=>__concentric.state());
+ const set=async o=>{
+   await p.evaluate(async v=>{await __concentric.set(v)},o);
+   const z=await get();
+   assert(z.ready&&!z.error,z.error);return z;
+ };
+ const check=async(strict=false)=>{
+   const value=await p.evaluate(strict=>{
+     const z=__concentric,state=z.state(),gl=z.room.gl;
+     const bad=[],w=innerWidth,h=innerHeight,d=state.dpi;
+     const info=name=>document.querySelector(name).getBoundingClientRect();
+     const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>.35&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>.35;
+     if(!state.hidden){
+       const buttons='#top button,.brand,#options button,.views button,h2,#help,.readout,#ticks button,#clock,#speed,#play,#again';
+       const elems=[...document.querySelectorAll(buttons)].filter(n=>n.offsetWidth&&n.offsetHeight);
+       const label=n=>n.id||n.title||n.innerText.slice(0,9);
+       for(let i=0;i<elems.length;i++){
+          const n=elems[i],r=n.getBoundingClientRect();
+          if(r.left<-.3||r.right>w+.3||r.bottom>h+.3||r.top<-.3)bad.push(['视口外',label(n)]);
+          if(n.scrollWidth>n.clientWidth+2)bad.push(['过宽',label(n),n.scrollWidth,n.clientWidth]);
+          for(let j=i+1;j<elems.length;j++)if(overlap(r,elems[j].getBoundingClientRect()))bad.push(['相交',label(n),label(elems[j])]);
+       }
+       if(info('#frame').height<78)bad.push('画面高度');
+     }
+     for(const v of z.views){
+        if(!v.sample.r.every(Number.isFinite))bad.push('读数');
+        if(v.ridge&&Math.abs(v.ridge.p2p-v.sample.r[21])>.00042)bad.push('边缘起伏');
+        if(v.register){
+          for(let i=0;i<3;i++){
+             const q=v.register.stats[i],ref=Portrait.traces[state.index===1?1:0];
+             if(q.n!==[32,28,64][i]||Math.abs(q.mean-ref.values[[2,4,8][i]])>.004)bad.push(['机位复投',i,q]);
+          }
+        }
+        if(strict){
+           const [l,y,u,a]=v.rect;
+           let xMin=w*d,xMax=0,yMin=h*d,yMax=0;
+           for(const pt of v.s.a){
+             const [x,y]=v.view(pt);
+             xMin=Math.min(xMin,x);xMax=Math.max(xMax,x);
+             yMin=Math.min(yMin,y);yMax=Math.max(yMax,y);
+           }
+           const f=z.frame;
+           if(xMin<l||xMax>l+u||yMin<Math.max(y,f.y)-2*d||yMax>Math.min(y+a,f.y+f.h)+2*d)bad.push(['模型边界',l,y,u,a,f,[xMin,xMax,yMin,yMax]]);
+        }
+     }
+     return {bad,g:gl.getError(),mode:state.mode,index:state.index,t:state.t};
+   },strict);
+   assert.equal(value.g,0);
+   assert.deepEqual(value.bad,[],JSON.stringify([p.viewportSize(),value]));
+   frames++;
+ };
+ await go('');console.log(await p.evaluate(()=>__concentric.room.graphics));
+ for(let embed of [0,1]){
+    if(embed)await go('embed=1');
+    let list=target.flatMap((v,m)=>v.map((_,k)=>[m,k]));
+    if(software)list=[[0,0],[1,0],[2,2],[3,3],[4,1],[5,2],[6,3]];
+    for(const [mode,index] of list){
+       const z=await set({mode,index,play:false});
+       assert.equal(z.hidden,!!embed);
+       assert.deepEqual(z.actors.map(v=>v.key),target[mode][index]);
+       await check(true);
+       const a=z.actors[0],b=z.actors[1];
+       if(mode===2&&index===0){
+          assert.equal(a.peaks,3);assert(a.r[19]>a.r[20]);
+          for(let [t,n,l]of [[4.5,3,3],[4.5675,2,3],[4.5975,2,2]]){
+             const x=(await set({t})).actors[0];assert.equal(x.peaks,n);assert.equal(x.local.length,l);
+          }
+       }
+       if(mode===2&&index===2)assert.deepEqual(z.actors.map(q=>q.peaks),[2,3]);
+       if(mode===3&&index===4)assert(a.q[5]-b.q[5]>8.4);
+       if(mode===4&&index===1){
+          assert(Math.abs(a.work/b.work-1)<.0015);assert(b.q[5]-a.q[5]>29);
+       }
+       if(mode===5)assert(z.registered&&a.stats.every(s=>s.n>0));
+       if(mode===6&&index>=2)assert(index===2?a.q[5]<b.q[5]:a.q[5]>b.q[5]);
+       if(!software)for(const s of [0,.165,.39,.59,.8,1]){await set({s});await check(true)}
+    }
+    console.log(embed?'嵌入':'普通',frames,'个状态');
+ }
+ if(!software){
+   await go('');
+   await p.mouse.move(410,324);await p.mouse.down();await p.mouse.move(490,366,{steps:6});await p.mouse.up();
+   assert(Math.abs((await get()).turn)>1);
+   await p.mouse.wheel(0,-220);await p.waitForFunction(()=>__concentric.state().zoom>1);
+   await p.click('#reset');assert.equal((await get()).turn,0);
+   await p.click('#play');await p.waitForFunction(()=>__concentric.state().t>.02&&__concentric.state().t<1.1);
+   await p.click('#play');assert(!(await get()).play);
+   await p.click('#finish');
+   for(let j=0;j<7;j++){
+      await p.locator('#swatches button').nth(j).click();assert.equal((await get()).coat,j);
+   }
+   const control=(id)=>p.click('#'+id);
+   await control('grid');await control('area');await control('pin');await p.keyboard.press('Escape');await control('trace');
+   const a=await get();assert(a.grid&&a.stress&&a.trim&&!a.pin);
+   await control('cam');assert.equal((await get()).pose,1);
+   await p.locator('#nav button').nth(3).click();
+   await p.waitForFunction(()=>__concentric.ready&&__concentric.state().mode===3);
+   await p.locator('#options button').last().click();
+   await p.waitForFunction(()=>__concentric.ready&&__concentric.state().index===4);
+   await p.click('#ticks button:last-of-type');assert.equal((await get()).s,1);
+   await p.keyboard.press('ArrowLeft');assert((await get()).s<1);
+   await p.keyboard.press('h');assert((await get()).hidden);
+   await p.tap('#leave');assert(!(await get()).hidden);
+   await control('guide');assert(await p.isVisible('#notes'));await p.keyboard.press('Escape');
+   await control('speed');assert.equal((await get()).speed,1.5);
+   await set({mode:0,index:2,grid:false,trim:false,stress:false,t:3.9});
+   assert(await p.evaluate(()=>__concentric.views[0].meridian.xy.length===15));
+   // 合成双指只检查浏览器事件。
+   const cdp=await p.context().newCDPSession(p);
+   const touch=(type,x=0)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x:440-x,y:267,id:0},{x:440+x,y:267,id:1}]:[]});
+   await touch('touchStart',52);await touch('touchMove',84);await touch('touchEnd');
+   assert((await get()).zoom>1.4);
+   await set({mode:5,index:0,pose:0,t:3.9,zoom:1});
+   await p.mouse.move(374,268);await p.mouse.down();await p.mouse.move(426,280);await p.mouse.up();
+   await p.waitForFunction(()=>!__concentric.state().registered);await control('reset');
+   await p.waitForFunction(()=>__concentric.state().registered);
+   console.log('相机、播放、折痕、截线、键盘和合成触摸通过');
+   if(layout){
+     for(const [width,height]of bounds){
+        await p.setViewportSize({width,height});
+        for(let [mode,index]of [[0,0],[0,2],[1,0],[2,0],[2,1],[2,2],[3,0],[3,4],[4,1],[5,1],[5,2],[6,0],[6,3]]){
+            await set({mode,index,play:false,pose:0});
+            await p.evaluate(()=>new Promise(r=>requestAnimationFrame(r)));
+            await check(true);
+            if(shots)await p.screenshot({path:path.resolve('six-'+width+'-'+mode+'-'+index+'.png')});
+        }
+     }
+   }
+ }
+ assert.deepEqual(errors,[]);
+ console.log('无浏览器异常，合计',frames);
+}finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
