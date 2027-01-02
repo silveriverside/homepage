@@ -2,7 +2,8 @@
 from tracks import *
 from transplant import TESTS
 from fieldview import DSET
-maps={**ORIGINAL,**TESTS,**DSET}
+from spinoff import SPINS
+maps={**ORIGINAL,**TESTS,**DSET,**SPINS}
 
 for key in sys.argv[1:] or ORIGINAL:
     d=load(maps[key])
