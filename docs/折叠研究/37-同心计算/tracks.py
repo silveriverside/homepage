@@ -91,7 +91,29 @@ def table(z,p,u,F):
     return q
 
 
-def make(key,src,folder='viewer',check=True,bound=.00014):
+def retain_angles(p,z,t,idx,bound,accuracy):
+    """显示局部角时再细分一次。仅把未达标区间内误差最大的一帧加入，左右再查。"""
+    for _ in range(40):
+        stamps=t[idx]
+        Y=np.rint(z.X[idx]*SCALE)/SCALE
+        score=[]
+        for k in range(0,len(t),64):
+            r=slice(k,k+64)
+            q=curve(t[r],stamps,Y)
+            err=norm(q-z.X[r]).max(axis=1)
+            err_a=np.rad2deg(abs(angles(p,q).reshape(-1,6,p.n)-z.C[r])).max(axis=(1,2))
+            score.extend(np.maximum(err/(bound+3.5e-6),err_a/accuracy))
+        score=np.array(score)
+        need(max(score[idx])<1.,'量化精度不足')
+        bad=np.flatnonzero(score>1.)
+        if len(bad)==0:return idx
+        group=np.searchsorted(idx,bad)
+        choice=[i[np.argmax(score[i])] for i in np.split(bad,np.flatnonzero(np.diff(group))+1)]
+        idx=np.sort(np.r_[idx,choice])
+    raise ArithmeticError('未达到插值要求')
+
+
+def make(key,src,folder='viewer',check=True,bound=.00014,accuracy=None):
     z=load(src)
     plan=rebuild_plan(z)
     p=plan.P
@@ -99,12 +121,14 @@ def make(key,src,folder='viewer',check=True,bound=.00014):
     u,F=rim(z,p)
     t=z.M[:,0]
     idx=thin(z.X,t,anchors(plan,z,F),bound)
+    if accuracy is not None:idx=retain_angles(p,z,t,idx,bound,accuracy)
     stamps=t[idx]
     X=z.X[idx]
     data=pack(X)
     Y=unpack(data,p.N)
     error,local,mean=verify(p,z,t,stamps,Y)
     need(error<bound+3.6e-6 and np.max(norm(Y-X))<3.4e-6)
+    if accuracy is not None:need(local<accuracy+1.e-10)
     need(local<1.2 and mean<.15,'铰链误差过大')
     # 保留每步的统计量，便于精确暂停。
     diag=table(z,p,u,F)

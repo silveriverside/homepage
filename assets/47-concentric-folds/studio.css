@@ -241,3 +241,7 @@ h3{font:22px/1.3 var(--serif);letter-spacing:.06em}
 @media(max-width:348px){
   #options[data-test=yes] button{font-size:10.5px;padding-inline:2px}
 }
+#surface.measuring{cursor:ew-resize}
+@media(max-width:410px){#nav button{font-size:12px;letter-spacing:.02em}}
+@media(max-width:345px){#nav button{font-size:11.5px;letter-spacing:0}#help{font-size:11px}}
+@media(max-width:360px){#timeline[data-mode="8"] #ticks button:nth-last-child(2){display:none}}

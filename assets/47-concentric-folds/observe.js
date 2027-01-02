@@ -15,8 +15,8 @@ function split(w,h,F,d,labeled,m,k){
     const plot=labeled&&m===2&&k<2;
     const side=labeled&&m===0&&(k===2||k===0&&fh>1.03*fw);
     const detail=labeled&&m===5&&fh>1.03*fw;
-    const plotWork=labeled&&(m===4||m===7)&&fh>184*d;
-    const graph=plotWork?Math.min(129*d,fh*.28):side?Math.min((k===2?.39:.46)*fh,fw*.63,264*d):detail?Math.min(fh*.51,fw*.66,276*d):plot?Math.min((k===1?.46:.30)*fh,(k===1?282:152)*d):0;
+    const plotWork=labeled&&(m===4||m===7)&&fh>184*d||labeled&&m===8&&fh>104*d;
+    const graph=plotWork?m===8?Math.min(144*d,fh*.328):Math.min(129*d,fh*.28):side?Math.min((k===2?.39:.46)*fh,fw*.63,264*d):detail?Math.min(fh*.51,fw*.66,276*d):plot?Math.min((k===1?.46:.30)*fh,(k===1?282:152)*d):0;
     const edge=Math.max(2,Math.min(fh*.028,11*d));
     const x0=x+.5*width,y0=top+head+edge;
     const ah=Math.max(1,fh-head-graph-edge*2);
@@ -58,6 +58,9 @@ function label(l,screen,v,index,settings){
    if(k===4)label=index?'从外向内':'从内向外';
    else if(index===0)label=k===2?'其余圈自由':k===3?'逐圈松开':'折后扶住';
    else if(k===2)label='其余圈扶平';
+ }else if(m===8){
+   label=[['C 起步','D 起步'],['A 原样','A 只留均值'],['A 移位','B 移位'],['C 移位','B 移位'],['D  +50°','D  −90°']][k][index];
+   role='整圈';
  }else if(m===7){
    const codes=['A','B','C','D'];
    label=k===4?(index?'B 清零':'A 清零'):codes[k]+(index?' 换成 '+codes[k^1]+' 的记忆':' 留下自己的记忆');
@@ -250,6 +253,55 @@ function graph(l,b,v,s){
  ctx.lineTo(x(sample.t),y(q));stroke(c.mark,d*1.75);
  point(x(sample.t),y(q),3.5*d,c.mark,c.light,d*.98);
 }
+// 圆周曲线横轴是材料编号。两边的竖线指向同一对端点。
+function circleGraph(l,b,v,s){
+ const {track:a,colors:c}=v;
+ const {text,line,ctx,stroke,point}=l;
+ const {area,graph,end,d,dl,fw}=b;
+ const id=s.segment,pt=Circumference.marker(v,id);
+ const [x0,y0]=pt;
+ const compact=graph<53*d;
+ const size=Math.min(dl*(compact?12.8:11.8),fw/23,graph*(compact?.25:.174));
+ if(x0>area.x&&x0<area.x+area.w&&y0>area.y-4*d&&y0<area.y+area.h+5*d){
+    const length=Math.min(12*dl,area.h*.084),h=Math.min(5.5*dl,area.h*.045);
+    line(x0,y0-length,x0,y0+length,c.light,dl*3.1);
+    line(x0,y0-length,x0,y0+length,c.mark,dl*1.5);
+    point(x0,y0,h,c.light,c.mark,dl*1.8);
+    point(x0,y0,.42*h,c.mark);
+ }
+ if(!graph)return;
+ const w=Math.min(fw*.806,d*524),lo=area.cx-w/2;
+ const y=end-graph;
+ const top=y+(compact?1.28:1.98)*size,h=graph-(compact?1.5:3.75)*size;
+ const x=i=>lo+(i+.5)*w/72,Y=a=>top+h*(1.-a/60);
+ v.slider={lo,w,from:y,to:end};
+ const draw=(values,color,dashed)=>{
+    ctx.beginPath();
+    ctx.moveTo(lo,Y(.5*(values.at(-1)+values[0])));
+    for(let i=0;i<72;i++)ctx.lineTo(x(i),Y(values[i]));
+    ctx.lineTo(lo+w,Y(.5*(values.at(-1)+values[0])));
+    if(dashed)ctx.setLineDash([4*d,2.3*d]);
+    stroke(color,(dashed?1.45:1.93)*dl);
+    ctx.setLineDash([]);
+ };
+ for(let j=0;j<=4;j++){
+   const L=lo+w*j/4;
+   line(L,top,L,top+h,c.axis,.72*dl);
+   if(!compact&&(graph>58*d||j%2===0))text(j*90+'°',L,end-size*.77,c.dim,size*.91);
+ }
+ for(let angle of [0,30,60]){
+    line(lo,Y(angle),lo+w,Y(angle),c.axis,.75*dl);
+    if(!compact&&(graph>68*d||angle!==30))text(angle+'°',lo-4*dl,Y(angle),c.dim,size*.82,'right');
+ }
+ line(x(id),top-dl,x(id),top+h+dl,c.ink,.95*dl);
+ draw(a.p,c.extra,true);draw(a.q,c.mark,false);
+ point(x(id),Y(a.retained),3.0*dl,c.light,c.extra,1.62*dl);
+ point(x(id),Y(a.local),3.75*dl,c.mark,c.light,1.1*dl);
+ const ty=y+(compact?.45:.75)*size;
+ text('第 '+(id+1)+' 段',lo,ty,c.ink,size,'left',true);
+ text('实角  '+Study.number(a.local),lo+w*.479,ty,c.mark,size,'center',true);
+ text('记忆  '+Study.number(a.retained),lo+w,ty,c.extra,size,'right',true);
+}
 function draw(ctx,boxes,views,s,reg){
  ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
  ctx.save();
@@ -260,6 +312,7 @@ function draw(ctx,boxes,views,s,reg){
  views.forEach((v,i)=>{
    const b=boxes[i];
    v.colors=c;
+   if(m===8)v.track=Circumference.read(v.sample,v.key,s.segment);
    if(m===2)v.ridge=OuterEdge.read(v);
    if(reg)v.register=register(v);
    if(!s.show)return;
@@ -269,6 +322,7 @@ function draw(ctx,boxes,views,s,reg){
    if(m===0&&b.graph)section(l,b,v);
    if(m===4&&b.graph)bars(l,b,v);
    if(m===7&&b.graph)graph(l,b,v,s);
+   if(m===8)circleGraph(l,b,v,s);
    if(reg)markers(l,b,v,k===2);
    if(reg&&b.graph)detail(l,b,v,k===2,s.source);
    label(l,b,v,i,s);

@@ -1,7 +1,8 @@
 """Node 用网页上的实际解压代码逐帧取数后，回读所有坐标和读数。"""
 from tracks import *
 from transplant import TESTS
-maps={**ORIGINAL,**TESTS}
+from fieldview import DSET
+maps={**ORIGINAL,**TESTS,**DSET}
 
 for key in sys.argv[1:] or ORIGINAL:
     d=load(maps[key])
