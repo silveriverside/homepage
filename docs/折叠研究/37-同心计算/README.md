@@ -91,7 +91,7 @@
 
 ## 如果只换折痕的记忆
 
-[交换实验](交换记忆.md)　·　[看 A 与 B 交换](../../../assets/47-concentric-folds/index.html?mode=7&case=0&paused=1)　·　[把记忆清零](../../../assets/47-concentric-folds/index.html?mode=7&case=4&t=0.15&paused=1)
+[只换一部分，或沿圆周转动](记忆分解.md)　·　[交换实验](交换记忆.md)　·　[看 A 与 B 交换](../../../assets/47-concentric-folds/index.html?mode=7&case=0&paused=1)　·　[把记忆清零](../../../assets/47-concentric-folds/index.html?mode=7&case=4&t=0.15&paused=1)
 
 取已经完全撤力的纸，保持形状，速度归零。让一份保留自己每段折痕的塑性角，另一份换用起折方向相反的纸留下的塑性角。两张纸同时自由松弛。内先的一张保留原记忆时，第六道折角从 25.25° 变成 25.29°。换入外先的记忆时，它一度冲到 53.94°，回落到 47.16°。反过来试，也跟着换入的记忆走。
 
