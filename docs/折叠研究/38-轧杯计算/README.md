@@ -4,6 +4,8 @@
 
 这轮选了 Charles Lewton-Brain 记录的 [Heistad 铜杯](https://www.ganoksin.com/article/steps-making-rolled-fold-heistad-cup/)。他把这次构想追溯到 1985 年新罕布什尔州一次工作坊中的 Earling Heistad。[Foldforming 的分类图](https://www.foldforming.org/fold-classifications.html)可以对照不同的折叠方式。这里关注单张方片叠成四层、轧长、打开以后留下的差异。照片来自原作网页，仓库仅收录观察者读下的像素坐标。
 
+[从过辊到再撑的计算和实验结果](同形试验.md)
+
 ## 展开的角不够了
 
 以折好、未轧制的三角片为准。从闭合尖到开口这条中线为 1。两个角点分别在 (1, −1) 和 (1, 1)。把纵向的伸长除以横向的伸长，记为 k。若所有层轧得一样，每一层的顶角从 90° 变成 α = 2 atan(1/k)。
