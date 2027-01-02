@@ -168,14 +168,22 @@ function sheet(z,t,options={}){
     // 每道进、出都在接触区外，换向时先升起辊组。
     const C=mix(c0,c1,part(u,.05,.95));
     const m=mill(inlet,outlet,C,dir);
-    const fade=part(u,0,.108)*part(u,1,.892);
+    // 换向时辊仍在画面中。下一道从前一道的实际滚角继续，离开叠片后才收小间隙。
+    let spin=m.spin;
+    for(let pass=0;pass<i;pass++){
+       const p=k**(pass/3),q=k**((pass+1)/3),d=pass===1?-1:1;
+       spin+=mill(p,q,d===1?q+.58:-.58,d).spin;
+    }
+    const pad=i===0&&!options.mounted?1-part(u,0,.162):i===2&&!options.mounted?part(u,.838,1):0;
+    const gap=i===0?0:.5*(m.H1-m.H2)*(1-part(u,.005,.105));
+    const rise=5.3*pad+gap;
     const e=thin?0:.25;
     const size=m.at(1).X;
     data.length=size;
     data.row=r=>m.at(r);
     data.point=(j,r,v,row=m.at(r))=>[row.X,r*stroke(j,v),e*row.H*rank[j]];
     data.thick=(j,r,v,row=m.at(r))=>row.H*e;
-    data.rollers=paper?null:{...m,fade,rise:(1-fade)*1.48};
+    data.rollers=paper?null:{...m,fade:1,rise,spin};
  }else if(dt===5){
     const p=part(u,.08,.95);
     const scale=w=>1+p*(h*(1-w*w)+s*w);

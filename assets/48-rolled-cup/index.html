@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>轧杯 · 四层铜片怎样打开</title>
+<link rel="stylesheet" href="studio.css">
+<script>document.documentElement.classList.toggle('embed',new URLSearchParams(location.search).get('embed')==='1')</script>
+</head>
+<body>
+<header>
+ <a class="mark" href="?mode=0&amp;t=1&amp;paused=1" aria-label="回到轧杯">
+  <svg viewBox="0 0 40 44" aria-hidden="true"><path d="M5 7 16 42 36 11 24 3ZM5 7 22 16 36 11M16 42 22 16 24 3Z"/></svg>
+  <strong>轧杯</strong><span>折叠研究　38</span>
+ </a>
+ <nav id="modes" aria-label="观察方式"></nav>
+ <button id="info" class="icon" title="模型与参考" aria-label="模型与参考">
+   <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M11 11h1v6m-1 0h2m-1-10v1"/></svg>
+ </button>
+</header>
+<main>
+ <section id="scene" aria-label="三维观察窗">
+  <canvas id="cup" tabindex="0" aria-label="拖动转动，滚轮或双指缩放。空格播放与暂停。"></canvas>
+  <svg id="trace" aria-hidden="true"></svg>
+  <div id="cap" class="badge"></div>
+  <div id="labels"></div>
+  <div class="viewportTools">
+   <button id="mark" title="显示原方片网格" aria-label="原方片网格" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M7 3v18m10-18v18M3 7h18M3 17h18M3 12h18M12 3v18"/></svg></button>
+   <button id="light" title="移动灯光" aria-label="移动灯光" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"/><circle cx="12" cy="12" r="4"/></svg></button>
+   <button id="home" title="回到初始视角" aria-label="重置视角"><svg viewBox="0 0 24 24"><path d="M5 8A8 8 0 1 1 4 15M5 3v5h5"/></svg></button>
+   <button id="wide" title="只看画面" aria-label="放大或还原画面" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button>
+  </div>
+  <div id="lightbox" hidden>
+    <label>灯位<input id="sun" type="range" min="-180" max="180" value="0"></label>
+    <label>亮度<input id="gain" type="range" min="25" max="185" value="100"></label>
+    <button id="relight">恢复灯光</button>
+  </div>
+  <div id="materials" aria-label="金属表面"></div>
+  <button id="begin" hidden>从方片开始 <span>↗</span></button>
+  <div id="problem" role="alert" hidden></div>
+ </section>
+ <aside id="desk">
+    <button id="more" aria-expanded="false">详图 ＋</button>
+    <div id="eyebrow"></div>
+    <h2 id="question"></h2>
+    <p id="explain"></p>
+    <div id="choices"></div>
+    <div id="readings"></div>
+    <div id="graphic"></div>
+    <p id="note"></p>
+ </aside>
+</main>
+<footer id="player">
+ <button id="play" aria-label="播放"></button>
+ <section class="track">
+   <div id="segments"></div>
+   <input id="time" aria-label="进度" type="range" min="0" max="10000" step="1" value="10000">
+   <div id="ticks"></div>
+ </section>
+ <div id="progress"></div>
+ <button id="speed" aria-label="播放速度">1×</button>
+ <button id="loop" aria-label="循环播放" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m14 3 3 3-3 3M5 13v-3c0-2 1-4 4-4h8M10 21l-3-3 3-3m9-4v3q0 4-4 4H7"/></svg></button>
+</footer>
+<dialog id="book" aria-labelledby="bookTitle">
+ <form method="dialog"><button aria-label="关闭">×</button></form>
+ <h2 id="bookTitle">一张方片，四道脊</h2>
+ <p>这件尖底铜杯取材于 Charles Lewton-Brain 记录的 Heistad Cup。原文将这个构想追溯到 1985 年的一次工作坊。我们选了同一铜杯的六个角度，读下能认出的角点、折脊和口沿。</p>
+ <h3>怎么看</h3>
+ <p>拖动转动，双指或滚轮缩放。点击画面播放或暂停，双击回到初始视角。空格控制播放，左右方向键逐步查看。下方工序名可以直接跳转。灯光可独立调整。</p>
+ <h3>哪些量来自计算</h3>
+ <p>对折和翻开按几何约束运动。过辊用圆柱间隙与截面守积计算伸长。三次往返、辊径和厚度是演示条件。退火只划分工序，未计算温度。口沿的拱起与倾斜来自读图。</p>
+ <p>撑口和松手采用带惯性、屈服和接触约束的双自由度模型。播放秒数与模型时间分开。功、载荷和材料常数均未作实物标定。金属按钮只换表面。曲线、浅色网格和分层间距是辅助观察。</p>
+ <p>折角为相邻壁面的有向转角。平展是 0°，完全对折是 180°。甲乙两组各含两道相对的脊，负值表示向另一侧翻折。</p>
+ <p class="references"><a href="https://www.ganoksin.com/article/steps-making-rolled-fold-heistad-cup/" target="_blank" rel="noreferrer">原作与过程照片 ↗</a>
+ <a href="NOTES.md" target="_blank">本地说明 ↗</a></p>
+</dialog>
+<script src="motion.js"></script>
+<script src="shape.js"></script>
+<script src="read.js"></script>
+<script src="mesh.js"></script>
+<script src="light.js"></script>
+<script src="renderer.js"></script>
+<script src="viewer.js"></script>
+<script src="charts.js"></script>
+<script src="studio.js"></script>
+</body>
+</html>

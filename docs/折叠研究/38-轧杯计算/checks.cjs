@@ -16,6 +16,11 @@ function processTest(z,paper){
  const tip=h=>C.sheet(z,h,{paper}),s=h=>slice(z,h,paper);
  for(let v of C.times.slice(1,-1)){
     const a=tip(v-1.e-10),b=tip(v+1.e-10);
+    if(a.rollers&&b.rollers){
+       near('换向滚角',a.rollers.spin-b.rollers.spin);
+       near('换向位置',a.rollers.C-b.rollers.C);
+       near('换向辊隙',a.rollers.H2+2*a.rollers.rise-b.rollers.H2-2*b.rollers.rise);
+    }
     for(let j=0;j<4;j++)for(let u of [.15,.5,1])for(let w of [-1,-.5,.1,.6,1]){
        same('工序衔接',a.point(j,u,w),b.point(j,u,w),1.e-8);
        near('厚度衔接',a.thick(j,u,w)-b.thick(j,u,w));
