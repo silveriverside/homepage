@@ -13,7 +13,8 @@ async function load(key){
 }
 (async()=>{
  const head=await load('xb');
- for(const key of 'xa xb xc xd xe xf xg xh xi xj'.split(' ')){
+ const use=process.argv.slice(4);
+ for(const key of use.length?use:'xa xb xc xd xe xf xg xh xi xj'.split(' ')){
     const chain=['xe','xf','xh'].includes(key);
     const raw=await load(key);
     const stream=chain?mo.join(head,raw):raw;

@@ -3,7 +3,8 @@ from tracks import *
 from transplant import TESTS
 from fieldview import DSET
 from spinoff import SPINS
-maps={**ORIGINAL,**TESTS,**DSET,**SPINS}
+from divide import PATHS
+maps={**ORIGINAL,**TESTS,**DSET,**SPINS,**PATHS}
 
 for key in sys.argv[1:] or ORIGINAL:
     d=load(maps[key])

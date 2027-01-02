@@ -46,8 +46,8 @@ def build_path(key):
     print('读角',key,'初',round(phi*180/np.pi,3),'峰转角',s.round(2)[::max(1,len(s)//10)],'末',s[-1],'记忆',m.max(),n,flush=True)
 
 
-def sheet():
-    with open('换向逐段检查.csv','w',encoding='utf-8-sig',newline='') as f:
+def sheet(path='换向逐段检查.csv'):
+    with open(path,'w',encoding='utf-8-sig',newline='') as f:
         w=csv.writer(f)
         w.writerow('标识 算例 求解节点数 保留帧数 字节 最大位置偏差 最大局部角差 最大每圈平均角差 面间间隙 原轨迹待核段数 原轨迹待核对数 原面积下界 原面积上界 呈现待核段数 呈现待核对数 呈现面积下界 呈现面积上界 二波初始方位 最小波幅 最小累计角 最大累计角 末累计角 最大弹性偏离 最大塑性变化 改写折痕数'.split())
         for k in SPINS:
