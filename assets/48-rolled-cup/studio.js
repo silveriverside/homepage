@@ -335,6 +335,7 @@ function setup(){
  }
  // 仅提供与页面相同的选择、暂停与取景，供本地回放和复核使用。
  window.cupStudy={
+   ready:true,
    seek(t){goto(t);draw()},
    set(key,v){select(key,v);pause();draw()},
    view(yaw=0,el=0,scale=1){s.drag={x:yaw,y:el,zoom:clip(scale,.55,3.2),fixed:null};draw()},
