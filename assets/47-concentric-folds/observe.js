@@ -62,6 +62,13 @@ function label(l,screen,v,index,settings){
    if(k===4)label=index?'从外向内':'从内向外';
    else if(index===0)label=k===2?'其余圈自由':k===3?'逐圈松开':'折后扶住';
    else if(k===2)label='其余圈扶平';
+ }else if(m===11){
+   const names=[['+0.55'],['+0.25','+0.55'],['+0.55','−0.55'],['+0.35','+0.40'],['72 段','96 段'],['72 段','96 段'],['+0.55','+0.90']];
+   label=(k===4?'+0.55  ·  ':k===5?'+0.70  ·  ':'再加  ')+names[k][index];
+   if(v.spin){
+      role='转角';
+      val=(v.spin.amount<-.05?'−':v.spin.amount>.05?'+':'')+Math.abs(v.spin.amount).toFixed(1)+'°';
+   }
  }else if(m===10){
    label=[['−0.001','+0.001'],['−0.01','+0.01'],['0.435156','0.435547'],['72 段','96 段']][k][index];
    label=(k===3?'0.445  ·  ':'初速  ')+label;
@@ -328,7 +335,7 @@ function draw(ctx,boxes,views,s,reg){
    v.colors=c;
    if(m===8)v.track=Circumference.read(v.sample,v.key,s.segment);
    if(m===2||m>=9)v.ridge=OuterEdge.read(v);
-   if(m>=9)v.spin=Travelling.read(v.ridge.h,v.path,v.sample);
+   if(m>=9&&(m!==11||s.t>=v.path.head.duration))v.spin=Travelling.read(v.ridge.h,v.path,v.sample);
    if(reg)v.register=register(v);
    if(!s.show)return;
    ctx.save();ctx.beginPath();
@@ -338,7 +345,8 @@ function draw(ctx,boxes,views,s,reg){
    if(m===4&&b.graph)bars(l,b,v);
    if(m===7&&b.graph)graph(l,b,v,s);
    if(m===8)circleGraph(l,b,v,s);
-   if(m>=9){Travelling.marks(l,b,v);Travelling.graph(l,b,v,s,m===10?views[1-i]:null)}
+   if(m===11){if(v.spin)Travelling.marks(l,b,v);Travelling.forming(l,b,v,s)}
+   else if(m>=9){Travelling.marks(l,b,v);Travelling.graph(l,b,v,s,m===10?views[1-i]:null)}
    if(reg)markers(l,b,v,k===2);
    if(reg&&b.graph)detail(l,b,v,k===2,s.source);
    label(l,b,v,i,s);

@@ -7,7 +7,7 @@ const local=base.startsWith('file:');
 const software=process.argv.includes('--soft');
 const layout=process.argv.includes('--layout');
 const shots=process.argv.includes('--shots');
-const target=[[["petal"],["petal"],["petal"]],[["inner","outer"],["sync"],["inner"],["outer"]],[["inner"],["inner"],["inner","later"]],[["inner","freein"],["outer","freeout"],["inner","held"],["freein","returning"],["freein","freeout"]],[["inner","outer"],["inner","matched"]],[["petal"],["petal"],["petal"]],[["later","narrow"],["before","across"],["later","before"],["narrow","across"]],[["aa","ab"],["bb","ba"],["cc","cd"],["dd","dc"],["aw","bw"]],[["mc","md"],["aa","mf"],["ma","mb"],["me","mb"],["ms","mn"]],[["xa","xb"],["xb","xc"],["xh","xe"],["xe","xf"],["xb","xd"],["xb","xg"],["xi","xj"]],[["ya","yb"],["yc","yd"],["ye","yf"],["yg","yh"]]];
+const target=[[["petal"],["petal"],["petal"]],[["inner","outer"],["sync"],["inner"],["outer"]],[["inner"],["inner"],["inner","later"]],[["inner","freein"],["outer","freeout"],["inner","held"],["freein","returning"],["freein","freeout"]],[["inner","outer"],["inner","matched"]],[["petal"],["petal"],["petal"]],[["later","narrow"],["before","across"],["later","before"],["narrow","across"]],[["aa","ab"],["bb","ba"],["cc","cd"],["dd","dc"],["aw","bw"]],[["mc","md"],["aa","mf"],["ma","mb"],["me","mb"],["ms","mn"]],[["xa","xb"],["xb","xc"],["xh","xe"],["xe","xf"],["xb","xd"],["xb","xg"],["xi","xj"]],[["ya","yb"],["yc","yd"],["ye","yf"],["yg","yh"]],[["zb"],["za","zb"],["zb","zc"],["zg","zh"],["zb","ze"],["zd","zf"],["zb","zi"]]];
 const bounds=[[320,568],[360,640],[390,844],[414,896],[520,700],[568,320],[667,375],[844,390],[768,1024],[1024,768],[1280,720],[1920,1080]];
 (async()=>{
 const b=await chromium.launch({args:software?['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']:['--use-angle=d3d11','--ignore-gpu-blocklist','--enable-webgl','--enable-gpu']});
@@ -56,7 +56,7 @@ try{
             if(!a||a.q.length!==72||!Number.isFinite(a.local)||Math.abs(q[6]-a.mean)>.024||Math.abs(q[12]-a.memory)>1.e-6)bad.push(['局部角校验',a?.mean,q[6],a?.memory,q[12]]);
             if(!state.hidden&&v.box.fh>104*d&&!v.slider)bad.push('读数缺失');
         }
-        if(state.mode>=9){
+        if(state.mode>=9&&(state.mode!==11||state.t>=6)){
            const r=v.spin;
            if(!r||!Number.isFinite(r.amount)||Math.abs(r.amount-r.history)>.08||r.deviation>14.00001||r.amp<.04||r.memory<0)bad.push(['二波方向',v.key,r]);
            if(r&&Math.abs(v.sample.r[19]-r.amp)>.0002)bad.push(['波幅读数',v.key,r.amp,v.sample.r[19]]);
@@ -89,7 +89,7 @@ try{
  for(let embed of [0,1]){
     if(embed)await go('embed=1');
     let list=target.flatMap((v,m)=>v.map((_,k)=>[m,k]));
-    if(software)list=[[0,0],[1,0],[2,2],[3,3],[4,1],[5,2],[6,3],[7,0],[8,0],[8,2],[8,4],[9,0],[9,3],[9,4],[10,0],[10,2],[10,3]];
+    if(software)list=[[0,0],[1,0],[2,2],[3,3],[4,1],[5,2],[6,3],[7,0],[8,0],[8,2],[8,4],[9,0],[9,3],[9,4],[10,0],[10,2],[10,3],[11,0],[11,2],[11,5]];
     for(const [mode,index] of list){
        const z=await set({mode,index,play:false});
        assert.equal(z.hidden,!!embed);
@@ -109,6 +109,23 @@ try{
        }
        if(mode===5)assert(z.registered&&a.stats.every(s=>s.n>0));
        if(mode===6&&index>=2)assert(index===2?a.q[5]<b.q[5]:a.q[5]>b.q[5]);
+       if(mode===11){
+          const init=await set({t:0});
+          assert(init.actors.every(v=>!v.spin&&Math.max(...v.q)===0));
+          const before=await set({t:5.9999999}),now=await set({t:6});
+          for(const [i,v] of now.actors.entries()){
+             assert(v.r[22]>.05&&before.actors[i].r[22]<.00001);
+             assert(Math.abs(v.spin.amount)<.01&&v.spin.memory===0);
+             for(let j=1;j<=12;j++)assert(Math.abs(v.r[j]-before.actors[i].r[j])<.0002);
+          }
+          const last=await set({s:1});
+          assert.equal(last.t,11.4);
+          const ends={za:.1423158,zb:90.16305,zc:-89.83918,zd:90.1449,ze:89.97675,zf:89.99738,zg:.15917,zh:90.15114,zi:90.13262};
+          for(const v of last.actors){
+            assert(Math.abs(v.spin.amount-ends[v.key])<.006,JSON.stringify(v.spin));
+            assert(Math.abs(v.spin.memory-(v.key==='zf'?1.491794:0))<.00001);
+          }
+       }
        if(mode===10){
           const init=await set({t:0});
           assert(init.actors.every(v=>Math.abs(v.spin.amount)<.002));
@@ -236,7 +253,7 @@ try{
    if(layout){
      for(const [width,height]of bounds){
         await p.setViewportSize({width,height});
-        for(let [mode,index]of [[0,0],[0,2],[1,0],[2,0],[2,1],[2,2],[3,0],[3,4],[4,1],[5,1],[5,2],[6,0],[6,3],[7,0],[7,4],[8,0],[8,3],[8,4],[9,0],[9,1],[9,2],[9,3],[9,4],[9,5],[9,6],[10,0],[10,1],[10,2],[10,3]]){
+        for(let [mode,index]of [[0,0],[0,2],[1,0],[2,0],[2,1],[2,2],[3,0],[3,4],[4,1],[5,1],[5,2],[6,0],[6,3],[7,0],[7,4],[8,0],[8,3],[8,4],[9,0],[9,1],[9,2],[9,3],[9,4],[9,5],[9,6],[10,0],[10,1],[10,2],[10,3],[11,0],[11,1],[11,2],[11,3],[11,4],[11,5],[11,6]]){
             await set({mode,index,play:false,pose:0});
             await p.evaluate(()=>new Promise(r=>requestAnimationFrame(r)));
             await check(true);

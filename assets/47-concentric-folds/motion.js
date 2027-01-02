@@ -1,6 +1,6 @@
 'use strict';
 const FoldMotion=(()=>{
- const names=['petal','inner','outer','sync','later','freein','freeout','held','returning','matched','before','narrow','across','aa','ab','bb','ba','cc','cd','dd','dc','aw','bw','mc','md','mf','ma','mb','me','mn','ms','xa','xb','xc','xd','xe','xf','xg','xh','xi','xj','ya','yb','yc','yd','ye','yf','yg','yh'];
+ const names=['petal','inner','outer','sync','later','freein','freeout','held','returning','matched','before','narrow','across','aa','ab','bb','ba','cc','cd','dd','dc','aw','bw','mc','md','mf','ma','mb','me','mn','ms','xa','xb','xc','xd','xe','xf','xg','xh','xi','xj','ya','yb','yc','yd','ye','yf','yg','yh','zp','zq','za','zb','zc','zd','ze','zf','zg','zh','zi'];
  const cache=new Map();
  async function fetchLocal(key){
    if(!names.includes(key))throw Error('找不到这组试折');
@@ -96,16 +96,38 @@ const FoldMotion=(()=>{
     };
     return {...tail,t,duration:t.at(-1),sample,spin};
  }
+ // 前半段保存了整段压折。材料方位只从再推的一刻开始读。
+ function assemble(head,tail){
+    const edge=head.duration,n=head.t.length-1;
+    if(head.n!==tail.n||!tail.spin)throw Error('压折与初动的网格不符');
+    const X=head.sample(edge).X,Y=tail.sample(0).X;
+    if(!X.every((x,j)=>x===Y[j]))throw Error('压折到再推之间的位置不连续');
+    if(head.rows[n].slice(1,13).some((q,i)=>q!==tail.rows[0][1+i]))throw Error('压折到再推之间的折角不连续');
+    const t=new Float64Array(n+tail.t.length);
+    t.set(head.t);t.set(tail.t.map(u=>u+edge),n);
+    const work=head.rows[n].slice(13,19);
+    const total=head.rows[n][24];
+    function sample(x,dest){
+       if(x<edge)return head.sample(x,dest);
+       const z=tail.sample(x-edge,dest);
+       z.t+=edge;z.r[0]+=edge;
+       for(let i=0;i<6;i++)z.r[13+i]+=work[i];
+       z.r[24]+=total;
+       return z;
+    }
+    return {...tail,head,tail,t,duration:t.at(-1),sample};
+ }
  function get(key){
    if(!cache.has(key)){
       const q=fetchLocal(key).then(decode).then(async p=>{
         const q={...p,key};
+        if(/^z[a-i]$/.test(key))return assemble(await get(p.meta.n===96?'zq':'zp'),q);
         return ['xe','xf','xh'].includes(key)?join(await get('xb'),q):q;
       }).catch(e=>{cache.delete(key);throw e});
       cache.set(key,q);
    }
    return cache.get(key);
  }
- return {names,get,decode,find,join};
+ return {names,get,decode,find,join,assemble};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=FoldMotion;

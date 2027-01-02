@@ -162,5 +162,72 @@ const Travelling=(()=>{
    }
    v.scan={lo:x0,w:width,from:y,to:end};
  }
- return {read,marks,graph};
+ // 一起显示，左半读第六道角，后半看纸边二波。两段使用各自的纵轴。
+ function forming(l,b,v,s){
+   if(!b.graph&&!b.block)return;
+   const {ctx,line,text,stroke,point}=l,c=v.colors;
+   const {head,tail,duration}=v.path;
+   const [warm,cool,border]=color(c);
+   const h=b.block?.h||b.graph,w=b.block?.w||Math.min(b.fw*.908,b.fw>730*b.d?670*b.d:510*b.d);
+   const x=b.block?.x??b.area.cx-w/2,y=b.block?.y??b.end-h;
+   const tiny=!!b.block||w<230*b.d,short=h<69*b.d;
+   const u=Math.min(b.d,Math.max(.7*b.d,h/90),w/(tiny?112:278));
+   const fs=Math.min(12.2*u,w/(tiny?9.6:22));
+   const L=x+(tiny?4:21)*u,W=w-(tiny?10:48)*u;
+   const top=y+(short?.32:1.9)*fs,H=h-(short?.71:3.42)*fs;
+   const pivot=head.duration;
+   const A=t=>L+W*t/duration;
+   const m=A(pivot),Z=tail.spin.series[0];
+   const B=a=>top+H*(1-a/44);
+   const neg=s.k===2,hi=neg?109:119,lo=neg?-109:-11;
+   const C=z=>top+H*(hi-z)/(hi-lo);
+   const now=s.t,phase=v.spin;
+   const stage=now>=pivot;
+   const edge=neg?-90:90;
+   if(!short){
+      if(!tiny){
+        text('第六道',L,y+fs*.78,c.ink,fs,'left',true);
+        text('实角',L+fs*3.65,y+fs*.78,cool,fs,'left',true);
+        text('永久',L+fs*6.1,y+fs*.78,warm,fs,'left',true);
+        const shown=phase?.amount;
+        const label=stage?(phase.memory>.0001?'改写 '+phase.memory.toFixed(2)+'°':'转角 '+shown.toFixed(1)+'°'):'再推后读转角';
+        text(label,L+W,y+fs*.78,stage&&phase.memory>.0001?warm:c.ink,fs,'right',true);
+      }else text(stage?'高点转角':'第六道',x+w*.5,y+fs*.75,c.ink,fs,'center',true);
+   }
+   for(let n of [0,42]){
+      line(L,B(n),m-2*u,B(n),c.axis,.83*u);
+      if(!tiny&&(!short||H>36*u))text(n+'°',L-3*u,B(n),c.dim,.84*fs,'right');
+   }
+   for(let n of neg?[-90,0,90]:[0,90]){
+      line(m+2*u,C(n),L+W,C(n),c.axis,.83*u);
+      if(!tiny&&(!short||H>36*u))text(n+'°',L+W+3*u,C(n),c.dim,.84*fs,'left');
+   }
+   ctx.save();ctx.setLineDash([3*u,4*u]);
+   line(m,top-2*u,m,top+H+2*u,c.dim,.9*u);
+   line(A(3),top,A(3),top+H,c.axis,u);
+   ctx.restore();
+   if(!short){
+     const base=y+h-.58*fs;
+     text('0',L,base,c.dim,fs*.87,'left');
+     if(!tiny)text('3 松手',A(3),base,c.dim,.87*fs);
+     text(tiny?'6':'6 再推',m,base,c.dim,.87*fs);
+     text('11.4',L+W,base,c.dim,.87*fs,'right');
+   }
+   const tr=(series,get,hue,dash,coord,offset,limit,value)=>{
+      ctx.save();
+      if(dash)ctx.setLineDash([4.2*u,3.3*u]);
+      ctx.beginPath();ctx.moveTo(A(offset),coord(get(0)));
+      let j=1;
+      for(;j<series.t.length&&series.t[j]+offset<=limit;j++)ctx.lineTo(A(offset+series.t[j]),coord(get(j)));
+      ctx.lineTo(A(limit),coord(value));stroke(hue,dash?1.46*u:1.88*u);
+      ctx.restore();
+      if(limit===now)point(A(limit),coord(value),3.37*u,hue,border,1.13*u);
+   };
+   const q=stage?head.rows.at(-1):v.sample.r;
+   tr(head,i=>head.rows[i][6],cool,false,B,0,Math.min(pivot,now),q[6]);
+   tr(head,i=>head.rows[i][12],warm,true,B,0,Math.min(pivot,now),q[12]);
+   if(stage)tr(tail,i=>Z[i],cool,false,C,pivot,now,phase.amount);
+   v.scan={lo:L,w:W,from:y,to:y+h};
+ }
+ return {read,marks,graph,forming};
 })();

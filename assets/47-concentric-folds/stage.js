@@ -19,8 +19,8 @@ const iconPlay='M9 5L23 13 9 21Z',iconPause='M7 5H11V21H7Z M16 5H20V21H16Z';
 const cursor=()=>table.at(-1)[0];
 const watched=()=>!hidden||marks;
 const active=(meta,time)=>{
-  if(meta.method==='free'||!pin||time<1e-6||time>=2.7||meta.seq==='all')return 0;
-  const i=Math.min(5,Math.floor(time/.45+1e-9));
+  if(meta.method==='free'||!pin||time<1e-6||time>=6*meta.run||meta.seq==='all')return 0;
+  const i=Math.min(5,Math.floor(time/meta.run+1e-9));
   return meta.seq==='inner'?1+i:6-i;
 };
 const classes=(nodes,k)=>Array.from(nodes).forEach((a,i)=>a.setAttribute('aria-pressed',i===k));
@@ -260,9 +260,9 @@ async function select(mode,index=0,params={}){
  canvas.classList.remove('measuring');
  m=range(mode,0,catalog.length-1);k=range(index,0,catalog[m].pairs.length-1);
  table=schedule(m,k);segment=[32,31,7,14,50][k]??32;duration=table.at(-1)[1];
- $('again').title=m>=7?'回到初态':'回到平纸';
+ $('again').title=m>=7&&m!==11?'回到初态':'回到平纸';
  $('again').setAttribute('aria-label',$('again').title);
- $('options').dataset.spin=m===9?'yes':'no';
+ $('options').dataset.spin=m===9||m===11?'yes':'no';
  $('options').dataset.test=m>=7?'yes':'no';
  reset();lamp=0;pinId=0;
  look(params.coat??catalog[m].coat);
