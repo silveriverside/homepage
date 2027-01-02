@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>旋折 · 曲线折叠试片</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="folio.css">
+</head>
+<body>
+<main id="studio" aria-label="旋折">
+<canvas id="view" tabindex="0" aria-label="旋折立体试片。拖动旋转，滚轮或双指缩放，空格播放"></canvas>
+<div id="labels" aria-hidden="true"><span id="leftStamp"></span><span id="rightStamp"></span></div>
+<div id="page">
+ <header>
+   <div class="brand"><svg viewBox="-22 -22 44 44" aria-hidden="true" id="symbol"></svg><h1>旋折</h1></div>
+   <nav id="sections" aria-label="观察方式">
+     <button data-mode="0">压折</button>
+     <button data-mode="1">构形</button>
+     <button data-mode="2">对照</button>
+     <button data-mode="3">纸样</button>
+     <button data-mode="4">回弹</button>
+   </nav>
+   <div id="side">
+      <button id="showAll" title="全部试片  G"><i data-icon="grid"></i><span>试片册</span><b id="total">25</b></button>
+      <button class="tool" id="info" title="实验手记  I" aria-label="实验手记"><i data-icon="note"></i></button>
+   </div>
+ </header>
+ <section id="intro">
+   <div class="byline"><span id="index"></span><span class="hair"></span><span id="family"></span></div>
+   <h2 id="title"></h2>
+   <p id="hint"></p>
+   <div class="prevnext">
+     <button id="prev" class="tool" title="上一张" aria-label="上一张"><i data-icon="prev"></i></button>
+     <button id="next" class="tool" title="下一张" aria-label="下一张"><i data-icon="next"></i></button>
+   </div>
+ </section>
+ <section id="finishes" aria-label="表面外观">
+    <div class="group"><small>表面</small><span id="finish"></span></div>
+    <div id="palette"></div>
+ </section>
+ <aside id="tools" aria-label="视图工具">
+    <button id="home" title="回到初始视角  V" aria-label="回到初始视角"><i data-icon="home"></i></button>
+    <button id="lines" title="折痕  F" aria-label="折痕"><i data-icon="line"></i></button>
+    <button id="light" title="光线与观察  L" aria-label="光线与观察"><i data-icon="light"></i></button>
+    <button id="download" title="导出  D" aria-label="导出"><i data-icon="save"></i></button>
+    <button id="clean" title="隐藏界面  H" aria-label="隐藏界面"><i data-icon="clean"></i></button>
+ </aside>
+ <div id="meter">
+    <div id="ribbon"><svg viewBox="0 0 150 44" preserveAspectRatio="none" aria-hidden="true">
+      <path id="tail" d=""></path><path id="guide" d=""></path><path id="progress" d=""></path><circle id="bead" r="2.7"></circle>
+    </svg></div>
+    <div id="amount"></div><span id="unit"></span>
+ </div>
+ <div id="sub">
+    <div id="variant" aria-label="比较条件"></div>
+    <span id="explain"></span>
+ </div>
+ <footer>
+   <div id="transport">
+     <button id="play" class="play" title="播放或暂停  空格" aria-label="播放"><i data-icon="play"></i></button>
+     <div id="read"><strong id="phase"></strong><span id="time"></span></div>
+     <div id="rail">
+       <div id="bar"><div id="tint"></div><div id="dots"></div><b id="cursor"></b></div>
+       <input id="scrub" type="range" min="0" max="10000" aria-label="查看压折过程" value="0">
+       <div id="ticks"></div>
+     </div>
+     <button id="rate" class="type" title="改变播放速度" aria-label="改变播放速度">1×</button>
+     <button class="tool" id="restart" title="从平纸重放  R" aria-label="从平纸重放"><i data-icon="restart"></i></button>
+   </div>
+   <div id="strip"><div id="railList" aria-label="相邻试片"></div></div>
+ </footer>
+</div>
+<section id="pop" hidden aria-label="快捷设置"></section>
+<div id="veil" hidden></div>
+<dialog id="dialog"><div class="heading"><h3 id="caption"></h3><button id="closeDialog" class="tool" aria-label="关闭"><i data-icon="close"></i></button></div><div id="body"></div></dialog>
+<div id="busy" hidden role="status">展开试片…</div>
+<div id="error" hidden role="alert"></div>
+<button id="back" aria-label="显示界面" title="显示界面"><i data-icon="clean"></i></button>
+</main>
+<script src="paper.js"></script>
+<script src="register.js"></script>
+<script src="mesh.js"></script>
+<script src="light.js"></script>
+<script src="studio.js"></script>
+<script src="registry.js"></script>
+<script src="export.js"></script>
+<script src="gallery.js"></script>
+</body>
+</html>
