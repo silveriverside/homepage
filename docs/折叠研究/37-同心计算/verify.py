@@ -1,8 +1,10 @@
 """Node 用网页上的实际解压代码逐帧取数后，回读所有坐标和读数。"""
 from tracks import *
+from transplant import TESTS
+maps={**ORIGINAL,**TESTS}
 
 for key in sys.argv[1:] or ORIGINAL:
-    d=load(ORIGINAL[key])
+    d=load(maps[key])
     p=rebuild_plan(d).P
     t=d.M[:,0]
     x=np.fromfile(key+'-locations.bin',dtype='<f4').reshape(d.X.shape)

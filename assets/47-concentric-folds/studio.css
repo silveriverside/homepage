@@ -230,3 +230,14 @@ h3{font:22px/1.3 var(--serif);letter-spacing:.06em}
 @media(max-height:540px){
  #caption{min-height:0}
 }
+@media(max-width:520px){
+  #options[data-test=yes] button{font-size:11.5px;padding-inline:5px}
+}
+@media(max-width:390px){
+  #options[data-test=yes] button{font-size:11px;padding-inline:3px}
+  #pick:has([data-test=yes]) #cam{padding-inline:3px}
+  #pick:has([data-test=yes]) #trace{padding-inline:4px}
+}
+@media(max-width:348px){
+  #options[data-test=yes] button{font-size:10.5px;padding-inline:2px}
+}

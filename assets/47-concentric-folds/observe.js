@@ -15,7 +15,7 @@ function split(w,h,F,d,labeled,m,k){
     const plot=labeled&&m===2&&k<2;
     const side=labeled&&m===0&&(k===2||k===0&&fh>1.03*fw);
     const detail=labeled&&m===5&&fh>1.03*fw;
-    const plotWork=labeled&&m===4&&fh>184*d;
+    const plotWork=labeled&&(m===4||m===7)&&fh>184*d;
     const graph=plotWork?Math.min(129*d,fh*.28):side?Math.min((k===2?.39:.46)*fh,fw*.63,264*d):detail?Math.min(fh*.51,fw*.66,276*d):plot?Math.min((k===1?.46:.30)*fh,(k===1?282:152)*d):0;
     const edge=Math.max(2,Math.min(fh*.028,11*d));
     const x0=x+.5*width,y0=top+head+edge;
@@ -58,6 +58,10 @@ function label(l,screen,v,index,settings){
    if(k===4)label=index?'从外向内':'从内向外';
    else if(index===0)label=k===2?'其余圈自由':k===3?'逐圈松开':'折后扶住';
    else if(k===2)label='其余圈扶平';
+ }else if(m===7){
+   const codes=['A','B','C','D'];
+   label=k===4?(index?'B 清零':'A 清零'):codes[k]+(index?' 换成 '+codes[k^1]+' 的记忆':' 留下自己的记忆');
+   role='第六道';
  }else if(m===6){
    label=k>=2?(index?'外圈先折':'内圈先折'):'每带 '+meta.h+' 格';
  }else if(m===4){
@@ -221,6 +225,31 @@ function bars(l,b,v){
     text((j+1)+'',x,floor+size*.84,c.dim,size*.9);
  }
 }
+function graph(l,b,v,s){
+ const {path,sample,colors:c}=v;
+ const {text,line,ctx,stroke,point}=l;
+ const {graph,fw,area,end,d}=b;
+ const w=Math.min(fw*.765,d*432),left=area.cx-w*.5-8*d;
+ const size=Math.min(d*11.5,graph*.14,w/21);
+ const top=end-graph+size*.97,h=graph-2.45*size;
+ const e=Study.schedule(7);
+ const high=60,low=s.k===4?-16:14;
+ const y=val=>top+h*(high-val)/(high-low);
+ const x=t=>left+w*Study.scaleTime(e,t,1)/e.at(-1)[0];
+ const mem=sample.r[12],q=sample.r[6];
+ line(left,top+h,left+w,top+h,c.axis,.8*d);
+ for(let [a,t] of e)line(x(t),top+h,x(t),top+h-4*d,c.axis,.85*d);
+ ctx.setLineDash([4*d,3*d]);
+ line(left,y(mem),left+w,y(mem),c.extra,1.25*d);ctx.setLineDash([]);
+ text(Study.number(mem),left+w+6*d,y(mem),c.extra,size,'left');
+ ctx.beginPath();
+ for(let j=0;j<=sample.lo;j++){
+    const [t,,,,,,value]=path.rows[j];
+    if(!j)ctx.moveTo(x(t),y(value));else ctx.lineTo(x(t),y(value));
+ }
+ ctx.lineTo(x(sample.t),y(q));stroke(c.mark,d*1.75);
+ point(x(sample.t),y(q),3.5*d,c.mark,c.light,d*.98);
+}
 function draw(ctx,boxes,views,s,reg){
  ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
  ctx.save();
@@ -239,6 +268,7 @@ function draw(ctx,boxes,views,s,reg){
    if(m===2)dots(l,b,v);
    if(m===0&&b.graph)section(l,b,v);
    if(m===4&&b.graph)bars(l,b,v);
+   if(m===7&&b.graph)graph(l,b,v,s);
    if(reg)markers(l,b,v,k===2);
    if(reg&&b.graph)detail(l,b,v,k===2,s.source);
    label(l,b,v,i,s);

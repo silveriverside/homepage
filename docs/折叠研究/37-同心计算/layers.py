@@ -4,8 +4,8 @@ from pathlib import Path
 # 复算脚本与素材运行目录分开。网页只读本素材的路径文件。
 base=Path(__file__).resolve().parent
 if (base.parent/'36-圆环计算').is_dir():
-    sys.path.insert(0,str(base.parent/'36-圆环计算'))
-    sys.path.insert(0,str(base.parents[2]/'assets'/'44-ruffled-rim'))
+    # pack 在第 36 轮和第 34 轮都存在。使用第 36 轮的量化格式，只从后者借用面间检测。
+    sys.path[:0]=[str(base),str(base.parent/'36-圆环计算'),str(base.parents[2]/'assets'/'44-ruffled-rim')]
 from workstep import *
 
 

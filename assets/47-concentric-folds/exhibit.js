@@ -186,6 +186,42 @@ const catalog=[
     "across"
    ]
   ]
+ },
+ {
+  "m": 7,
+  "code": "忆",
+  "coat": 3,
+  "mode": "换掉折痕的记忆",
+  "state": "记忆",
+  "tabs": [
+   "A 内先",
+   "B 外先",
+   "C 内先",
+   "D 外先",
+   "清零"
+  ],
+  "pairs": [
+   [
+    "aa",
+    "ab"
+   ],
+   [
+    "bb",
+    "ba"
+   ],
+   [
+    "cc",
+    "cd"
+   ],
+   [
+    "dd",
+    "dc"
+   ],
+   [
+    "aw",
+    "bw"
+   ]
+  ]
  }
 ];
 const surfaces=[
@@ -395,7 +431,7 @@ const grad=[
 function swatch(i){return 'linear-gradient(138deg,'+grad[i].join(',')+')'}
 const deg=x=>Math.round(x*10)/10;
 const fmt=x=>x.toFixed(5).replace(/0+$/,'').replace(/\.$/,'');
-const number=x=>x.toFixed(1)+'°';
+const number=x=>(Math.abs(x)<.05?0:x).toFixed(1)+'°';
 const templates=[
  [
    '同一张薄片，六道圆形折痕',
@@ -425,6 +461,10 @@ const templates=[
    '同一张纸，网格变细的反例',
    '每圈都取 96 段。比较每条纸带沿半径分两格、三格的两套网格。折痕半径不变，多出的点允许带内有更细的弯曲，三角形的长宽比和离散刚度也会改变。',
    '在两格的模型中，从外先折，片尾第六道折角更大。三格的这组结果方向相反。用「两格」「三格」并排核对。这个反例说明我们还不能把任一顺序推荐给真实纸张。'
+ ],[
+   '数值实验，真实的纸不能这样交换',
+   '取松手后的四张余形。A 和 B 一直扶住折过的圈，C 和 D 逐圈松手。A、C 从内先折，B、D 从外先折。按纸样的编号选一个起始形状。两边保留完全相同的坐标，先把速度设成零。',
+   '一边保留自己的塑性角，另一边把整片的塑性角场换成另一张的。随后锁定记忆，两边同时无工具松弛。换入瞬间会改变储能。虚线是第六道平均塑性角，实线是实际角，横轴与播放器同样变速。「清零」比较 A、B 各自去掉记忆会怎样。画面用黄铜色作区分，沿用同一薄壳参数。'
  ]
 ];
 const names={inner:'从内向外',outer:'从外向内',sync:'同时折',later:'周向 96 段',freein:'逐圈松开',freeout:'逐圈松开',held:'先扶平',returning:'统一复压',petal:'六道圆痕',matched:'外先 · 调节角度',before:'外先',narrow:'内先',across:'外先'};
@@ -435,8 +475,9 @@ function guidance(m){
   const a=templates[m];
   return '<strong>'+a[0]+'</strong><p>'+a[1]+'</p><p>'+a[2]+'</p><strong>模型边界</strong><p>'+note+'</p><strong>操作</strong><p>'+guide+'</p><p><a href="'+cite+'" target="_blank" rel="noopener noreferrer">看论文图 4a 的实物照片 ↗</a></p>';
 }
-function at(m,k){return [3.9,3.9,k===2?4.62:4.53,6.9,6.9,3.9,k<2?3.9:6.9][m]}
+function at(m,k){return [3.9,3.9,k===2?4.62:4.53,6.9,6.9,3.9,k<2?3.9:6.9,k===4?5.4:.15][m]}
 function schedule(m){
+  if(m===7)return [[0,0,'初态'],[4,.03,'起动'],[8,.15,'跟随'],[12,.45,'振动'],[16,1.2,'减弱'],[21,5.4,'末态']];
   if(m===2)return [[0,0,'平展'],[4.8,2.7,'按住'],[8.5,3.9,'撤力'],[12.2,4.5,'放开'],[16,4.53,'换波'],[20,4.5975,'合峰'],[23,4.8,''],[26,6.9,'余形']];
   if(m===3)return [[0,0,'平展'],[6,1.35,'三圈'],[12,2.7,'六圈'],[15.5,3.3,'先松'],[17.9,3.9,''],[20.3,4.5,'全松'],[26,6.9,'余形']];
   if(m===5)return [[0,0,'平展'],[6,1.35,'中途'],[10,2.7,'到位'],[13.4,3.9,'读图'],[16.8,4.5,'放开'],[21,6.9,'余形']];
@@ -467,7 +508,7 @@ function caption(m,k,t,samples,views,registered){
  let lead=stage(t,meta);
  if(b&&t>1.e-6&&t<2.7&&b.meta.seq!==meta.seq)lead='依次施力';
  if(m===3&&b&&t>=2.7&&t<4.5&&meta.method!==b.meta.method)lead='比较卸载';
- const header=['一张薄片','从哪圈开始','外边的起伏','扶住哪儿','工具做功','实物对照','网格对照'][m];
+ const header=['一张薄片','从哪圈开始','外边的起伏','扶住哪儿','工具做功','实物对照','网格对照','记忆实验'][m];
  let title,help,num,measure;
  if(m===0){
    title=t<.2?'从平展的纸环开始':t<2.7?'一圈向下，一圈向上':hold?'六道圆痕，折成一张马鞍':drop?'慢慢撤掉沿圆施加的力':'松手以后，圆片还保留多少起伏？';
@@ -498,6 +539,18 @@ function caption(m,k,t,samples,views,registered){
    title=k?'净功接近，折痕也接近吗？':'目标角相同，用的功却不同';
    help=k?'内先的工具角固定为 64°，另一张调到 '+b.meta.peak.toFixed(2)+'°。看末尾的净功。':'读数包括工具撤力时回收的功。数值用模型的弯曲刚度作单位。';
    if(t>=6.899&&k)help='总量相差约 0.15%。单看第六道，内先做功 5.32，外先做功 11.46。';
+   num=number(Math.abs(r[6]-b.r[6]));measure='第六道折角差';
+ }else if(m===7){
+   const labels=['A','B','C','D'];
+   lead=t<1.e-6?'重新设定':t<.45?'自由运动':t<5.399?'振动减弱':'末态';
+   if(k===4){
+      title='把两张纸的记忆都清零';
+      help='只在模型里，把 A 和 B 的塑性角设为零并锁住。没有压平纸面的外力。';
+   }else{
+      const a=labels[k],b=labels[k^1];
+      title='保留 '+a+' 的形状，换入 '+b+' 的记忆';
+      help=(k<2?'一直扶住':'逐圈松开')+'后取同一余形。数值干预会改变储能。'+(views[0].box.graph?'虚线为记忆角，实线为实际角。':'随后保持记忆角不变。');
+   }
    num=number(Math.abs(r[6]-b.r[6]));measure='第六道折角差';
  }else if(m===6){
    const gap=r[6]-b.r[6],compare=k>=2;

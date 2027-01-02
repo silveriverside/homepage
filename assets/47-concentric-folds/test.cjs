@@ -7,7 +7,7 @@ const local=base.startsWith('file:');
 const software=process.argv.includes('--soft');
 const layout=process.argv.includes('--layout');
 const shots=process.argv.includes('--shots');
-const target=[[["petal"],["petal"],["petal"]],[["inner","outer"],["sync"],["inner"],["outer"]],[["inner"],["inner"],["inner","later"]],[["inner","freein"],["outer","freeout"],["inner","held"],["freein","returning"],["freein","freeout"]],[["inner","outer"],["inner","matched"]],[["petal"],["petal"],["petal"]],[["later","narrow"],["before","across"],["later","before"],["narrow","across"]]];
+const target=[[["petal"],["petal"],["petal"]],[["inner","outer"],["sync"],["inner"],["outer"]],[["inner"],["inner"],["inner","later"]],[["inner","freein"],["outer","freeout"],["inner","held"],["freein","returning"],["freein","freeout"]],[["inner","outer"],["inner","matched"]],[["petal"],["petal"],["petal"]],[["later","narrow"],["before","across"],["later","before"],["narrow","across"]],[["aa","ab"],["bb","ba"],["cc","cd"],["dd","dc"],["aw","bw"]]];
 const bounds=[[320,568],[360,640],[390,844],[414,896],[520,700],[568,320],[667,375],[844,390],[768,1024],[1024,768],[1280,720],[1920,1080]];
 (async()=>{
 const b=await chromium.launch({args:software?['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']:['--use-angle=d3d11','--ignore-gpu-blocklist','--enable-webgl','--enable-gpu']});
@@ -79,7 +79,7 @@ try{
  for(let embed of [0,1]){
     if(embed)await go('embed=1');
     let list=target.flatMap((v,m)=>v.map((_,k)=>[m,k]));
-    if(software)list=[[0,0],[1,0],[2,2],[3,3],[4,1],[5,2],[6,3]];
+    if(software)list=[[0,0],[1,0],[2,2],[3,3],[4,1],[5,2],[6,3],[7,0]];
     for(const [mode,index] of list){
        const z=await set({mode,index,play:false});
        assert.equal(z.hidden,!!embed);
@@ -99,11 +99,25 @@ try{
        }
        if(mode===5)assert(z.registered&&a.stats.every(s=>s.n>0));
        if(mode===6&&index>=2)assert(index===2?a.q[5]<b.q[5]:a.q[5]>b.q[5]);
+       if(mode===7){
+          const init=await set({t:0}),last=await set({t:5.4});
+          assert.equal(last.t,5.4);
+          if(index<4){
+             assert(Math.abs(init.actors[0].q[5]-init.actors[1].q[5])<1e-6);
+             assert(await p.evaluate(()=>{const [x,y]=__concentric.tracks.map(q=>q.sample(0,new Float32Array(q.n*3)).X);return x.every((v,i)=>v===y[i])}));
+             assert(Math.abs(last.actors[0].q[5]-last.actors[1].q[5])>8);
+          }else assert(last.actors.every(v=>Math.abs(v.q[5])<.002));
+       }
        if(!software)for(const s of [0,.165,.39,.59,.8,1]){await set({s});await check(true)}
     }
     console.log(embed?'嵌入':'普通',frames,'个状态');
  }
  if(!software){
+   await go('mode=7&case=0&t=5.4&embed=1&marks=1');
+   await p.tap('#surface',{position:{x:512,y:365}});
+   await p.waitForFunction(()=>__concentric.state().play&&__concentric.state().t<.3);
+   await p.tap('#surface',{position:{x:512,y:365}});
+   await p.waitForFunction(()=>!__concentric.state().play);
    await go('');
    await p.mouse.move(410,324);await p.mouse.down();await p.mouse.move(490,366,{steps:6});await p.mouse.up();
    assert(Math.abs((await get()).turn)>1);
@@ -144,7 +158,7 @@ try{
    if(layout){
      for(const [width,height]of bounds){
         await p.setViewportSize({width,height});
-        for(let [mode,index]of [[0,0],[0,2],[1,0],[2,0],[2,1],[2,2],[3,0],[3,4],[4,1],[5,1],[5,2],[6,0],[6,3]]){
+        for(let [mode,index]of [[0,0],[0,2],[1,0],[2,0],[2,1],[2,2],[3,0],[3,4],[4,1],[5,1],[5,2],[6,0],[6,3],[7,0],[7,4]]){
             await set({mode,index,play:false,pose:0});
             await p.evaluate(()=>new Promise(r=>requestAnimationFrame(r)));
             await check(true);

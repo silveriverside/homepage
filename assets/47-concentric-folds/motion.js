@@ -1,6 +1,6 @@
 'use strict';
 const FoldMotion=(()=>{
- const names=['petal','inner','outer','sync','later','freein','freeout','held','returning','matched','before','narrow','across'];
+ const names=['petal','inner','outer','sync','later','freein','freeout','held','returning','matched','before','narrow','across','aa','ab','bb','ba','cc','cd','dd','dc','aw','bw'];
  const cache=new Map();
  async function fetchLocal(key){
    if(!names.includes(key))throw Error('找不到这组试折');

@@ -9,7 +9,7 @@ const val=(key,d)=>search.has(key)&&Number.isFinite(+search.get(key))?+search.ge
 const embed=val('embed',0)===1,film=val('film',0)===1;
 const pause=film||val('paused',0)===1||matchMedia('(prefers-reduced-motion: reduce)').matches;
 const range=(x,a,b)=>Number.isFinite(+x)?Math.round(clamp(+x,a,b)):a;
-const duration=6.9;
+let duration=6.9;
 let room,tracks=[],views=[],table=[],boxes=[],sample=[],ready=false,rev=0,error='',raf=0;
 let m=0,k=0,t=0,s=0,live=false,poster=true,old=0,delay=0,done=0,speed=1,loop=!!val('loop',0);
 let coat=0,pose=0,zoom=1,turn=0,tilt=0,pan=[0,0],lamp=0,pin=true,pinId=0;
@@ -19,7 +19,7 @@ const iconPlay='M9 5L23 13 9 21Z',iconPause='M7 5H11V21H7Z M16 5H20V21H16Z';
 const cursor=()=>table.at(-1)[0];
 const watched=()=>!hidden||marks;
 const active=(meta,time)=>{
-  if(!pin||time<1e-6||time>=2.7||meta.seq==='all')return 0;
+  if(meta.method==='free'||!pin||time<1e-6||time>=2.7||meta.seq==='all')return 0;
   const i=Math.min(5,Math.floor(time/.45+1e-9));
   return meta.seq==='inner'?1+i:6-i;
 };
@@ -102,6 +102,7 @@ function camera(b,i){
  if(m===0||m===5){yaw=219;pitch=36;sun=320;alt=29;lens=.13}
  if(m===2){yaw=68;pitch=34;sun=202;alt=35}
  if(m===3){yaw=56;pitch=29;sun=187;alt=43}
+ if(m===7){yaw=63;pitch=23;sun=153;alt=33}
  if(m===4){yaw=39;pitch=31;sun=167;alt=38}
  if(photo){yaw=q[0]/rad;pitch=q[1]/rad;roll=q[2]/rad;lens=q[3];sun=42;alt=27}
  if(pose===1){yaw=30;pitch=85;lens=.03;sun=152;alt=32}
@@ -137,7 +138,7 @@ function camera(b,i){
 
 function captions(out){
  ['beat','state','heading','help','number','measure'].forEach((id,i)=>readout(id,out[i]));
- const label='t '+t.toFixed(m===2?4:3);
+ const label=(m===7?'τ ':'t ')+t.toFixed(m===2?4:3);
  readout('clock',label);
  const tick=$('time');
  tick.value=Math.round(s*+tick.max);
@@ -158,7 +159,7 @@ function render(){
  views=sample.map((a,i)=>{
    const cam=camera(boxes[i],i);
    const v=room.draw(a.meta,a.X,cam);
-   v.cam=cam;v.sample=a;v.key=tracks[i].key;
+   v.cam=cam;v.box=boxes[i];v.sample=a;v.key=tracks[i].key;v.path=tracks[i];
    return v;
  });
  registered=m===5&&views[0].cam.fixed&&Math.abs(t-3.9)<1.e-6&&!cinema?.camera;
@@ -254,7 +255,10 @@ async function select(mode,index=0,params={}){
  ready=false;views=[];error='';delay=0;
  playing(false);popup(null);
  m=range(mode,0,catalog.length-1);k=range(index,0,catalog[m].pairs.length-1);
- table=schedule(m);
+ table=schedule(m);duration=table.at(-1)[1];
+ $('again').title=m===7?'回到初态':'回到平纸';
+ $('again').setAttribute('aria-label',$('again').title);
+ $('options').dataset.test=m===7?'yes':'no';
  reset();lamp=0;pinId=0;
  look(params.coat??catalog[m].coat);
  time(at(m,k));poster=true;
@@ -305,24 +309,27 @@ function controls(){
  $('again').onclick=()=>seek(0);
  $('time').oninput=e=>{progress(+e.target.value/+e.target.max);playing(false)};
  const points=new Map();
- let pinch=0,tap=0,tapX=0,tapY=0;
+ let pinch=0,tap=0,tapX=0,tapY=0,pressPoint=null,waitClick=0,firstPlay=true;
  const pos=e=>[e.clientX,e.clientY],dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
  canvas.addEventListener('pointerdown',e=>{
     if(!ready)return;
-    popup(null);if(delay>0)playing(false);
+    popup(null);if(delay>0&&!hidden)playing(false);
+    clearTimeout(waitClick);
+    pressPoint=hidden&&!film&&!points.size?[e.clientX,e.clientY,performance.now()]:null;
     canvas.setPointerCapture(e.pointerId);
     canvas.classList.add('dragging');
     points.set(e.pointerId,pos(e));
     if(points.size===2)pinch=dist(...points.values());
     if(e.pointerType!=='mouse'){
        const now=performance.now();
-       if(tap&&points.size===1&&now-tap<330&&dist(pos(e),[tapX,tapY])<28)reset();
+       if(tap&&points.size===1&&now-tap<330&&dist(pos(e),[tapX,tapY])<28){reset();pressPoint=null}
        tap=points.size===1?now:0;[tapX,tapY]=pos(e);
     }
  });
  canvas.addEventListener('pointermove',e=>{
     if(!points.has(e.pointerId))return;
     const prev=points.get(e.pointerId);
+    if(pressPoint&&dist(pos(e),pressPoint)>5)pressPoint=null;
     points.set(e.pointerId,pos(e));
     if(points.size===2){
        const gap=dist(...points.values());
@@ -343,12 +350,16 @@ function controls(){
     queue();
  });
  function up(e){
+    if(pressPoint&&points.size===1&&e.type==='pointerup'&&performance.now()-pressPoint[2]<470){
+      waitClick=setTimeout(()=>{playing(!live,firstPlay&&!live);firstPlay=false},330);
+    }
+    pressPoint=null;
     points.delete(e.pointerId);
     if(!points.size)canvas.classList.remove('dragging');
  }
  for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,up);
  canvas.addEventListener('contextmenu',e=>e.preventDefault());
- canvas.addEventListener('dblclick',()=>reset());
+ canvas.addEventListener('dblclick',()=>{clearTimeout(waitClick);reset()});
  canvas.addEventListener('wheel',e=>{
     e.preventDefault();
     zoom=clamp(zoom*Math.exp(-clamp(e.deltaY*(e.deltaMode?12:1),-420,420)*.0015),.45,7);queue();
@@ -374,7 +385,7 @@ function controls(){
    if(name==='l'&&!hidden)popup('palette');
    if(name==='f')$('trace').click();
    if(name==='h'&&!embed)hide(!hidden);
-   if(/^[1-7]$/.test(name))select(+name-1);
+   if(/^[1-8]$/.test(name))select(+name-1);
  });
  window.addEventListener('resize',queue);
  const tracker=new ResizeObserver(queue);

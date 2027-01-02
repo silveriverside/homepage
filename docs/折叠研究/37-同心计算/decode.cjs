@@ -1,8 +1,9 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(process.argv[2]||'viewer');
 const mo=require(path.join(root,'motion.js'));
+// 未指定具体编号时只复核从平纸开始的十三条。交换实验另行显式传入两字母标识。
 (async()=>{
- for(const key of process.argv.length>3?process.argv.slice(3):mo.names){
+ for(const key of process.argv.length>3?process.argv.slice(3):mo.names.filter(k=>k.length>2)){
     require(path.join(root,key+'.js'));
     const doc=globalThis['pleat_'+key],m=await mo.decode(doc);
     delete globalThis['pleat_'+key];
