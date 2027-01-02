@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5,viewport-fit=cover">
+<title>纸环 · 一道圆形折痕</title>
+<meta name="theme-color" content="#182533">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="paper.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="paper" aria-label="可旋转的曲线折纸模拟"></canvas>
+  <canvas id="mark" aria-hidden="true"></canvas>
+  <section id="hud">
+    <header>
+      <div class="title">
+        <svg viewBox="0 0 64 40" fill="none" aria-hidden="true">
+          <path d="M3 11 C8 -3 26 25 42 24 C55 23 63 6 60 11 C52 16 32 39 13 27 Q1 19 3 11Z" stroke="currentColor" stroke-width="1.4"/>
+          <path d="M4 10 C9 3 25 28 42 27 M9 7 C-4 14 20 49 60 11" stroke="currentColor" opacity=".65"/>
+        </svg>
+        <h1>纸环</h1>
+        <div class="serial">曲线折纸 <b>36</b></div>
+      </div>
+      <nav id="modes" aria-label="选择观察主题">
+        <button data-mode="0">成形</button>
+        <button data-mode="1">剪开</button>
+        <button data-mode="2">搭接</button>
+        <button data-mode="3">折速</button>
+        <button data-mode="4">读照片</button>
+      </nav>
+      <div class="topTools">
+        <button id="angle" title="切换预设视角 (V)" aria-label="切换视角">
+          <svg viewBox="0 0 24 24"><path d="M6 5 12 2 21 7 21 17 12 22 3 17 3 7 12 12 21 7M12 12V22"/></svg><span>视角</span>
+        </button>
+        <button id="layers" title="纸色、折痕、网格与灯光 (L)" aria-expanded="false" aria-controls="tools">
+          <svg viewBox="0 0 24 24"><path d="M3 5H7 M12 5H21 M3 12H13 M18 12H21 M3 19H6 M11 19H21"/><circle cx="9" cy="5" r="2.2"/><circle cx="16" cy="12" r="2.2"/><circle cx="8" cy="19" r="2.2"/></svg><span>观察</span>
+        </button>
+        <button id="read" title="这组试验如何读 (I)" aria-label="如何读这组试验" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11V16M12 7.5v.5"/></svg></button>
+      </div>
+    </header>
+    <div id="variants"></div>
+    <div class="dock" id="dock">
+      <div id="labels" aria-live="polite"></div>
+      <div class="detail">
+        <div class="caption"><div id="ch"><span id="chapter"></span><span id="rule"></span><span id="phase"></span></div><h2 id="headline"></h2><span id="byline"></span></div>
+        <div id="stat"></div>
+      </div>
+      <div class="clock">
+        <button id="play" aria-label="播放或暂停" title="空格键播放或暂停">
+          <svg viewBox="0 0 28 28"><path id="ico" d="M9 5L23 14 9 23Z"/></svg>
+        </button>
+        <div id="tape">
+          <div id="rail"><div id="ink"></div><div id="ticks"></div></div>
+          <input id="scrub" type="range" min="0" max="100000" value="65000" aria-label="拖动查看制作过程">
+        </div>
+        <button id="speed" aria-label="切换播放速度"></button>
+        <button id="home" title="恢复机位与当前组关键帧 (R)" aria-label="恢复样片">
+          <svg viewBox="0 0 24 24"><path d="M5 7A9 9 0 1 1 3.5 15M4 2V8H10"/></svg>
+        </button>
+        <button id="clean" title="隐藏控件，点画面返回 (H)" aria-label="隐藏控件">
+          <svg viewBox="0 0 24 24"><path d="M3 8V3H8 M16 3H21V8 M21 16V21H16 M8 21H3V16"/></svg>
+        </button>
+      </div>
+    </div>
+    <aside id="tools" hidden>
+      <div class="paneltitle"><strong>观察</strong><button data-close aria-label="关闭">×</button></div>
+      <div class="toolrow" id="coats"></div>
+      <label>光线方向<input type="range" id="light" min="-180" max="180" value="0"></label>
+      <label>放大<input type="range" id="magnify" min="65" max="350" value="100"></label>
+      <div class="toolrow" id="guides"></div>
+      <div id="hint"></div>
+    </aside>
+    <aside id="notes" hidden>
+      <div class="paneltitle"><strong>怎么看</strong><button data-close aria-label="关闭">×</button></div>
+      <div id="explain"></div>
+    </aside>
+  </section>
+  <div id="status" role="status"><i></i><span>展开纸环</span></div>
+</main>
+<script src="room.js"></script>
+<script src="motion.js"></script>
+<script src="study.js"></script>
+<script src="stage.js"></script>
+</body>
+</html>

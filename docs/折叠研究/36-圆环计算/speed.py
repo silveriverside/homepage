@@ -31,8 +31,11 @@ def compute(job):
     name,p,rate,t,options=job
     x=solve(Ring(**p,S=3.e5),name,ramp=t,dt=1./rate,rest=1.5,**options)
     m=x.M
-    pick=[np.flatnonzero(m[:,4]>h)[0] for h in (.01,.025,.05)]+[int((t+1)*rate),-1]
-    print(name,x.F[pick,2:].argmax(axis=1)+2,np.round(m[pick,5],5),
+    hit=[np.flatnonzero(m[:,4]>h) for h in (.01,.025,.05)]
+    pick=[q[0] if len(q) else 0 for q in hit]+[round((t+1)*rate),-1]
+    modes=x.F[pick,2:].argmax(axis=1)+2
+    modes[np.array(pick)==0]=0
+    print(name,modes,np.round(m[pick,5],5),
           '功差',abs(x.I[:,2]).sum()/x.I[:,0].sum(),flush=True)
 
 

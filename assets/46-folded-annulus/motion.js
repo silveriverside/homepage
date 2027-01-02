@@ -35,6 +35,7 @@ const RingMotion=(()=>{
     }
     let duration=rows[rows.length-1][0]/rate;
     const buffer=new Float32Array(stride);
+    const contact=new Map(touch.map(q=>[q[0],q]));
     function sample(t,dest=buffer){
         const j=Math.min(duration,Math.max(0,t))*rate;
         let l=0,h=rows.length-1;
@@ -44,6 +45,10 @@ const RingMotion=(()=>{
         }
         const q=(j-rows[l][0])/(rows[h][0]-rows[l][0]);
         const r=rows[l].map((v,i)=>(1-q)*v+q*rows[h][i]);
+        if(touch.length){
+           const f=contact.get(Math.floor(j+1e-8));
+           r[20]=f?f[1]:0;r[21]=f?f[2]:0;
+        }
         for(let i=0;i<stride;i++)dest[i]=((1-q)*a[l*stride+i]+q*a[h*stride+i])/scale;
         return {X:dest,meta,r,lo:l,hi:h,q,rate,t:j/rate};
     }
