@@ -210,3 +210,5 @@ aside input{width:64%;accent-color:var(--gold)}
 @media (max-width:440px) and (max-height:500px){
  #ticks button:not(.on) span{display:none}
 }
+
+#explain a{color:var(--gold);text-decoration-thickness:1px;text-underline-offset:3px}

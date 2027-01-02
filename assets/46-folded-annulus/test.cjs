@@ -110,7 +110,14 @@ try{
     await p.keyboard.press('ArrowLeft');assert((await get()).s<1);
     await p.keyboard.press('h');assert((await get()).hidden);
     await p.touchscreen.tap(315,246);assert(!(await get()).hidden);
-    await p.click('#read');assert(await p.isVisible('#notes'));await p.keyboard.press('Escape');
+    await p.click('#read');assert(await p.isVisible('#notes'));
+    assert(await p.isVisible('#sheets'));
+    const [pd]=await Promise.all([p.waitForEvent('download'),p.click('#sheets')]);
+    assert.equal(pd.suggestedFilename(),'纸环-1比1纸样.pdf');
+    assert.equal(await pd.failure(),null);
+    const buf=require('node:fs').readFileSync(await pd.path());
+    assert(buf.equals(require('node:fs').readFileSync(path.join(__dirname,'纸环-1比1纸样.pdf'))));
+    await p.keyboard.press('Escape');
     await p.click('#speed');assert.equal((await get()).speed,.5);
     // 由浏览器合成双指，不代表实机手势。
     const cdp=await p.context().newCDPSession(p);

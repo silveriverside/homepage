@@ -85,7 +85,7 @@ function rebuildUi(){
  const topic=topics[m];
  document.title='纸环 · '+topic.name;
  $('chapter').textContent='0'+(m+1)+'　'+topic.name;
- $('explain').innerHTML='<b>'+topic.intro+'</b><p>'+topic.story.replace('右边这片','开缝那片')+'</p><p>'+topic.more+'</p><p>'+model+'</p><p>每一段按观察需要变速播放，t 是模型时间。空格键播放或暂停，方向键逐步查看。</p>';
+ $('explain').innerHTML='<b>'+topic.intro+'</b><p>'+topic.story.replace('右边这片','开缝那片')+'</p><p>'+topic.more+'</p><p>'+model+'</p><p>每一段按观察需要变速播放，t 是模型时间。空格键播放或暂停，方向键逐步查看。</p><p><a id="sheets" href="纸环-1比1纸样.pdf" download>下载 5 张原尺寸纸样和记录表 ↗</a>　A4 单面，选 100% 打印。</p>';
  $('variants').hidden=!topic.tabs.length;
  buttons('variants',topic.tabs,j=>select(m,j),k);
  for(let b of [...$('modes').children]){
