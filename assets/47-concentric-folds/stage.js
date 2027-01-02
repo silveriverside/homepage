@@ -103,6 +103,7 @@ function camera(b,i){
  if(m===2){yaw=68;pitch=34;sun=202;alt=35}
  if(m===3){yaw=56;pitch=29;sun=187;alt=43}
  if(m>=7){yaw=63;pitch=m===8?28:23;sun=153;alt=33}
+ if(m===9){yaw=39;pitch=b.block?25:b.vertical?26:31;sun=181;alt=26;lens=.105}
  if(m===4){yaw=39;pitch=31;sun=167;alt=38}
  if(photo){yaw=q[0]/rad;pitch=q[1]/rad;roll=q[2]/rad;lens=q[3];sun=42;alt=27}
  if(pose===1){yaw=30;pitch=85;lens=.03;sun=152;alt=32}
@@ -117,7 +118,7 @@ function camera(b,i){
  const total=2.79*A+(large?.48:.90)*B;
  const vert=Math.max(.85,total)+(large?.06:.19);
  span=Math.max(3.04*u/a.w,vert*u/a.h)/zoom;
- if(m===8)span=Math.max(2.99*u/a.w,span*.79);
+ if(m>=8)span=Math.max((m===9?3.075:2.99)*u/a.w/zoom,span*(m===9?.785:.79));
  const normalY=cy-u/span*(lens*.87*A*B+.044*B);
  if(photo){
     density=Math.max(.0001,Math.min(a.w/800,a.h/309))*zoom;
@@ -261,6 +262,7 @@ async function select(mode,index=0,params={}){
  table=schedule(m,k);segment=[32,31,7,14,50][k]??32;duration=table.at(-1)[1];
  $('again').title=m>=7?'回到初态':'回到平纸';
  $('again').setAttribute('aria-label',$('again').title);
+ $('options').dataset.spin=m===9?'yes':'no';
  $('options').dataset.test=m>=7?'yes':'no';
  reset();lamp=0;pinId=0;
  look(params.coat??catalog[m].coat);
@@ -282,7 +284,7 @@ function state(){
  return {mode:m,index:k,segment,modeName:catalog[m].mode,tab:catalog[m].tabs[k],t,s,play:live,poster,speed,loop,
    coat,pose,turn,tilt,pan,zoom,lamp,grid,trim,stress,pin,focus:pinId,hidden,marks,embed,
    width:w,height:h,dpi,error,ready,registered,actors:views.map(v=>({
-       track:v.track,slider:v.slider,key:v.key,n:v.m.n,q:v.sample.r.slice(1,7),r:v.sample.r,work:Study.net(v.sample.r),
+       spin:v.spin,scan:v.scan,track:v.track,slider:v.slider,key:v.key,n:v.m.n,q:v.sample.r.slice(1,7),r:v.sample.r,work:Study.net(v.sample.r),
        peaks:v.ridge?.count,local:v.ridge?.peaks.map(p=>[p.index,p.strength]),stats:v.register?.stats,
        focus:v.cam.focus,rect:v.rect
    }))};
@@ -314,14 +316,15 @@ function controls(){
  const points=new Map(),tracePointers=new Map();
  function moveTrace(e,bar){
     const X=e.clientX*dpi;
+    if(m===9){seek(clamp((X-bar.lo)/bar.w)*duration);return}
     segment=clamp(Math.floor(72*(X-bar.lo)/bar.w),0,71);
     queue();
  }
  function getTrace(e){
-    if(!ready||m!==8||!watched())return null;
+    if(!ready||m!==8&&m!==9||!watched())return null;
     const X=e.clientX*dpi,Y=e.clientY*dpi;
     for(let v of views){
-       const r=v.slider;
+       const r=m===9?v.scan:v.slider;
        if(r&&X>r.lo-4*dpi&&X<r.lo+r.w+4*dpi&&Y>=r.from&&Y<r.to)return r;
     }
     return null;
@@ -353,7 +356,7 @@ function controls(){
  });
  canvas.addEventListener('pointermove',e=>{
     const bar=tracePointers.get(e.pointerId);
-    if(bar){if(m===8)moveTrace(e,bar);return}
+    if(bar){if(m===8||m===9)moveTrace(e,bar);return}
     if(!points.has(e.pointerId)){
        canvas.classList.toggle('measuring',!!getTrace(e));return;
     }

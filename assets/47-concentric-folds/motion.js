@@ -1,6 +1,6 @@
 'use strict';
 const FoldMotion=(()=>{
- const names=['petal','inner','outer','sync','later','freein','freeout','held','returning','matched','before','narrow','across','aa','ab','bb','ba','cc','cd','dd','dc','aw','bw','mc','md','mf','ma','mb','me','mn','ms'];
+ const names=['petal','inner','outer','sync','later','freein','freeout','held','returning','matched','before','narrow','across','aa','ab','bb','ba','cc','cd','dd','dc','aw','bw','mc','md','mf','ma','mb','me','mn','ms','xa','xb','xc','xd','xe','xf','xg','xh','xi','xj'];
  const cache=new Map();
  async function fetchLocal(key){
    if(!names.includes(key))throw Error('找不到这组试折');
@@ -67,15 +67,45 @@ const FoldMotion=(()=>{
        for(let j=0;j<step;j++)dest[j]=((1.-w)*coord[a*step+j]+w*coord[b*step+j])/scale;
        return {X:dest,meta,t:v,lo,hi,mix,r:rows[lo].map((s,j)=>s+mix*(rows[hi][j]-s))};
     }
-    return {sample,n,t,meta,indices,rows,times,at,duration:t.at(-1)};
+    const spin=raw.spin?{...raw.spin}:null;
+    if(spin){
+       if(spin.series.length!==3||spin.series.some(x=>x.length!==t.length))throw Error('波峰角序列不完整');
+       spin.series=spin.series.map(v=>Float64Array.from(v,x=>x*1.e-5));
+    }
+    return {sample,n,t,meta,indices,rows,times,at,duration:t.at(-1),spin};
+ }
+ // 第二段的起点直接继承上段末态。脉冲只改变速度，接点动能取增速后的一侧。
+ function join(head,tail){
+    const a=head.duration,n=head.t.length-1;
+    if(!head.spin||!tail.spin||head.n!==tail.n)throw Error('两次推动的网格不一致');
+    const X=head.sample(a).X,Y=tail.sample(0).X;
+    if(!X.every((x,j)=>x===Y[j]))throw Error('两次推动的接点不连续');
+    const series=head.spin.series.map((x,j)=>{
+       const shift=j===0?x[n]:0;
+       const y=tail.spin.series[j];
+       const s=new Float64Array(n+y.length);
+       s.set(x);s.set(y.map(t=>t+shift),n);return s;
+    });
+    const spin={first:head.spin.first,series,at:a};
+    const t=new Float64Array(n+tail.t.length);
+    t.set(head.t);t.set(tail.t.map(u=>u+a),n);
+    const sample=(x,dest)=>{
+       if(x<a)return head.sample(x,dest);
+       const z=tail.sample(x-a,dest);
+       z.t+=a;z.r[0]+=a;z.lo+=n;z.hi+=n;return z;
+    };
+    return {...tail,t,duration:t.at(-1),sample,spin};
  }
  function get(key){
    if(!cache.has(key)){
-      const q=fetchLocal(key).then(decode).then(p=>({...p,key})).catch(e=>{cache.delete(key);throw e});
+      const q=fetchLocal(key).then(decode).then(async p=>{
+        const q={...p,key};
+        return ['xe','xf','xh'].includes(key)?join(await get('xb'),q):q;
+      }).catch(e=>{cache.delete(key);throw e});
       cache.set(key,q);
    }
    return cache.get(key);
  }
- return {names,get,decode,find};
+ return {names,get,decode,find,join};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=FoldMotion;

@@ -7,7 +7,7 @@ const local=base.startsWith('file:');
 const software=process.argv.includes('--soft');
 const layout=process.argv.includes('--layout');
 const shots=process.argv.includes('--shots');
-const target=[[["petal"],["petal"],["petal"]],[["inner","outer"],["sync"],["inner"],["outer"]],[["inner"],["inner"],["inner","later"]],[["inner","freein"],["outer","freeout"],["inner","held"],["freein","returning"],["freein","freeout"]],[["inner","outer"],["inner","matched"]],[["petal"],["petal"],["petal"]],[["later","narrow"],["before","across"],["later","before"],["narrow","across"]],[["aa","ab"],["bb","ba"],["cc","cd"],["dd","dc"],["aw","bw"]],[["mc","md"],["aa","mf"],["ma","mb"],["me","mb"],["ms","mn"]]];
+const target=[[["petal"],["petal"],["petal"]],[["inner","outer"],["sync"],["inner"],["outer"]],[["inner"],["inner"],["inner","later"]],[["inner","freein"],["outer","freeout"],["inner","held"],["freein","returning"],["freein","freeout"]],[["inner","outer"],["inner","matched"]],[["petal"],["petal"],["petal"]],[["later","narrow"],["before","across"],["later","before"],["narrow","across"]],[["aa","ab"],["bb","ba"],["cc","cd"],["dd","dc"],["aw","bw"]],[["mc","md"],["aa","mf"],["ma","mb"],["me","mb"],["ms","mn"]],[["xa","xb"],["xb","xc"],["xh","xe"],["xe","xf"],["xb","xd"],["xb","xg"],["xi","xj"]]];
 const bounds=[[320,568],[360,640],[390,844],[414,896],[520,700],[568,320],[667,375],[844,390],[768,1024],[1024,768],[1280,720],[1920,1080]];
 (async()=>{
 const b=await chromium.launch({args:software?['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']:['--use-angle=d3d11','--ignore-gpu-blocklist','--enable-webgl','--enable-gpu']});
@@ -56,6 +56,11 @@ try{
             if(!a||a.q.length!==72||!Number.isFinite(a.local)||Math.abs(q[6]-a.mean)>.024||Math.abs(q[12]-a.memory)>1.e-6)bad.push(['局部角校验',a?.mean,q[6],a?.memory,q[12]]);
             if(!state.hidden&&v.box.fh>104*d&&!v.slider)bad.push('读数缺失');
         }
+        if(state.mode===9){
+           const r=v.spin;
+           if(!r||!Number.isFinite(r.amount)||Math.abs(r.amount-r.history)>.08||r.deviation>14.00001||r.amp<.04||r.memory<0)bad.push(['二波方向',v.key,r]);
+           if(r&&Math.abs(v.sample.r[19]-r.amp)>.0002)bad.push(['波幅读数',v.key,r.amp,v.sample.r[19]]);
+        }
         if(v.register){
           for(let i=0;i<3;i++){
              const q=v.register.stats[i],ref=Portrait.traces[state.index===1?1:0];
@@ -84,7 +89,7 @@ try{
  for(let embed of [0,1]){
     if(embed)await go('embed=1');
     let list=target.flatMap((v,m)=>v.map((_,k)=>[m,k]));
-    if(software)list=[[0,0],[1,0],[2,2],[3,3],[4,1],[5,2],[6,3],[7,0],[8,0],[8,2],[8,4]];
+    if(software)list=[[0,0],[1,0],[2,2],[3,3],[4,1],[5,2],[6,3],[7,0],[8,0],[8,2],[8,4],[9,0],[9,3],[9,4]];
     for(const [mode,index] of list){
        const z=await set({mode,index,play:false});
        assert.equal(z.hidden,!!embed);
@@ -104,6 +109,24 @@ try{
        }
        if(mode===5)assert(z.registered&&a.stats.every(s=>s.n>0));
        if(mode===6&&index>=2)assert(index===2?a.q[5]<b.q[5]:a.q[5]>b.q[5]);
+       if(mode===9){
+          const init=await set({t:0});
+          assert(init.actors.every(v=>Math.abs(v.spin.amount)<.002&&v.spin.memory===0));
+          if(index===2||index===3){
+            const before=await set({t:5.4-.000001}),after=await set({t:5.4});
+            assert(before.actors.every(v=>v.r[22]<.00001&&Math.abs(v.spin.amount-90)<.03));
+            assert(after.actors[1].r[22]>1.02);
+            if(index===2)assert(after.actors[0].r[22]<1.e-6);
+          }
+          const end=await set({s:1});
+          assert.equal(end.t,[5.4,5.4,10.8,10.8,5.4,5.4,10.8][index]);
+          const angles=[[.601,90],[90,-90],[90,0],[0,180],[90,90.339],[90,90.015],[0,90]];
+          for(const [i,v] of end.actors.entries()){
+            assert(Math.abs(v.spin.amount-angles[index][i])<.014,JSON.stringify(v.spin));
+            assert(Math.abs(v.spin.memory-(index===4&&i?5.05051:0))<.00002);
+          }
+          await check(true);
+       }
        if(mode===8){
           const last=await set({s:1});
           assert.equal(last.t,index===0?32.4:index===1?5.4:16.2);
@@ -129,6 +152,13 @@ try{
  }
  if(!software){
    for(let embed of [0,1]){
+      await go('mode=9&case=3&paused=1&t=5.8&marks=1&embed='+embed);
+      const start=await get(),line=start.actors[1].scan,u=start.dpi;
+      assert(line);
+      const move=ratio=>p.mouse.move((line.lo+line.w*ratio)/u,(line.from+line.to)/2/u);
+      await move(.34);await p.mouse.down();await move(.895);await p.mouse.up();
+      await p.waitForFunction(()=>Math.abs(__concentric.state().t-9.666)<.08);
+      await check(true);
       await go('mode=8&case=0&t=1.34&segment=3&marks=1&embed='+embed);
       let snap=await get(),bar=snap.actors[0].slider,d=snap.dpi;
       assert.equal(snap.segment,3);assert(bar&&d);
@@ -191,7 +221,7 @@ try{
    if(layout){
      for(const [width,height]of bounds){
         await p.setViewportSize({width,height});
-        for(let [mode,index]of [[0,0],[0,2],[1,0],[2,0],[2,1],[2,2],[3,0],[3,4],[4,1],[5,1],[5,2],[6,0],[6,3],[7,0],[7,4],[8,0],[8,3],[8,4]]){
+        for(let [mode,index]of [[0,0],[0,2],[1,0],[2,0],[2,1],[2,2],[3,0],[3,4],[4,1],[5,1],[5,2],[6,0],[6,3],[7,0],[7,4],[8,0],[8,3],[8,4],[9,0],[9,1],[9,2],[9,3],[9,4],[9,5],[9,6]]){
             await set({mode,index,play:false,pose:0});
             await p.evaluate(()=>new Promise(r=>requestAnimationFrame(r)));
             await check(true);

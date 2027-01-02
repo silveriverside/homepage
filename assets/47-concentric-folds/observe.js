@@ -15,14 +15,18 @@ function split(w,h,F,d,labeled,m,k){
     const plot=labeled&&m===2&&k<2;
     const side=labeled&&m===0&&(k===2||k===0&&fh>1.03*fw);
     const detail=labeled&&m===5&&fh>1.03*fw;
-    const plotWork=labeled&&(m===4||m===7)&&fh>184*d||labeled&&m===8&&fh>104*d;
-    const graph=plotWork?m===8?Math.min(144*d,fh*.328):Math.min(129*d,fh*.28):side?Math.min((k===2?.39:.46)*fh,fw*.63,264*d):detail?Math.min(fh*.51,fw*.66,276*d):plot?Math.min((k===1?.46:.30)*fh,(k===1?282:152)*d):0;
+    const plotWork=labeled&&(m===4||m===7)&&fh>184*d||labeled&&m>=8&&fh>104*d&&!(m===9&&fh<=170*d&&fw>1.62*fh);
+    const graph=plotWork?m>=8?Math.min((m===9?126:144)*d,fh*(m===9?.294:.328)):Math.min(129*d,fh*.28):side?Math.min((k===2?.39:.46)*fh,fw*.63,264*d):detail?Math.min(fh*.51,fw*.66,276*d):plot?Math.min((k===1?.46:.30)*fh,(k===1?282:152)*d):0;
     const edge=Math.max(2,Math.min(fh*.028,11*d));
     const x0=x+.5*width,y0=top+head+edge;
     const ah=Math.max(1,fh-head-graph-edge*2);
     const W=vertical?F.w:Math.min(width,fw+(multi?.005:.045)*w);
-    const area={x:x0-W/2,y:y0,w:W,h:ah,cx:x0,cy:y0+ah*.5};
-    return {rect,area,d,dl,multi,vertical,top,end,fh,fw,head,graph,edge};
+    const sideSpin=labeled&&m===9&&fh<=170*d&&fw>1.62*fh&&fh>75*d;
+    const part=sideSpin?Math.min(.4*fw,154*d):0;
+    const center=x+.5*width;
+    const block=sideSpin?{x:center+fw*.5-part,y:y0,w:part,h:fh-head-edge*2}:null;
+    const area={x:x0-W/2,y:y0,w:W-part,h:ah,cx:x0-part*.5,cy:y0+ah*.5};
+    return {rect,area,d,dl,multi,vertical,top,end,fh,fw,head,graph,edge,block,center};
  });
 }
 function colors(c){
@@ -58,6 +62,11 @@ function label(l,screen,v,index,settings){
    if(k===4)label=index?'从外向内':'从内向外';
    else if(index===0)label=k===2?'其余圈自由':k===3?'逐圈松开':'折后扶住';
    else if(k===2)label='其余圈扶平';
+ }else if(m===9){
+   label=[['+0.4','+0.7'],['+0.7','−0.7'],['不再推','再给 +0.7'],['再给 +0.7','再给 −0.7'],['+0.7','+1.0'],['72 段','96 段'],['+0.40','+0.45']][k][index];
+   if(k===0||k===1||k===4||k===6)label='初速  '+label;
+   role='转角';
+   val=(v.spin.amount<-.05?'−':v.spin.amount>.05?'+':'')+Math.abs(v.spin.amount).toFixed(1)+'°';
  }else if(m===8){
    label=[['C 起步','D 起步'],['A 原样','A 只留均值'],['A 移位','B 移位'],['C 移位','B 移位'],['D  +50°','D  −90°']][k][index];
    role='整圈';
@@ -75,11 +84,11 @@ function label(l,screen,v,index,settings){
  const margin=Math.min(13.5*d,head*.42,rect[2]/22);
  const y=top+head*.62;
  const name=label+'     '+(role?role+'  ':'')+val;
- text(name,area.cx,y,c.ink,margin);
+ text(name,screen.center,y,c.ink,margin);
  const sz=ctx.measureText(name).width*.5;
  const wing=Math.min(30*d,(area.w*.5-sz-16*d)*.76);
  if(wing>5*d)for(let k of [-1,1]){
-    const a=area.cx+k*(sz+12*d);
+    const a=screen.center+k*(sz+12*d);
     l.line(a,y,a+k*wing,y,c.axis,d);
  }
 }
@@ -313,7 +322,8 @@ function draw(ctx,boxes,views,s,reg){
    const b=boxes[i];
    v.colors=c;
    if(m===8)v.track=Circumference.read(v.sample,v.key,s.segment);
-   if(m===2)v.ridge=OuterEdge.read(v);
+   if(m===2||m===9)v.ridge=OuterEdge.read(v);
+   if(m===9)v.spin=Travelling.read(v.ridge.h,v.path,v.sample);
    if(reg)v.register=register(v);
    if(!s.show)return;
    ctx.save();ctx.beginPath();
@@ -323,6 +333,7 @@ function draw(ctx,boxes,views,s,reg){
    if(m===4&&b.graph)bars(l,b,v);
    if(m===7&&b.graph)graph(l,b,v,s);
    if(m===8)circleGraph(l,b,v,s);
+   if(m===9){Travelling.marks(l,b,v);Travelling.graph(l,b,v,s)}
    if(reg)markers(l,b,v,k===2);
    if(reg&&b.graph)detail(l,b,v,k===2,s.source);
    label(l,b,v,i,s);
